@@ -118,6 +118,24 @@ describe('explicit drawing updates', () => {
     await expect(result.revert!.run()).rejects.toThrow('newer work')
   })
 
+  it('reports stale, replayed, malformed and refused-folder writes as not applied', async () => {
+    const mock = setup()
+    const notApplied = (code: string) => expect.objectContaining({ code, outcome: 'not-applied' })
+    await expect(updateDrawing(mock.api, 'Board.excalidraw', {}, 'stale')).rejects.toEqual(notApplied('REVISION_CONFLICT'))
+    const before = await readDrawing(mock.api, 'Board.excalidraw')
+    const first = await updateDrawing(mock.api, 'Board.excalidraw', { appState: { viewBackgroundColor: '#000000' } }, before.revision)
+    await expect(updateDrawing(mock.api, 'Board.excalidraw', { appState: { viewBackgroundColor: '#111111' } }, before.revision)).rejects.toEqual(notApplied('REVISION_CONFLICT'))
+    await mock.api.vault.writeFile('Board.excalidraw', EMPTY_SCENE_JSON)
+    await expect(first.revert!.run()).rejects.toEqual(notApplied('REVISION_CONFLICT'))
+    await expect(readDrawing(mock.api, 'Gone.excalidraw')).rejects.toEqual(notApplied('NOT_FOUND'))
+    await expect(readDrawing(mock.api, '../Board.excalidraw')).rejects.toEqual(notApplied('INVALID_INPUT'))
+    expect(() => parseDrawingScene({ elements: [{ ...scene.elements[0], width: -1 }] })).toThrow(notApplied('INVALID_INPUT'))
+    const create = mock.commands.find((command) => command.id === 'create')!
+    expect(() => create.input!.parse({ folder: '.valley/plugins/data/canvas' })).toThrow(notApplied('INVALID_INPUT'))
+    const update = mock.commands.find((command) => command.id === 'scene-update')!
+    expect(() => update.input!.parse({ path: 'Board.excalidraw', scene: {} })).toThrow(notApplied('INVALID_INPUT'))
+  })
+
   it('rejects stale revisions, invalid scene geometry, and closed unsaved drafts', async () => {
     const mock = setup()
     await expect(updateDrawing(mock.api, 'Board.excalidraw', {}, 'stale')).rejects.toThrow('changed')

@@ -70,7 +70,7 @@ export function registerExcalidrawCommands(api: ValleyPluginApi): () => void {
     sideEffect: 'write',
     revision: ({ folder }) => ({ folder: folder ?? activeFolder(api) }),
     preview: ({ folder }) => ({ action: 'create-drawing', folder: folder ?? activeFolder(api) }),
-    input: { schema: { type: 'object', properties: { folder: { type: 'string' } }, additionalProperties: false }, parse: (raw) => { const folder = (raw as { folder?: unknown } | undefined)?.folder; if (folder !== undefined && (typeof folder !== 'string' || (folder && normalizeRelPathOpt(folder) !== folder))) throw new Error('Expected a vault folder.'); return { folder: folder as string | undefined } } },
+    input: { schema: { type: 'object', properties: { folder: { type: 'string' } }, additionalProperties: false }, parse: (raw) => { const folder = (raw as { folder?: unknown } | undefined)?.folder; if (folder !== undefined && (typeof folder !== 'string' || (folder && normalizeRelPathOpt(folder) !== folder))) throw invalid('Expected a vault folder.'); if (typeof folder === 'string' && /^\.valley(?:\/|$)/.test(folder)) throw invalid('Drawings cannot be created in the Valley configuration folder.'); return { folder: folder as string | undefined } } },
     run: async ({ folder }) => {
       const { relPath, baseline } = await createDrawingFile(api, folder ?? activeFolder(api))
       await api.workspace.openFile(relPath)
@@ -87,7 +87,7 @@ export function registerExcalidrawCommands(api: ValleyPluginApi): () => void {
     }
   })
   const offGet = register({ id: 'get', outputSchema: drawingOutput(true), label: 'Excalidraw: Inspect drawing', labelKey: 'excalidraw.command.get', paletteSafe: false, sideEffect: 'read', input: { schema: { type: 'object', properties: { path: stringSchema }, required: ['path'], additionalProperties: false }, parse: (raw) => ({ path: drawingPath((raw as Record<string, unknown>)?.path) }) }, run: async ({ path }) => { const drawing = await readDrawing(api, path); return { path, scene: drawing.scene, revision: drawing.revision, view: drawing.view ?? null } } })
-  const offUpdate = register({ id: 'scene-update', outputSchema: drawingOutput(false), label: 'Excalidraw: Update scene', labelKey: 'excalidraw.command.update', paletteSafe: false, sideEffect: 'write', input: { schema: { type: 'object', properties: { path: stringSchema, expectedRevision: { type: 'string' }, scene: drawingSceneSchema }, required: ['path', 'scene', 'expectedRevision'], additionalProperties: false }, parse: (raw) => { const input = raw as Record<string, unknown>; if (!input || typeof input.expectedRevision !== 'string') throw new Error('Inspect the drawing and provide its revision.'); return { path: drawingPath(input.path), scene: parseDrawingScene(input.scene), expectedRevision: input.expectedRevision } } }, revision: async ({ path }) => (await readDrawing(api, path)).revision, preview: ({ path, scene }) => ({ path, scene }), run: ({ path, scene, expectedRevision }) => updateDrawing(api, path, scene, expectedRevision) })
+  const offUpdate = register({ id: 'scene-update', outputSchema: drawingOutput(false), label: 'Excalidraw: Update scene', labelKey: 'excalidraw.command.update', paletteSafe: false, sideEffect: 'write', input: { schema: { type: 'object', properties: { path: stringSchema, expectedRevision: { type: 'string' }, scene: drawingSceneSchema }, required: ['path', 'scene', 'expectedRevision'], additionalProperties: false }, parse: (raw) => { const input = raw as Record<string, unknown>; if (!input || typeof input.expectedRevision !== 'string') throw invalid('Inspect the drawing and provide its revision.'); return { path: drawingPath(input.path), scene: parseDrawingScene(input.scene), expectedRevision: input.expectedRevision } } }, revision: async ({ path }) => (await readDrawing(api, path)).revision, preview: ({ path, scene }) => ({ path, scene }), run: ({ path, scene, expectedRevision }) => updateDrawing(api, path, scene, expectedRevision) })
   return () => { offCreate(); offGet(); offUpdate() }
 
 }
@@ -98,24 +98,26 @@ export const drawingSceneSchema = { type: 'object', additionalProperties: false,
   appState: { type: 'object' }, files: { type: 'object' }
 } }
 export function parseDrawingScene(raw: unknown): RawScene {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Expected an Excalidraw scene.')
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw invalid('Expected an Excalidraw scene.')
   const scene = raw as Record<string, unknown>
-  if (Object.keys(scene).some((key) => !['elements', 'appState', 'files'].includes(key))) throw new Error('Unsupported scene property.')
+  if (Object.keys(scene).some((key) => !['elements', 'appState', 'files'].includes(key))) throw invalid('Unsupported scene property.')
   if (scene.elements !== undefined) {
-    if (!Array.isArray(scene.elements)) throw new Error('Expected a scene element array.')
+    if (!Array.isArray(scene.elements)) throw invalid('Expected a scene element array.')
     const seen = new Set<string>()
     for (const rawElement of scene.elements) {
-      if (!rawElement || typeof rawElement !== 'object' || Array.isArray(rawElement)) throw new Error('Invalid scene element.')
+      if (!rawElement || typeof rawElement !== 'object' || Array.isArray(rawElement)) throw invalid('Invalid scene element.')
       const element = rawElement as Record<string, unknown>
-      if (typeof element.id !== 'string' || !element.id || seen.has(element.id) || typeof element.type !== 'string' || !element.type) throw new Error('Invalid or duplicate scene element id.')
+      if (typeof element.id !== 'string' || !element.id || seen.has(element.id) || typeof element.type !== 'string' || !element.type) throw invalid('Invalid or duplicate scene element id.')
       seen.add(element.id)
-      for (const key of ['x', 'y', 'width', 'height']) if (typeof element[key] !== 'number' || !Number.isFinite(element[key]) || (['width', 'height'].includes(key) && Number(element[key]) < 0)) throw new Error('Invalid scene geometry.')
+      for (const key of ['x', 'y', 'width', 'height']) if (typeof element[key] !== 'number' || !Number.isFinite(element[key]) || (['width', 'height'].includes(key) && Number(element[key]) < 0)) throw invalid('Invalid scene geometry.')
     }
   }
-  for (const key of ['appState', 'files']) if (scene[key] !== undefined && (!scene[key] || typeof scene[key] !== 'object' || Array.isArray(scene[key]))) throw new Error(`Expected scene ${key}.`)
+  for (const key of ['appState', 'files']) if (scene[key] !== undefined && (!scene[key] || typeof scene[key] !== 'object' || Array.isArray(scene[key]))) throw invalid(`Expected scene ${key}.`)
   return scene as RawScene
 }
-function drawingPath(raw: unknown): string { if (typeof raw !== 'string' || !isDrawingPath(raw) || normalizeRelPathOpt(raw) !== raw) throw new Error('Expected a vault-relative drawing path.'); return raw }
+function drawingPath(raw: unknown): string { if (typeof raw !== 'string' || !isDrawingPath(raw) || normalizeRelPathOpt(raw) !== raw) throw invalid('Expected a vault-relative drawing path.'); return raw }
+const refused = (message: string, code: string) => Object.assign(new Error(message), { code, outcome: 'not-applied' as const, retryable: false })
+const invalid = (message: string) => refused(message, 'INVALID_INPUT')
 const unsavedDraft = () => Object.assign(new Error('The drawing has an unsaved draft. Reopen it and resolve the save error before editing.'), { code: 'REVISION_CONFLICT', outcome: 'not-applied', retryable: false })
 /** Read `path` for an edit: a closed copy's retained draft is unsaved work no open copy holds, so never edit past it through another copy. */
 async function readDrawingForEdit(api: ValleyPluginApi, path: string) {
@@ -129,7 +131,7 @@ export async function readDrawing(api: ValleyPluginApi, path: string) {
   if (session) { const snapshot = session.get(); return { scene: snapshot.scene, revision: snapshot.revision, baseline: null, session, view: snapshot.view } }
   if (drawingDraft(path)) throw unsavedDraft()
   const file = await api.vault.readFileBaseline(path)
-  if (!file) throw new Error('The drawing file no longer exists.')
+  if (!file?.baseline) throw refused('The drawing file no longer exists.', 'NOT_FOUND')
   const scene = await readScene(path, file.content, document, api)
   return { scene, revision: file.content, baseline: file.baseline, session: undefined, view: undefined }
 }
@@ -142,12 +144,12 @@ export async function readDrawingForOpen(api: ValleyPluginApi, path: string): Pr
   const draft = resumed === undefined ? undefined : drawingDraft(path, resumed)
   if (draft) return { scene: parseScene(draft.json) }
   const file = await api.vault.readFileBaseline(path)
-  if (!file) throw new Error('The drawing file no longer exists.')
+  if (!file?.baseline) throw refused('The drawing file no longer exists.', 'NOT_FOUND')
   return { scene: await readScene(path, file.content, document, api) }
 }
 export async function updateDrawing(api: ValleyPluginApi, path: string, scene: RawScene, expectedRevision: string) {
   const current = await readDrawingForEdit(api, path)
-  if (current.revision !== expectedRevision) throw new Error('The drawing changed. Inspect it again before editing.')
+  if (current.revision !== expectedRevision) throw refused('The drawing changed. Inspect it again before editing.', 'REVISION_CONFLICT')
   if (current.session) {
     await current.session.commit(scene, expectedRevision)
     const next = current.session.get()
@@ -157,10 +159,10 @@ export async function updateDrawing(api: ValleyPluginApi, path: string, scene: R
   const json = JSON.stringify(next, null, 2)
   const content = await writeScene(path, json, document, api)
   const result = await api.vault.writeFileGuarded(path, content, current.baseline)
-  if (!result.ok) throw new Error('The drawing changed or could not be saved. The edit was not applied.')
+  if (!result.ok) throw result.reason === 'conflict' ? refused('The drawing changed. The edit was not applied.', 'REVISION_CONFLICT') : Object.assign(new Error('The drawing could not be saved.'), { code: 'OUTCOME_UNKNOWN', outcome: 'unknown' as const })
   const restore = async (content: string, expected: string): Promise<void> => {
     const latest = await readDrawingForEdit(api, path)
-    if (latest.revision !== expected) throw new Error('The drawing changed after this edit. Undo would overwrite newer work.')
+    if (latest.revision !== expected) throw refused('The drawing changed after this edit. Undo would overwrite newer work.', 'REVISION_CONFLICT')
     if (latest.session) await latest.session.commit(await readScene(path, content, document, api), expected)
     else if (!(await api.vault.writeFileGuarded(path, content, latest.baseline)).ok) throw new Error('Could not restore the drawing.')
   }
