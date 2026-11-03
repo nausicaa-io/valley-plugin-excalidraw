@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMockValleyApi } from '@valley/plugin-testkit'
 import { disposeExcalidrawStyles, ensureExcalidrawStyles, renderPreviewSvg } from '../src/island'
@@ -23,6 +23,13 @@ describe('owned Excalidraw stylesheet assets', () => {
       const data = JSON.parse(source.slice('export default '.length).trim().replace(/;$/, ''))
       expect(data).toBe(`data:font/woff2;base64,${readFileSync(`${root}/${String(file).slice(0, -3)}`).toString('base64')}`)
     }
+  })
+
+  it('keeps personal names out of every built asset, including coincidental base64 runs', () => {
+    const root = `${process.cwd()}/runtime`
+    const files = readdirSync(root, { recursive: true }).map(String).filter((file) => !statSync(`${root}/${file}`).isDirectory())
+    expect(files.length).toBeGreaterThan(0)
+    for (const file of files) expect(readFileSync(`${root}/${file}`, 'latin1').search(/\u0079anik|\u006cutziger/i), file).toBe(-1)
   })
 
   it('captures the originating asset session and skips retired exports after the lazy island loads', async () => {

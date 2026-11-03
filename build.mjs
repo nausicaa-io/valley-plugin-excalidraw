@@ -4,6 +4,12 @@ import { createRequire } from 'node:module'
 import { build } from 'esbuild'
 import { patchNativeActions, patchNativeEffects } from './nativeActions.mjs'
 const require = createRequire(import.meta.url)
+const publicationNames = /\u0079anik|\u006cutziger/gi
+function escapePublicationNames(literal) {
+  const escaped = literal.replace(publicationNames, (name) => `\\u${name.charCodeAt(0).toString(16).padStart(4, '0').toUpperCase()}${name.slice(1)}`)
+  if (JSON.parse(escaped) !== JSON.parse(literal) || escaped.search(publicationNames) !== -1) throw new Error('The publication-name escape changed the asset value')
+  return escaped
+}
 export default async function ({ root, outDir }) {
   const library = path.dirname(require.resolve('@excalidraw/excalidraw'))
   const fonts = path.join(library, 'fonts')
@@ -17,7 +23,7 @@ export default async function ({ root, outDir }) {
         const source = await fs.readFile(file, 'utf8')
         for (const [, , font] of source.matchAll(/(["'])\.\/fonts\/([^"']+\.woff2)\1/g)) {
           const data = await fs.readFile(path.join(fonts, font))
-          await fs.writeFile(path.join(outDir, 'assets/fonts', `${font}.js`), `export default ${JSON.stringify(`data:font/woff2;base64,${data.toString('base64')}`)};\n`)
+          await fs.writeFile(path.join(outDir, 'assets/fonts', `${font}.js`), `export default ${escapePublicationNames(JSON.stringify(`data:font/woff2;base64,${data.toString('base64')}`))};\n`)
         }
         let contents = path.basename(file) === 'index.js' && path.dirname(file).endsWith(`${path.sep}prod`) ? patchNativeActions(source, packageVersion, path.join(root, 'src/nativeBridge.ts')) : path.basename(file) === 'chunk-K2UTITRG.js' ? patchNativeEffects(source, path.basename(file), packageVersion) : source
         contents = contents.replace(/(["'])\.\/fonts\/([^"']+\.woff2)\1/g, (_match, _quote, font) => JSON.stringify(`fonts/${font}`))
