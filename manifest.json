@@ -5,10 +5,10 @@
   "version": "2.1.4",
   "description": "Excalidraw whiteboard for .excalidraw, .excalidraw.json and editable .excalidraw.svg files: freehand drawing, shapes, arrows and text on an infinite canvas. Embed drawings in notes with an excalidraw code block, and link elements to notes with [[wikilinks]].",
   "author": [
-    "valley"
+    "nausicaa"
   ],
   "authorUrl": [
-    "https://github.com/valley-app"
+    "https://github.com/nausicaa-io"
   ],
   "license": "MIT",
   "minAppVersion": "0.1.0",
