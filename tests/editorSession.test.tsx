@@ -85,11 +85,11 @@ describe('drawing embed lifecycle', () => {
     const { mock, host, dispose } = await mountFence()
     try {
       await waitFor(() => expect(host.querySelector('svg')?.getAttribute('aria-label')).toBe('shape'))
-      const read = vi.spyOn(mock.api.vault, 'readFile')
-      act(() => mock.emitVaultChanged({ changes: [{ relPath: 'Other.md', kind: 'change' }] }))
+      const read = vi.spyOn(mock.api.realm, 'readFile')
+      act(() => mock.emitRealmChanged({ changes: [{ relPath: 'Other.md', kind: 'change' }] }))
       expect(read).not.toHaveBeenCalled()
       read.mockResolvedValueOnce(JSON.stringify({ ...original, elements: [{ ...original.elements[0], id: 'new' }] }))
-      act(() => mock.emitVaultChanged({ changes: [{ relPath: 'Board.excalidraw', kind: 'change' }] }))
+      act(() => mock.emitRealmChanged({ changes: [{ relPath: 'Board.excalidraw', kind: 'change' }] }))
       await waitFor(() => expect(host.querySelector('svg')?.getAttribute('aria-label')).toBe('new'))
       expect(read).toHaveBeenCalledTimes(1)
       const replacement = setup()
@@ -115,10 +115,10 @@ describe('guarded drawing editor session', () => {
     const mounted = render(<ExcalidrawEditor relPath={path} />)
     await waitFor(() => expect(drawingSession(path)).toBeDefined())
     expect(mounted.container.querySelector('.excalidraw-editor')).toHaveAttribute('data-native-history')
-    expect(mock.api.vault.writeFileGuarded).not.toHaveBeenCalled()
+    expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
     act(() => { live = { ...original, elements: [] }; options.onChange() })
     await act(async () => { await mock.runBeforeUnload() })
-    const content = await mock.api.vault.readFile(path)
+    const content = await mock.api.realm.readFile(path)
     expect(content).toBe(extension.endsWith('.svg') ? svgContent(live) : JSON.stringify(live))
     mounted.unmount()
     render(<ExcalidrawEditor relPath={path} />)
@@ -137,11 +137,11 @@ describe('guarded drawing editor session', () => {
     act(() => { live = { ...original, appState: { viewBackgroundColor: '#111111' } }; options.onChange() })
     const unload = mock.runBeforeUnload()
     await waitFor(() => expect(finish).toBeTypeOf('function'))
-    expect(mock.api.vault.writeFileGuarded).not.toHaveBeenCalled()
+    expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
     act(() => { live = { ...original, appState: { viewBackgroundColor: '#222222' } }; options.onChange() })
     await act(async () => { finish(); await unload })
-    expect(await mock.api.vault.readFile(path)).toBe(svgContent(live))
-    expect(mock.api.vault.writeFileGuarded).toHaveBeenCalledTimes(2)
+    expect(await mock.api.realm.readFile(path)).toBe(svgContent(live))
+    expect(mock.api.realm.writeFileGuarded).toHaveBeenCalledTimes(2)
     expect(drawingDraft(path)).toBeUndefined()
   })
 
@@ -155,11 +155,11 @@ describe('guarded drawing editor session', () => {
     island.encode.mockRejectedValueOnce(new Error('Export failed'))
     await act(async () => { await expect(mock.runBeforeUnload()).rejects.toThrow('draft is preserved') })
     expect(drawingDraft(path)?.json).toBe(JSON.stringify(live))
-    expect(await mock.api.vault.readFile(path)).toBe(svgContent(original))
-    expect(mock.api.vault.writeFileGuarded).not.toHaveBeenCalled()
+    expect(await mock.api.realm.readFile(path)).toBe(svgContent(original))
+    expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
     fireEvent.click(screen.getByText('Retry save'))
     await waitFor(() => expect(drawingDraft(path)).toBeUndefined())
-    expect(await mock.api.vault.readFile(path)).toBe(svgContent(live))
+    expect(await mock.api.realm.readFile(path)).toBe(svgContent(live))
   })
 
   it('autosaves an undo back to the original scene while an older SVG export is pending', async () => {
@@ -174,8 +174,8 @@ describe('guarded drawing editor session', () => {
     await waitFor(() => expect(finish).toBeTypeOf('function'))
     act(() => { live = original; options.onChange() })
     await act(async () => { finish() })
-    await waitFor(() => expect(mock.api.vault.writeFileGuarded).toHaveBeenCalledTimes(2))
-    expect(await mock.api.vault.readFile(path)).toBe(svgContent(original))
+    await waitFor(() => expect(mock.api.realm.writeFileGuarded).toHaveBeenCalledTimes(2))
+    expect(await mock.api.realm.readFile(path)).toBe(svgContent(original))
     expect(drawingDraft(path)).toBeUndefined()
   })
 
@@ -191,9 +191,9 @@ describe('guarded drawing editor session', () => {
     const unload = mock.runBeforeUnload().catch((error: Error) => error.message)
     await waitFor(() => expect(finish).toBeTypeOf('function'))
     const external = svgContent({ ...original, appState: { viewBackgroundColor: '#000000' } })
-    await mock.api.vault.writeFile(path, external)
+    await mock.api.realm.writeFile(path, external)
     await act(async () => { finish(); expect(await unload).toContain('changed on disk') })
-    expect(await mock.api.vault.readFile(path)).toBe(external)
+    expect(await mock.api.realm.readFile(path)).toBe(external)
     expect(drawingDraft(path)?.json).toBe(JSON.stringify(live))
   })
 
@@ -205,13 +205,13 @@ describe('guarded drawing editor session', () => {
     await screen.findByRole('alert')
     expect(drawingSession(path)).toBeUndefined()
     mounted.unmount()
-    expect(mock.api.vault.writeFileGuarded).not.toHaveBeenCalled()
-    expect(await mock.api.vault.readFile(path)).toBe('broken')
+    expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
+    expect(await mock.api.realm.readFile(path)).toBe('broken')
   })
   it.each(['read', 'library'])('keeps a file invalidation during its initial %s load', async (stage) => {
     const mock = setup()
-    const file = await mock.api.vault.readFileBaseline('Board.excalidraw')
-    const read = vi.spyOn(mock.api.vault, 'readFileBaseline')
+    const file = await mock.api.realm.readFileBaseline('Board.excalidraw')
+    const read = vi.spyOn(mock.api.realm, 'readFileBaseline')
     let complete!: () => void
     if (stage === 'read') {
       read.mockImplementationOnce(() => new Promise((resolve) => { complete = () => resolve(file) }))
@@ -226,45 +226,45 @@ describe('guarded drawing editor session', () => {
     await waitFor(() => expect(complete).toBeTypeOf('function'))
     const newest = { ...original, appState: { viewBackgroundColor: '#454545' } }
     read.mockResolvedValueOnce({ ...file!, content: JSON.stringify(newest) })
-    act(() => mock.emitVaultChanged({ changes: [{ relPath: 'Board.excalidraw', kind: 'change' }] }))
+    act(() => mock.emitRealmChanged({ changes: [{ relPath: 'Board.excalidraw', kind: 'change' }] }))
     await act(async () => { complete() })
     await waitFor(() => expect(drawingSession('Board.excalidraw')).toBeDefined())
     expect(live).toEqual(newest)
     expect(read).toHaveBeenCalledTimes(2)
-    expect(mock.api.vault.writeFileGuarded).not.toHaveBeenCalled()
+    expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
   })
 
   it('scopes external reloads and coalesces a revision burst before updating the scene', async () => {
     const mock = setup()
     render(<ExcalidrawEditor relPath="Board.excalidraw" />)
     await waitFor(() => expect(drawingSession('Board.excalidraw')).toBeDefined())
-    const file = await mock.api.vault.readFileBaseline('Board.excalidraw')
-    const read = vi.spyOn(mock.api.vault, 'readFileBaseline')
-    act(() => mock.emitVaultChanged({ changes: [{ relPath: 'Other.md', kind: 'change' }] }))
+    const file = await mock.api.realm.readFileBaseline('Board.excalidraw')
+    const read = vi.spyOn(mock.api.realm, 'readFileBaseline')
+    act(() => mock.emitRealmChanged({ changes: [{ relPath: 'Other.md', kind: 'change' }] }))
     expect(read).not.toHaveBeenCalled()
     let complete!: (value: typeof file) => void
     read.mockImplementationOnce(() => new Promise((resolve) => { complete = resolve }))
     const newest = { ...original, appState: { viewBackgroundColor: '#222222' } }
     read.mockResolvedValueOnce({ ...file!, content: JSON.stringify(newest) })
     act(() => {
-      for (let index = 0; index < 20; index++) mock.emitVaultChanged({ changes: [{ relPath: 'Board.excalidraw', kind: 'change' }] })
+      for (let index = 0; index < 20; index++) mock.emitRealmChanged({ changes: [{ relPath: 'Board.excalidraw', kind: 'change' }] })
     })
     expect(read).toHaveBeenCalledTimes(1)
     await act(async () => { complete({ ...file!, content: JSON.stringify({ ...original, elements: [] }) }) })
     await waitFor(() => expect(live).toEqual(newest))
     expect(read).toHaveBeenCalledTimes(2)
     expect(handle.updateScene).toHaveBeenCalledTimes(1)
-    expect(mock.api.vault.writeFileGuarded).not.toHaveBeenCalled()
+    expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
   })
 
   it.each(['edit', 'unmount'])('discards a pending external scene after %s', async (action) => {
     const mock = setup()
     const mounted = render(<ExcalidrawEditor relPath="Board.excalidraw" />)
     await waitFor(() => expect(drawingSession('Board.excalidraw')).toBeDefined())
-    const file = await mock.api.vault.readFileBaseline('Board.excalidraw')
+    const file = await mock.api.realm.readFileBaseline('Board.excalidraw')
     let complete!: (value: typeof file) => void
-    vi.spyOn(mock.api.vault, 'readFileBaseline').mockImplementationOnce(() => new Promise((resolve) => { complete = resolve }))
-    act(() => mock.emitVaultChanged({ full: true }))
+    vi.spyOn(mock.api.realm, 'readFileBaseline').mockImplementationOnce(() => new Promise((resolve) => { complete = resolve }))
+    act(() => mock.emitRealmChanged({ full: true }))
     if (action === 'edit') act(() => { live = { ...original, appState: { viewBackgroundColor: '#333333' } }; options.onChange() })
     else mounted.unmount()
     await act(async () => { complete({ ...file!, content: JSON.stringify({ ...original, elements: [] }) }) })
@@ -277,22 +277,22 @@ describe('guarded drawing editor session', () => {
     const mounted = render(<ExcalidrawEditor relPath="Board.excalidraw" />)
     await waitFor(() => expect(drawingSession('Board.excalidraw')).toBeDefined())
     act(() => { live = { ...original, appState: { viewBackgroundColor: '#111111' } }; options.onChange() })
-    const write = vi.mocked(mock.api.vault.writeFileGuarded).getMockImplementation()!
+    const write = vi.mocked(mock.api.realm.writeFileGuarded).getMockImplementation()!
     let finish!: () => void
     const blocked = new Promise<void>((resolve) => { finish = resolve })
-    vi.mocked(mock.api.vault.writeFileGuarded).mockImplementationOnce(async (...args) => { await blocked; return write(...args) })
+    vi.mocked(mock.api.realm.writeFileGuarded).mockImplementationOnce(async (...args) => { await blocked; return write(...args) })
     let completed = false
     const unload = mock.runBeforeUnload().then(() => { completed = true })
-    await waitFor(() => expect(mock.api.vault.writeFileGuarded).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(mock.api.realm.writeFileGuarded).toHaveBeenCalledTimes(1))
     expect(completed).toBe(false)
     act(() => { live = { ...original, appState: { viewBackgroundColor: '#222222' } }; options.onChange() })
     await act(async () => { finish(); await unload })
-    expect(JSON.parse(await mock.api.vault.readFile('Board.excalidraw') ?? '')).toEqual(live)
+    expect(JSON.parse(await mock.api.realm.readFile('Board.excalidraw') ?? '')).toEqual(live)
     expect(drawingDraft('Board.excalidraw')).toBeUndefined()
-    expect(mock.api.vault.writeFileGuarded).toHaveBeenCalledTimes(2)
+    expect(mock.api.realm.writeFileGuarded).toHaveBeenCalledTimes(2)
     const runtime = vi.spyOn(mock.api.runtime, 'getOrCreate').mockImplementation(() => { throw new Error('Plugin session is no longer active') })
     try { mounted.unmount(); expect(runtime).not.toHaveBeenCalled() } finally { runtime.mockRestore() }
-    expect(mock.api.vault.writeFileGuarded).toHaveBeenCalledTimes(2)
+    expect(mock.api.realm.writeFileGuarded).toHaveBeenCalledTimes(2)
   })
 
   it('rejects unload on a save conflict and keeps the editable draft without an implicit retry', async () => {
@@ -300,13 +300,13 @@ describe('guarded drawing editor session', () => {
     render(<ExcalidrawEditor relPath="Board.excalidraw" />)
     await waitFor(() => expect(drawingSession('Board.excalidraw')).toBeDefined())
     act(() => { live = { ...original, appState: { viewBackgroundColor: '#111111' } }; options.onChange() })
-    vi.mocked(mock.api.vault.writeFileGuarded).mockResolvedValueOnce({ ok: false, reason: 'conflict', current: null })
+    vi.mocked(mock.api.realm.writeFileGuarded).mockResolvedValueOnce({ ok: false, reason: 'conflict', current: null })
     await act(async () => { await expect(mock.runBeforeUnload()).rejects.toThrow('changed on disk') })
     expect(drawingDraft('Board.excalidraw')?.json).toBe(JSON.stringify(live))
     expect(drawingSession('Board.excalidraw')).toBeDefined()
-    expect(JSON.parse(await mock.api.vault.readFile('Board.excalidraw') ?? '')).toEqual(original)
+    expect(JSON.parse(await mock.api.realm.readFile('Board.excalidraw') ?? '')).toEqual(original)
     await expect(mock.runBeforeUnload()).rejects.toThrow('changed on disk')
-    expect(mock.api.vault.writeFileGuarded).toHaveBeenCalledTimes(1)
+    expect(mock.api.realm.writeFileGuarded).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByText('Retry save'))
     await waitFor(() => expect(drawingDraft('Board.excalidraw')).toBeUndefined())
     await expect(mock.runBeforeUnload()).resolves.toBeUndefined()
@@ -342,9 +342,9 @@ describe('guarded drawing editor session', () => {
     await waitFor(() => expect(drawingSession('Board.excalidraw')).toBeDefined())
     await act(async () => { await updateDrawing(mock.api, 'Board.excalidraw', { appState: { viewBackgroundColor: '#000000' } }, JSON.stringify(original)) })
     expect(handle.updateScene).toHaveBeenCalledWith(expect.objectContaining({ appState: { viewBackgroundColor: '#000000' } }), true)
-    expect(JSON.parse(await mock.api.vault.readFile('Board.excalidraw') ?? '')).toEqual(live)
+    expect(JSON.parse(await mock.api.realm.readFile('Board.excalidraw') ?? '')).toEqual(live)
     expect(view.readOnly).toBe(false)
-    expect(mock.api.vault.writeFile).not.toHaveBeenCalled()
+    expect(mock.api.realm.writeFile).not.toHaveBeenCalled()
     expect(pushUndo).not.toHaveBeenCalled()
   })
 
@@ -352,27 +352,27 @@ describe('guarded drawing editor session', () => {
     const mock = setup()
     render(<ExcalidrawEditor relPath="Board.excalidraw" />)
     await waitFor(() => expect(drawingSession('Board.excalidraw')).toBeDefined())
-    vi.mocked(mock.api.vault.writeFileGuarded).mockResolvedValueOnce({ ok: false, reason: 'conflict', current: null })
+    vi.mocked(mock.api.realm.writeFileGuarded).mockResolvedValueOnce({ ok: false, reason: 'conflict', current: null })
     await act(async () => { await expect(updateDrawing(mock.api, 'Board.excalidraw', { elements: [] }, JSON.stringify(original))).rejects.toThrow('changed on disk') })
     expect(handle.updateScene).not.toHaveBeenCalled()
     expect(live).toEqual(original)
     expect(drawingDraft('Board.excalidraw')?.json).toBe(JSON.stringify(original))
     expect(screen.getByRole('alert').textContent).toContain('draft is preserved')
-    expect(mock.api.vault.writeFileGuarded).toHaveBeenCalledTimes(1)
+    expect(mock.api.realm.writeFileGuarded).toHaveBeenCalledTimes(1)
   })
 
   it('discards a conflict draft only after explicit confirmation and reloads the external file', async () => {
     const mock = setup()
     render(<ExcalidrawEditor relPath="Board.excalidraw" />)
     await waitFor(() => expect(drawingSession('Board.excalidraw')).toBeDefined())
-    vi.mocked(mock.api.vault.writeFileGuarded).mockResolvedValueOnce({ ok: false, reason: 'conflict', current: null })
+    vi.mocked(mock.api.realm.writeFileGuarded).mockResolvedValueOnce({ ok: false, reason: 'conflict', current: null })
     await act(async () => { await expect(updateDrawing(mock.api, 'Board.excalidraw', { elements: [] }, JSON.stringify(original))).rejects.toThrow() })
     const confirm = vi.spyOn(mock.api.ui, 'confirm').mockResolvedValueOnce('cancel')
     fireEvent.click(screen.getByText('Reload from disk'))
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
     expect(drawingDraft('Board.excalidraw')).toBeDefined()
     confirm.mockResolvedValueOnce('reload')
-    await mock.api.vault.writeFile('Board.excalidraw', JSON.stringify({ ...original, elements: [] }))
+    await mock.api.realm.writeFile('Board.excalidraw', JSON.stringify({ ...original, elements: [] }))
     fireEvent.click(screen.getByText('Reload from disk'))
     await waitFor(() => expect(drawingDraft('Board.excalidraw')).toBeUndefined())
     expect(live.elements).toEqual([])
@@ -387,7 +387,7 @@ describe('guarded drawing editor session', () => {
     expect(view).toMatchObject({ scrollX: 30, scrollY: -10, zoom: 2 })
     view = { ...view, readOnly: true }
     await expect(updateDrawing(mock.api, 'Board.excalidraw', { elements: [] }, JSON.stringify(original))).rejects.toThrow('read-only')
-    expect(mock.api.vault.writeFileGuarded).not.toHaveBeenCalled()
+    expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
   })
 })
 
@@ -399,7 +399,7 @@ describe('mounted drawing draft admission', () => {
     const mock = setup()
     let provider!: PluginEditorProvider
     const dispose = vi.fn()
-    const register = vi.spyOn(mock.api.vault.editors, 'register').mockImplementation((_view, owner) => { provider = owner; return dispose })
+    const register = vi.spyOn(mock.api.realm.editors, 'register').mockImplementation((_view, owner) => { provider = owner; return dispose })
     const mounted = render(<ExcalidrawEditor relPath={mountedView.filePath} mountedView={mountedView} />)
     await waitFor(() => expect(drawingSession(mountedView.filePath)).toBeDefined())
     const observed = await provider.getSnapshot()
@@ -411,7 +411,7 @@ describe('mounted drawing draft admission', () => {
     expect(handle.getView().readOnly).toBe(true)
     await expect(drawingSession(mountedView.filePath)!.commit({ elements: [] }, handle.serialize())).rejects.toThrow()
     expect(await lease.validate()).toEqual(observed)
-    expect(await mock.api.vault.readFile(mountedView.filePath)).toBe(JSON.stringify(original))
+    expect(await mock.api.realm.readFile(mountedView.filePath)).toBe(JSON.stringify(original))
     await lease.release()
     expect(handle.getView().readOnly).toBe(false)
     expect(mounted.container.querySelector<HTMLElement>('.excalidraw-editor')?.inert).toBeFalsy()
@@ -430,7 +430,7 @@ describe('mounted drawing draft admission', () => {
   it('reports a clean immutable terminal after an untouched mounted drawing is disposed', async () => {
     const mock = setup()
     let provider!: PluginEditorProvider
-    vi.spyOn(mock.api.vault.editors, 'register').mockImplementation((_view, owner) => { provider = owner; return () => {} })
+    vi.spyOn(mock.api.realm.editors, 'register').mockImplementation((_view, owner) => { provider = owner; return () => {} })
     const mounted = render(<ExcalidrawEditor relPath={mountedView.filePath} mountedView={mountedView} />)
     await waitFor(() => expect(drawingSession(mountedView.filePath)).toBeDefined())
     const clean = await provider.getSnapshot()
@@ -439,13 +439,13 @@ describe('mounted drawing draft admission', () => {
     expect(clean).toMatchObject({ dirty: false, readiness: 'ready' })
     act(() => { live = { ...original, elements: [] }; options.onChange() })
     expect(await provider.getSnapshot()).toEqual(clean)
-    expect(await mock.api.vault.readFile(mountedView.filePath)).toBe(JSON.stringify(original))
+    expect(await mock.api.realm.readFile(mountedView.filePath)).toBe(JSON.stringify(original))
   })
 
   it('changes a native tool without saving a scene it left unchanged, even while the drawing has an unsaved edit', async () => {
     const mock = setup()
     handle.tool = vi.fn(async (_type: string, beforeEffect?: () => Promise<void>) => { await beforeEffect?.() })
-    const save = vi.spyOn(mock.api.vault.editors, 'save').mockResolvedValue({ ok: false, reason: 'error' })
+    const save = vi.spyOn(mock.api.realm.editors, 'save').mockResolvedValue({ ok: false, reason: 'error' })
     const mounted = render(<ExcalidrawEditor relPath={mountedView.filePath} mountedView={mountedView} />)
     await waitFor(() => expect(drawingSession(mountedView.filePath)).toBeDefined())
     act(() => { live = { ...original, elements: [] }; options.onChange() })
@@ -462,8 +462,8 @@ describe('mounted drawing draft admission', () => {
   it('reports a guarded save conflict of a mounted commit as not applied and leaves the drawing clean', async () => {
     const mock = setup()
     let provider!: PluginEditorProvider
-    vi.spyOn(mock.api.vault.editors, 'register').mockImplementation((_view, owner) => { provider = owner; return () => {} })
-    vi.spyOn(mock.api.vault.editors, 'save').mockResolvedValueOnce({ ok: false, reason: 'conflict', current: null })
+    vi.spyOn(mock.api.realm.editors, 'register').mockImplementation((_view, owner) => { provider = owner; return () => {} })
+    vi.spyOn(mock.api.realm.editors, 'save').mockResolvedValueOnce({ ok: false, reason: 'conflict', current: null })
     const mounted = render(<ExcalidrawEditor relPath={mountedView.filePath} mountedView={mountedView} />)
     await waitFor(() => expect(drawingSession(mountedView.filePath)).toBeDefined())
     const beforeApply = vi.fn()
@@ -473,7 +473,7 @@ describe('mounted drawing draft admission', () => {
     expect(failure).toMatchObject({ code: 'REVISION_CONFLICT', outcome: 'not-applied', effectRefused: true })
     expect(await provider.getSnapshot()).toMatchObject({ dirty: false })
     expect(handle.updateScene).not.toHaveBeenCalled()
-    expect(await mock.api.vault.readFile(mountedView.filePath)).toBe(JSON.stringify(original))
+    expect(await mock.api.realm.readFile(mountedView.filePath)).toBe(JSON.stringify(original))
     mounted.unmount()
     saveDrawingDraft(mountedView.filePath, mountedView.mountId, null)
   })
@@ -481,7 +481,7 @@ describe('mounted drawing draft admission', () => {
   it('notifies a same-file mount only for its own draft changes, never for the other copy', async () => {
     const mock = setup()
     const providers = new Map<string, PluginEditorProvider>()
-    vi.spyOn(mock.api.vault.editors, 'register').mockImplementation((owner, provider) => { providers.set(owner.mountId, provider); return () => {} })
+    vi.spyOn(mock.api.realm.editors, 'register').mockImplementation((owner, provider) => { providers.set(owner.mountId, provider); return () => {} })
     const copies: { scene: RawScene; options: MountOptions }[] = []
     island.mount.mockImplementation(async (_host, next: MountOptions) => {
       const copy = { scene: next.initialData, options: next }
@@ -506,9 +506,9 @@ describe('mounted drawing draft admission', () => {
 
   it('keeps each same-file copy\'s draft its own and resumes only a closed copy\'s draft', async () => {
     const mock = setup()
-    vi.spyOn(mock.api.vault.editors, 'save').mockResolvedValue({ ok: false, reason: 'conflict', current: null })
+    vi.spyOn(mock.api.realm.editors, 'save').mockResolvedValue({ ok: false, reason: 'conflict', current: null })
     const providers = new Map<string, PluginEditorProvider>()
-    vi.spyOn(mock.api.vault.editors, 'register').mockImplementation((owner, provider) => { providers.set(owner.mountId, provider); return () => {} })
+    vi.spyOn(mock.api.realm.editors, 'register').mockImplementation((owner, provider) => { providers.set(owner.mountId, provider); return () => {} })
     const copies: { scene: RawScene; options: MountOptions }[] = []
     island.mount.mockImplementation(async (_host, next: MountOptions) => {
       const copy = { scene: next.initialData, options: next }
@@ -540,15 +540,15 @@ describe('mounted drawing draft admission', () => {
     await waitFor(async () => expect(await providers.get('drawing-fourth')!.getSnapshot()).toMatchObject({ dirty: true }))
     expect(drawingDraft(path, mountedView.mountId)).toBeUndefined()
     expect(drawingDraft(path, 'drawing-fourth')?.json).toBe(JSON.stringify(edited))
-    expect(await mock.api.vault.readFile(path)).toBe(JSON.stringify(original))
+    expect(await mock.api.realm.readFile(path)).toBe(JSON.stringify(original))
     second.unmount(); third.unmount(); fourth.unmount()
     saveDrawingDraft(path, 'drawing-fourth', null)
   })
 
   it('saves a mounted commit once and adopts the canvas normalization of the saved scene as clean', async () => {
     const mock = setup()
-    const register = vi.spyOn(mock.api.vault.editors, 'register')
-    const save = vi.spyOn(mock.api.vault.editors, 'save')
+    const register = vi.spyOn(mock.api.realm.editors, 'register')
+    const save = vi.spyOn(mock.api.realm.editors, 'save')
     handle.updateScene = vi.fn((scene: RawScene) => { live = { ...live, ...scene, appState: { ...live.appState, ...scene.appState, gridSize: null } }; options.onChange() })
     const mounted = render(<ExcalidrawEditor relPath={mountedView.filePath} mountedView={mountedView} />)
     await waitFor(() => expect(drawingSession(mountedView.filePath)).toBeDefined())
@@ -556,7 +556,7 @@ describe('mounted drawing draft admission', () => {
     const next = { elements: [] }
     await act(async () => { await drawingSession(mountedView.filePath)!.commit(next, JSON.stringify(original), async () => {}, () => {}) })
     expect(save).toHaveBeenCalledOnce()
-    expect(JSON.parse(await mock.api.vault.readFile(mountedView.filePath) as string)).toEqual({ ...original, ...next })
+    expect(JSON.parse(await mock.api.realm.readFile(mountedView.filePath) as string)).toEqual({ ...original, ...next })
     expect(await provider.getSnapshot()).toMatchObject({ dirty: false, readiness: 'ready' })
     expect(drawingDraft(mountedView.filePath)).toBeUndefined()
     act(() => { options.onChange() })
@@ -567,14 +567,14 @@ describe('mounted drawing draft admission', () => {
 
   it('reports a generic mounted save failure as not applied only when the file is provably untouched', async () => {
     const mock = setup()
-    const realSave = mock.api.vault.editors.save
-    const save = vi.spyOn(mock.api.vault.editors, 'save').mockResolvedValueOnce({ ok: false, reason: 'error' })
+    const realSave = mock.api.realm.editors.save
+    const save = vi.spyOn(mock.api.realm.editors, 'save').mockResolvedValueOnce({ ok: false, reason: 'error' })
     const mounted = render(<ExcalidrawEditor relPath={mountedView.filePath} mountedView={mountedView} />)
     await waitFor(() => expect(drawingSession(mountedView.filePath)).toBeDefined())
     let failure: unknown
     await act(async () => { failure = await drawingSession(mountedView.filePath)!.commit({ elements: [] }, JSON.stringify(original), async () => {}, () => {}).catch(error => error) })
     expect(failure).toMatchObject({ code: 'SAVE_REFUSED', outcome: 'not-applied', effectRefused: true })
-    expect(await mock.api.vault.readFile(mountedView.filePath)).toBe(JSON.stringify(original))
+    expect(await mock.api.realm.readFile(mountedView.filePath)).toBe(JSON.stringify(original))
     mounted.unmount()
     saveDrawingDraft(mountedView.filePath, mountedView.mountId, null)
     save.mockImplementationOnce(async (...args) => { await realSave(...args); return { ok: false, reason: 'error' } })
@@ -583,7 +583,7 @@ describe('mounted drawing draft admission', () => {
     await act(async () => { failure = await drawingSession(mountedView.filePath)!.commit({ elements: [] }, JSON.stringify(original), async () => {}, () => {}).catch(error => error) })
     expect(failure).toBeInstanceOf(Error)
     expect(failure).not.toMatchObject({ outcome: 'not-applied' })
-    expect(await mock.api.vault.readFile(mountedView.filePath)).not.toBe(JSON.stringify(original))
+    expect(await mock.api.realm.readFile(mountedView.filePath)).not.toBe(JSON.stringify(original))
     again.unmount()
     saveDrawingDraft(mountedView.filePath, mountedView.mountId, null)
   })
@@ -602,8 +602,8 @@ describe('mounted drawing draft admission', () => {
     mounted.unmount()
     expect(drawingDraft(path)?.json).toBe(JSON.stringify(next))
     await act(async () => { finishExport(svgContent(next)); await pending })
-    expect(await mock.api.vault.readFile(path)).toBe(source)
-    expect(mock.api.vault.editors.save).not.toHaveBeenCalled()
+    expect(await mock.api.realm.readFile(path)).toBe(source)
+    expect(mock.api.realm.editors.save).not.toHaveBeenCalled()
     expect(drawingDraft(path)?.json).toBe(JSON.stringify(next))
   })
 
@@ -612,7 +612,7 @@ describe('mounted drawing draft admission', () => {
     const source = svgContent(original)
     const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, files: { [path]: source } })
     initRuntime(mock.api)
-    const save = vi.spyOn(mock.api.vault.editors, 'save')
+    const save = vi.spyOn(mock.api.realm.editors, 'save')
     const mounted = render(<ExcalidrawEditor relPath={path} mountedView={{ ...mountedView, filePath: path }} />)
     await waitFor(() => expect(drawingSession(path)).toBeDefined())
     let finishExport!: (content: string) => void
@@ -625,7 +625,7 @@ describe('mounted drawing draft admission', () => {
     act(() => { live = next; options.onChange() })
     await act(async () => { finishExport(svgContent({ ...original, elements: [] })); await unloading })
     expect(save).not.toHaveBeenCalled()
-    expect(await mock.api.vault.readFile(path)).toBe(source)
+    expect(await mock.api.realm.readFile(path)).toBe(source)
     expect(drawingDraft(path)?.json).toBe(JSON.stringify(next))
     mounted.unmount()
   })

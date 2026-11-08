@@ -454,7 +454,7 @@ describe('pinned native Excalidraw action algorithms', () => {
     const session = {
       get: () => { const view = { selectedIds: Object.keys(app.state.selectedElementIds), scrollX: app.state.scrollX, scrollY: app.state.scrollY, zoom: app.state.zoom.value, readOnly: app.state.viewModeEnabled }; return { scene: scene(), revision: JSON.stringify(scene()), sceneRevision: JSON.stringify(scene()), viewRevision: JSON.stringify(view), view, error: '', ready: true } },
       restore: (view: any) => imperative.updateScene({ appState: { ...(view.selectedIds ? { selectedElementIds: Object.fromEntries(view.selectedIds.map((id: string) => [id, true])) } : {}), ...(view.scrollX !== undefined ? { scrollX: view.scrollX, scrollY: view.scrollY, zoom: { value: view.zoom } } : {}), ...(view.readOnly !== undefined ? { viewModeEnabled: view.readOnly } : {}) }, captureUpdate: 'NEVER' }),
-      commit: async (next: any, _revision: string, beforeWrite: any, beforeApply: any) => { const baseline = await source.api.vault.readFileBaseline(mountedView.filePath); await beforeWrite(); const written = await source.api.vault.writeFileGuarded(mountedView.filePath, JSON.stringify({ ...scene(), ...next }), baseline?.baseline ?? null); if (!written.ok) throw new Error('guarded native fixture write failed'); beforeApply(); imperative.updateScene({ ...next, captureUpdate: 'IMMEDIATELY' }) }
+      commit: async (next: any, _revision: string, beforeWrite: any, beforeApply: any) => { const baseline = await source.api.realm.readFileBaseline(mountedView.filePath); await beforeWrite(); const written = await source.api.realm.writeFileGuarded(mountedView.filePath, JSON.stringify({ ...scene(), ...next }), baseline?.baseline ?? null); if (!written.ok) throw new Error('guarded native fixture write failed'); beforeApply(); imperative.updateScene({ ...next, captureUpdate: 'IMMEDIATELY' }) }
     }
     const offSession = registerDrawingSession(mountedView.filePath, session, mountedView), offCommands = registerDrawingActions(source.api)
     const input = (extra: any) => { const current = session.get(); return { mountedView, expectedSceneRevision: current.sceneRevision, expectedViewRevision: current.viewRevision, selectedIds: current.view.selectedIds, ...extra } }
@@ -465,12 +465,12 @@ describe('pinned native Excalidraw action algorithms', () => {
       expect((await source.api.commands.execute('excalidraw:viewport-set', input({ scrollX: 45, scrollY: -90, zoom: 2 }))).ok).toBe(true)
       expect(app.state).toMatchObject({ scrollX: 45, scrollY: -90, zoom: { value: 2 } })
       expect((await source.api.commands.execute('excalidraw:read-only-set', input({ readOnly: true }))).ok).toBe(true)
-      expect(app.state.viewModeEnabled).toBe(true); expect(JSON.stringify(elements())).toBe(unchanged); expect(source.api.vault.writeFileGuarded).not.toHaveBeenCalled()
+      expect(app.state.viewModeEnabled).toBe(true); expect(JSON.stringify(elements())).toBe(unchanged); expect(source.api.realm.writeFileGuarded).not.toHaveBeenCalled()
       expect((await source.api.commands.execute('excalidraw:read-only-set', input({ readOnly: false }))).ok).toBe(true)
       const next = { elements: elements().map(element => element.id === 'c' ? { ...element, x: 777 } : element) }
       expect((await source.api.commands.execute('excalidraw:scene-commit', input({ scene: next }))).ok).toBe(true)
       expect(elements().find(element => element.id === 'c').x).toBe(777)
-      expect(JSON.parse(await source.api.vault.readFile(mountedView.filePath)).elements.find((element: any) => element.id === 'c').x).toBe(777)
+      expect(JSON.parse(await source.api.realm.readFile(mountedView.filePath)).elements.find((element: any) => element.id === 'c').x).toBe(777)
       expect(source.busUndo).toHaveLength(0); expect(source.api.workspace.openFile).not.toHaveBeenCalled(); expect(bridge.history().redo).toBe(false)
     } finally { offCommands(); offSession() }
   })

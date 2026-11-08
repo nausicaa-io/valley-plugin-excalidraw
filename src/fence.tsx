@@ -2,7 +2,7 @@
  * ```excalidraw``` code block — embed a drawing inside a note.
  *
  *   ```excalidraw
- *   file: [[My Sketch]]     → the drawing to show (wikilink or vault path)
+ *   file: [[My Sketch]]     → the drawing to show (wikilink or realm path)
  *   height: 400             → optional embed height (px)
  *   ```
  *
@@ -19,7 +19,7 @@ import { createDrawingPreviews, type DrawingPreviews } from './previews'
 import { uiText } from './localization'
 import { isDrawingPath } from './formats'
 
-/** Resolve the `file:` ref (wikilink or path) to a vault-relative `.excalidraw` path. */
+/** Resolve the `file:` ref (wikilink or path) to a realm-relative `.excalidraw` path. */
 function resolveTarget(ref: string, sessionApi: ValleyPluginApi): string | null {
   const bare = ref.replace(/^\[\[/, '').replace(/\]\]$/, '').trim()
   if (!bare) return null

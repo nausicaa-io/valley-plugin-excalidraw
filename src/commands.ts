@@ -33,7 +33,7 @@ const sceneResult = resultObject({ type: { const: 'excalidraw' }, version: { typ
 const viewResult = resultObject({ selectedIds: resultArray(resultText, 512), scrollX: resultNumber, scrollY: resultNumber, zoom: resultNumber, readOnly: resultFlag }, ['selectedIds', 'scrollX', 'scrollY', 'zoom', 'readOnly'])
 const drawingOutput = (view: boolean) => resultObject({ path: resultText, scene: sceneResult, revision: resultText, ...(view ? { view: nullable(viewResult) } : {}) }, ['path', 'scene', 'revision', ...(view ? ['view'] : [])])
 
-/** Parent folder of the active file (or vault root when nothing is open). */
+/** Parent folder of the active file (or realm root when nothing is open). */
 function activeFolder(api: ValleyPluginApi): string {
   const active = api.getState().activePath
   if (!active) return ''
@@ -50,11 +50,11 @@ async function createDrawingFile(
   for (let n = 0; n < 1000; n++) {
     const name = n === 0 ? 'Untitled.excalidraw' : `Untitled ${n + 1}.excalidraw`
     const relPath = `${prefix}${name}`
-    const written = await api.vault.writeFileGuarded(relPath, EMPTY_SCENE_JSON, null)
+    const written = await api.realm.writeFileGuarded(relPath, EMPTY_SCENE_JSON, null)
     if (written.ok) return { relPath, baseline: written.baseline }
     if (written.reason === 'error') throw new Error(`Could not create ${relPath}`)
   }
-  throw new Error(`Could not find a free drawing name in ${folder || 'the vault root'}`)
+  throw new Error(`Could not find a free drawing name in ${folder || 'the realm root'}`)
 }
 
 /**
@@ -70,14 +70,14 @@ export function registerExcalidrawCommands(api: ValleyPluginApi): () => void {
     sideEffect: 'write',
     revision: ({ folder }) => ({ folder: folder ?? activeFolder(api) }),
     preview: ({ folder }) => ({ action: 'create-drawing', folder: folder ?? activeFolder(api) }),
-    input: { schema: { type: 'object', properties: { folder: { type: 'string' } }, additionalProperties: false }, parse: (raw) => { const folder = (raw as { folder?: unknown } | undefined)?.folder; if (folder !== undefined && (typeof folder !== 'string' || (folder && normalizeRelPathOpt(folder) !== folder))) throw invalid('Expected a vault folder.'); if (typeof folder === 'string' && /^\.valley(?:\/|$)/.test(folder)) throw invalid('Drawings cannot be created in the Valley configuration folder.'); return { folder: folder as string | undefined } } },
+    input: { schema: { type: 'object', properties: { folder: { type: 'string' } }, additionalProperties: false }, parse: (raw) => { const folder = (raw as { folder?: unknown } | undefined)?.folder; if (folder !== undefined && (typeof folder !== 'string' || (folder && normalizeRelPathOpt(folder) !== folder))) throw invalid('Expected a realm folder.'); if (typeof folder === 'string' && /^\.valley(?:\/|$)/.test(folder)) throw invalid('Drawings cannot be created in the Valley configuration folder.'); return { folder: folder as string | undefined } } },
     run: async ({ folder }) => {
       const { relPath, baseline } = await createDrawingFile(api, folder ?? activeFolder(api))
       await api.workspace.openFile(relPath)
       return {
         value: { relPath },
         revert: guardedCreatedFileRevert(
-          api.vault,
+          api.realm,
           relPath,
           EMPTY_SCENE_JSON,
           baseline,
@@ -115,7 +115,7 @@ export function parseDrawingScene(raw: unknown): RawScene {
   for (const key of ['appState', 'files']) if (scene[key] !== undefined && (!scene[key] || typeof scene[key] !== 'object' || Array.isArray(scene[key]))) throw invalid(`Expected scene ${key}.`)
   return scene as RawScene
 }
-function drawingPath(raw: unknown): string { if (typeof raw !== 'string' || !isDrawingPath(raw) || normalizeRelPathOpt(raw) !== raw) throw invalid('Expected a vault-relative drawing path.'); return raw }
+function drawingPath(raw: unknown): string { if (typeof raw !== 'string' || !isDrawingPath(raw) || normalizeRelPathOpt(raw) !== raw) throw invalid('Expected a realm-relative drawing path.'); return raw }
 const refused = (message: string, code: string) => Object.assign(new Error(message), { code, outcome: 'not-applied' as const, retryable: false })
 const invalid = (message: string) => refused(message, 'INVALID_INPUT')
 const unsavedDraft = () => Object.assign(new Error('The drawing has an unsaved draft. Reopen it and resolve the save error before editing.'), { code: 'REVISION_CONFLICT', outcome: 'not-applied', retryable: false })
@@ -130,7 +130,7 @@ export async function readDrawing(api: ValleyPluginApi, path: string) {
   const session = drawingSession(path)
   if (session) { const snapshot = session.get(); return { scene: snapshot.scene, revision: snapshot.revision, baseline: null, session, view: snapshot.view } }
   if (drawingDraft(path)) throw unsavedDraft()
-  const file = await api.vault.readFileBaseline(path)
+  const file = await api.realm.readFileBaseline(path)
   if (!file?.baseline) throw refused('The drawing file no longer exists.', 'NOT_FOUND')
   const scene = await readScene(path, file.content, document, api)
   return { scene, revision: file.content, baseline: file.baseline, session: undefined, view: undefined }
@@ -143,7 +143,7 @@ export async function readDrawingForOpen(api: ValleyPluginApi, path: string): Pr
   const resumed = orphanedDrawingDraftOwners(path).at(-1)
   const draft = resumed === undefined ? undefined : drawingDraft(path, resumed)
   if (draft) return { scene: parseScene(draft.json) }
-  const file = await api.vault.readFileBaseline(path)
+  const file = await api.realm.readFileBaseline(path)
   if (!file?.baseline) throw refused('The drawing file no longer exists.', 'NOT_FOUND')
   return { scene: await readScene(path, file.content, document, api) }
 }
@@ -158,13 +158,13 @@ export async function updateDrawing(api: ValleyPluginApi, path: string, scene: R
   const next = { ...current.scene, ...scene, appState: { ...current.scene.appState, ...scene.appState } }
   const json = JSON.stringify(next, null, 2)
   const content = await writeScene(path, json, document, api)
-  const result = await api.vault.writeFileGuarded(path, content, current.baseline)
+  const result = await api.realm.writeFileGuarded(path, content, current.baseline)
   if (!result.ok) throw result.reason === 'conflict' ? refused('The drawing changed. The edit was not applied.', 'REVISION_CONFLICT') : Object.assign(new Error('The drawing could not be saved.'), { code: 'OUTCOME_UNKNOWN', outcome: 'unknown' as const })
   const restore = async (content: string, expected: string): Promise<void> => {
     const latest = await readDrawingForEdit(api, path)
     if (latest.revision !== expected) throw refused('The drawing changed after this edit. Undo would overwrite newer work.', 'REVISION_CONFLICT')
     if (latest.session) await latest.session.commit(await readScene(path, content, document, api), expected)
-    else if (!(await api.vault.writeFileGuarded(path, content, latest.baseline)).ok) throw new Error('Could not restore the drawing.')
+    else if (!(await api.realm.writeFileGuarded(path, content, latest.baseline)).ok) throw new Error('Could not restore the drawing.')
   }
   return { value: { path, scene: next, revision: content }, revert: { label: 'Edit drawing', run: () => restore(current.revision, content), reapply: () => restore(content, current.revision) } }
 }

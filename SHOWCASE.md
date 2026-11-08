@@ -1,6 +1,6 @@
 # Excalidraw
 
-A hand-drawn style whiteboard for your vault. Sketch diagrams, concept maps and flows on an infinite canvas, link shapes to notes and embed drawings anywhere.
+A hand-drawn style whiteboard for your realm. Sketch diagrams, concept maps and flows on an infinite canvas, link shapes to notes and embed drawings anywhere.
 
 ![A woodland concept map drawn with ellipses and connecting lines](gallery/dark/drawing.png)
 

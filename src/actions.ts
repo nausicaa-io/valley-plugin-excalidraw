@@ -46,9 +46,9 @@ const mutatingTools = new Set(['selection', 'rectangle', 'diamond', 'ellipse', '
 interface ExactInput { mountedView: MountedPluginView; expectedSceneRevision: string; expectedViewRevision: string; selectedIds: string[]; expectedControlRevision?: string; [key: string]: unknown }
 
 export function registerDrawingActions(source: ValleyPluginApi): () => void {
-  const vault = source.getState().vault?.path
+  const realm = source.getState().realm?.path
   let live = true
-  const active = (): void => { if (!live || currentApi !== source || source.getState().vault?.path !== vault) throw Object.assign(new Error('The Excalidraw owner is unavailable.'), { code: 'OWNER_UNAVAILABLE', outcome: 'not-applied' }) }
+  const active = (): void => { if (!live || currentApi !== source || source.getState().realm?.path !== realm) throw Object.assign(new Error('The Excalidraw owner is unavailable.'), { code: 'OWNER_UNAVAILABLE', outcome: 'not-applied' }) }
   const mountedSchema = object({ mountId: text, generation: { type: 'integer', minimum: 0 }, area: choice('main', 'right'), paneId: text, tabId: text, filePath: { type: 'string', minLength: 1, maxLength: 4096 }, pluginId: { const: source.pluginId } })
   const mount = (raw: unknown): MountedPluginView => {
     const value = record(raw)
@@ -228,11 +228,11 @@ export function registerDrawingActions(source: ValleyPluginApi): () => void {
   const diskOutput = object({ diskRevision: revision, draftRevision: revision, dirty: boolean, uncertain: boolean, error: { type: 'string', maxLength: 4096 } })
   off.push(source.commands.register({ id: 'disk-inspect', label: 'Excalidraw: Inspect disk and retained draft', paletteSafe: false, sideEffect: 'read', recovery: 'observational', idempotent: true, input: { schema: object({ mountedView: mountedSchema }), parse: parseMount }, outputSchema: diskOutput, run: async ({ mountedView }) => { active(); const session = mountedDrawingSession(mountedView, source); if (!session.persistence) throw new Error('The drawing persistence owner is unavailable.'); const result = await session.persistence(); active(); if (mountedDrawingSession(mountedView, source) !== session) throw new Error('The drawing owner changed.'); return result } }))
   for (const action of ['retry-save', 'reload-disk'] as const) register(action, { expectedDiskRevision: revision, expectedDraftRevision: revision, ...(action === 'reload-disk' ? { discardDraft: { enum: [true] } } : {}) }, async (session, input, authorize, accept) => { if (!session.lifecycle) throw new Error('The drawing persistence owner is unavailable.'); await session.lifecycle(action, string(input.expectedDiskRevision), string(input.expectedDraftRevision), authorize, accept) }, { persistence: true, allowReadOnly: true })
-  for (const external of [false, true]) register(external ? 'element-link-external-open' : 'element-link-vault-open', { elementId: text, link: { type: 'string', minLength: 1, maxLength: 4096 } }, async (session, input, authorize, accept) => {
+  for (const external of [false, true]) register(external ? 'element-link-external-open' : 'element-link-realm-open', { elementId: text, link: { type: 'string', minLength: 1, maxLength: 4096 } }, async (session, input, authorize, accept) => {
     const element = session.get().scene.elements?.find(element => (element as { id: string }).id === input.elementId) as { link?: string } | undefined
     if (!element || element.link !== input.link) throw new Error('The exact drawing element link changed.')
     if (external) { if (!isAllowedExternalUrl(String(input.link))) throw new Error('Unsupported external drawing link.'); await authorize(); accept(); if (!await source.files.openExternalUrl(String(input.link))) throw new Error('The external drawing link outcome is unknown.') }
-    else { const link = String(input.link).replace(/^\[\[(.*?)\]\]$/, '$1'), target = source.workspace.resolveWikilink(link); if (!target || normalizeRelPathOpt(target) !== target) throw new Error('The drawing link no longer resolves to a vault file.'); await authorize(); accept(); await source.workspace.openFile(target) }
+    else { const link = String(input.link).replace(/^\[\[(.*?)\]\]$/, '$1'), target = source.workspace.resolveWikilink(link); if (!target || normalizeRelPathOpt(target) !== target) throw new Error('The drawing link no longer resolves to a realm file.'); await authorize(); accept(); await source.workspace.openFile(target) }
   }, { external: true, allowReadOnly: true })
   return () => { live = false; for (const unregister of off) unregister() }
 }
@@ -277,7 +277,7 @@ export async function executeNativeDrawingRequest(source: ValleyPluginApi, mount
   if (!result.ok) throw Object.assign(new Error(result.error.message), result.error)
 }
 
-export async function executeDrawingViewCallback(source: ValleyPluginApi, mountedView: MountedPluginView, action: 'retry-save' | 'reload-disk' | 'element-link-vault-open' | 'element-link-external-open', extras: Record<string, unknown> = {}): Promise<void> {
+export async function executeDrawingViewCallback(source: ValleyPluginApi, mountedView: MountedPluginView, action: 'retry-save' | 'reload-disk' | 'element-link-realm-open' | 'element-link-external-open', extras: Record<string, unknown> = {}): Promise<void> {
   const session = mountedDrawingSession(mountedView, source), current = session.get()
   const view = { sceneRevision: current.sceneRevision ?? current.revision, viewRevision: current.viewRevision ?? JSON.stringify(current.view), selectedIds: [...current.view.selectedIds] }
   const input = { mountedView, expectedSceneRevision: view.sceneRevision, expectedViewRevision: view.viewRevision, selectedIds: view.selectedIds, ...extras }

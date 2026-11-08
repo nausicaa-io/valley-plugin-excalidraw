@@ -2,12 +2,12 @@
  * Excalidraw — a real Excalidraw whiteboard that owns the `.excalidraw` file type
  * (standard Excalidraw JSON, portable with excalidraw.com). The host mounts
  * `ExcalidrawEditor` as a full workspace tab whenever a `.excalidraw` file opens
- * (manifest `fileViews`), passing the vault-relative `relPath`; the editor
- * reads/writes the file through `api.vault` and owns its debounced persistence.
+ * (manifest `fileViews`), passing the realm-relative `relPath`; the editor
+ * reads/writes the file through `api.realm` and owns its debounced persistence.
  *
  * Note integration: a ```excalidraw``` code block embeds a drawing inside a
  * note (static SVG preview, click to open), and `[[wikilinks]]` on drawing elements
- * navigate to vault notes. The Excalidraw React library renders on its own bundled
+ * navigate to realm notes. The Excalidraw React library renders on its own bundled
  * React root inside `island.ts` (never the host instance).
  */
 import type { ValleyPluginApi, ValleyPluginModule } from '@valley/plugin-sdk'

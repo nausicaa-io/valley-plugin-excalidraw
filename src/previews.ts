@@ -87,7 +87,7 @@ export function createDrawingPreviews(api: ValleyPluginApi,
     const revision = file.revision
     const active = () => activeFile(file, revision)
     const pending = reads.run(0, active, async () => {
-      const content = await api.vault.readFile(path)
+      const content = await api.realm.readFile(path)
       if (!active()) throw new Error(RETIRED)
       const size = (content?.length ?? 0) * 2
       if (size <= RETAINED_BYTES) {
@@ -137,7 +137,7 @@ export function createDrawingPreviews(api: ValleyPluginApi,
     } else task.clients.add(active)
     return task.pending
   }
-  const offChanges = api.vault.onChanged((info) => {
+  const offChanges = api.realm.onChanged((info) => {
     if (disposed) return
     for (const [path, file] of files) {
       if (!info.full && !info.changes.some((change) => path === change.relPath || path.startsWith(`${change.relPath}/`))) continue

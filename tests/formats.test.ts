@@ -58,7 +58,7 @@ describe('drawing file formats with the pinned Excalidraw codec', () => {
     expect(preview.mock.calls[0][0]).toMatchObject({ elements: [expect.objectContaining({ id: 'fern' })] })
     lease.release(); previews.dispose()
     const changed = await updateDrawing(mock.api, path, { elements: [{ ...shape, width: 180 }] }, before.revision)
-    const saved = await mock.api.vault.readFile(path)
+    const saved = await mock.api.realm.readFile(path)
     if (extension === '.excalidraw.svg') {
       const svg = new DOMParser().parseFromString(saved!, 'image/svg+xml')
       expect(svg.querySelector('parsererror')).toBeNull()
@@ -67,12 +67,12 @@ describe('drawing file formats with the pinned Excalidraw codec', () => {
     } else expect(JSON.parse(saved!).elements[0].width).toBe(180)
     expect((await readDrawing(mock.api, path)).scene.elements?.[0]).toMatchObject({ width: 180, link: shape.link })
     await changed.revert!.run()
-    expect(await mock.api.vault.readFile(path)).toBe(content)
+    expect(await mock.api.realm.readFile(path)).toBe(content)
     await changed.revert!.reapply()
-    expect(await mock.api.vault.readFile(path)).toBe(saved)
-    await mock.api.vault.writeFile(path, 'external edit')
+    expect(await mock.api.realm.readFile(path)).toBe(saved)
+    await mock.api.realm.writeFile(path, 'external edit')
     await expect(changed.revert!.run()).rejects.toThrow()
-    expect(await mock.api.vault.readFile(path)).toBe('external edit')
+    expect(await mock.api.realm.readFile(path)).toBe('external edit')
   })
 
   it('round-trips an empty editable SVG with finite image bounds', async () => {

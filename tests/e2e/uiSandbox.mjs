@@ -16,7 +16,7 @@ export default async function () {
       api.ui.onLanguageChanged=listener=>{drawingLanguageListeners.add(listener);return()=>drawingLanguageListeners.delete(listener)};
       window.fixtureSetDrawingLanguage=language=>{window.fixtureDrawingLanguage=language;drawingLanguageListeners.forEach(listener=>listener())};
       const drawingScene={elements:[{id:'meadow',type:'rectangle',x:40,y:40,width:120,height:80,angle:0,strokeColor:'#1b1b1f',backgroundColor:'transparent',fillStyle:'solid',strokeWidth:1,strokeStyle:'solid',roughness:0,opacity:100,groupIds:[],frameId:null,roundness:null,seed:1,version:1,versionNonce:1,isDeleted:false,boundElements:null,updated:1,link:null,locked:false,index:'a0'}],appState:{viewBackgroundColor:'#ffffff'},files:{}};
-      api.vault={readFile:async()=>JSON.stringify(drawingScene)};
+      api.realm={readFile:async()=>JSON.stringify(drawingScene)};
       api.workspace.openFile=async path=>{window.fixtureOpenedDrawing=path};
       api.markdown.registerCodeBlockRenderer=(language,render)=>{
         if(language!=='excalidraw')return()=>{};

@@ -21,14 +21,14 @@ describe('excalidraw:create', () => {
     const result = await mock.api.commands.execute('excalidraw:create')
 
     expect(result).toEqual({ ok: true, value: { relPath: 'Drawings/Untitled 2.excalidraw' } })
-    expect(mock.api.vault.writeFile).not.toHaveBeenCalled()
-    expect(mock.api.vault.writeFileGuarded).toHaveBeenNthCalledWith(
+    expect(mock.api.realm.writeFile).not.toHaveBeenCalled()
+    expect(mock.api.realm.writeFileGuarded).toHaveBeenNthCalledWith(
       1,
       'Drawings/Untitled.excalidraw',
       EMPTY_SCENE_JSON,
       null
     )
-    expect(mock.api.vault.writeFileGuarded).toHaveBeenNthCalledWith(
+    expect(mock.api.realm.writeFileGuarded).toHaveBeenNthCalledWith(
       2,
       'Drawings/Untitled 2.excalidraw',
       EMPTY_SCENE_JSON,
@@ -37,14 +37,14 @@ describe('excalidraw:create', () => {
     expect(mock.api.workspace.openFile).toHaveBeenCalledWith('Drawings/Untitled 2.excalidraw')
     expect(mock.busUndo).toHaveLength(1)
     await mock.busUndo[0].undo()
-    expect(await mock.api.vault.stat('Drawings/Untitled 2.excalidraw')).toBeNull()
+    expect(await mock.api.realm.stat('Drawings/Untitled 2.excalidraw')).toBeNull()
     await mock.busUndo[0].redo?.()
-    expect(await mock.api.vault.readFile('Drawings/Untitled 2.excalidraw')).toBe(EMPTY_SCENE_JSON)
+    expect(await mock.api.realm.readFile('Drawings/Untitled 2.excalidraw')).toBe(EMPTY_SCENE_JSON)
   })
 
   it('does not open a file when the guarded write fails', async () => {
     const mock = createMockValleyApi({ manifest: { id: 'excalidraw' } })
-    vi.mocked(mock.api.vault.writeFileGuarded).mockResolvedValueOnce({ ok: false, reason: 'error' })
+    vi.mocked(mock.api.realm.writeFileGuarded).mockResolvedValueOnce({ ok: false, reason: 'error' })
     registerExcalidrawCommands(mock.api)
 
     const result = await mock.api.commands.execute('excalidraw:create')
@@ -57,10 +57,10 @@ describe('excalidraw:create', () => {
     const mock = createMockValleyApi({ manifest: { id: 'excalidraw' } })
     registerExcalidrawCommands(mock.api)
     await mock.api.commands.execute('excalidraw:create')
-    await mock.api.vault.writeFile('Untitled.excalidraw', 'edited')
+    await mock.api.realm.writeFile('Untitled.excalidraw', 'edited')
 
     await expect(mock.busUndo[0].undo()).rejects.toThrow('Refusing to remove edited file')
-    expect(await mock.api.vault.readFile('Untitled.excalidraw')).toBe('edited')
+    expect(await mock.api.realm.readFile('Untitled.excalidraw')).toBe('edited')
   })
 })
 
@@ -88,14 +88,14 @@ describe('explicit drawing updates', () => {
         return result.value as Record<string, unknown>
       }
       await call('create', {})
-      expect(await mock.api.vault.readFile('Untitled.excalidraw')).toBe(EMPTY_SCENE_JSON)
+      expect(await mock.api.realm.readFile('Untitled.excalidraw')).toBe(EMPTY_SCENE_JSON)
       await mock.busUndo.at(-1)!.undo()
-      expect(await mock.api.vault.stat('Untitled.excalidraw')).toBeNull()
+      expect(await mock.api.realm.stat('Untitled.excalidraw')).toBeNull()
       const baseline = await call('get', { path: 'Board.excalidraw' })
       await call('scene-update', { path: 'Board.excalidraw', expectedRevision: baseline.revision, scene: { elements: [{ id: 'fern', type: 'rectangle', x: 0, y: 0, width: 10, height: 20, locked: false, customData: { generationData: { status: 'done', html: '<p>Canopy</p>' } } }], appState: { gridSize: 0, gridModeEnabled: false } } })
-      expect(JSON.parse((await mock.api.vault.readFile('Board.excalidraw'))!)).toMatchObject({ elements: [{ id: 'fern', locked: false }], appState: { gridSize: 0, gridModeEnabled: false } })
+      expect(JSON.parse((await mock.api.realm.readFile('Board.excalidraw'))!)).toMatchObject({ elements: [{ id: 'fern', locked: false }], appState: { gridSize: 0, gridModeEnabled: false } })
       await mock.busUndo.at(-1)!.undo()
-      expect(await mock.api.vault.readFile('Board.excalidraw')).toBe(EMPTY_SCENE_JSON)
+      expect(await mock.api.realm.readFile('Board.excalidraw')).toBe(EMPTY_SCENE_JSON)
       await call('open', { path: 'Board.excalidraw', scrollX: 0, zoom: 1, selectedIds: [] })
       expect(mock.api.workspace.openFile).toHaveBeenCalledWith('Board.excalidraw')
       expect([...seen].sort()).toEqual(commands.map(command => command.id).sort())
@@ -110,11 +110,11 @@ describe('explicit drawing updates', () => {
     const before = await readDrawing(mock.api, 'Board.excalidraw')
     const result = await updateDrawing(mock.api, 'Board.excalidraw', { appState: { viewBackgroundColor: '#000000' } }, before.revision)
     expect(result.value.scene).toMatchObject({ elements: scene.elements, appState: { viewBackgroundColor: '#000000' } })
-    expect(await mock.api.vault.readFile('Other.excalidraw')).toBe(EMPTY_SCENE_JSON)
+    expect(await mock.api.realm.readFile('Other.excalidraw')).toBe(EMPTY_SCENE_JSON)
     await result.revert!.run()
-    expect(await mock.api.vault.readFile('Board.excalidraw')).toBe(before.revision)
+    expect(await mock.api.realm.readFile('Board.excalidraw')).toBe(before.revision)
     await result.revert!.reapply()
-    await mock.api.vault.writeFile('Board.excalidraw', EMPTY_SCENE_JSON)
+    await mock.api.realm.writeFile('Board.excalidraw', EMPTY_SCENE_JSON)
     await expect(result.revert!.run()).rejects.toThrow('newer work')
   })
 
@@ -125,7 +125,7 @@ describe('explicit drawing updates', () => {
     const before = await readDrawing(mock.api, 'Board.excalidraw')
     const first = await updateDrawing(mock.api, 'Board.excalidraw', { appState: { viewBackgroundColor: '#000000' } }, before.revision)
     await expect(updateDrawing(mock.api, 'Board.excalidraw', { appState: { viewBackgroundColor: '#111111' } }, before.revision)).rejects.toEqual(notApplied('REVISION_CONFLICT'))
-    await mock.api.vault.writeFile('Board.excalidraw', EMPTY_SCENE_JSON)
+    await mock.api.realm.writeFile('Board.excalidraw', EMPTY_SCENE_JSON)
     await expect(first.revert!.run()).rejects.toEqual(notApplied('REVISION_CONFLICT'))
     await expect(readDrawing(mock.api, 'Gone.excalidraw')).rejects.toEqual(notApplied('NOT_FOUND'))
     await expect(readDrawing(mock.api, '../Board.excalidraw')).rejects.toEqual(notApplied('INVALID_INPUT'))
@@ -142,13 +142,13 @@ describe('explicit drawing updates', () => {
     expect(() => parseDrawingScene({ elements: [{ ...scene.elements[0], width: -1 }] })).toThrow('geometry')
     saveDrawingDraft('Board.excalidraw', 'closed-copy', { json: JSON.stringify(scene), baseline: null, error: 'conflict' })
     await expect(updateDrawing(mock.api, 'Board.excalidraw', {}, JSON.stringify(scene))).rejects.toThrow('unsaved draft')
-    expect(mock.api.vault.writeFileGuarded).not.toHaveBeenCalled()
+    expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
   })
 
   it('refuses a file-level edit or undo through an open copy while a closed copy\'s draft is retained', async () => {
     const mock = setup()
     const edited = await updateDrawing(mock.api, 'Board.excalidraw', { appState: { viewBackgroundColor: '#000000' } }, JSON.stringify(scene))
-    const written = await mock.api.vault.readFile('Board.excalidraw')
+    const written = await mock.api.realm.readFile('Board.excalidraw')
     const open = { get: () => ({ scene, revision: written, error: '', view: { selectedIds: [], scrollX: 0, scrollY: 0, zoom: 1, readOnly: false } }), commit: vi.fn(), restore: vi.fn() }
     const release = claimDrawingDraftOwner('Board.excalidraw', 'open-copy'), off = registerDrawingSession('Board.excalidraw', open)
     try {
@@ -160,7 +160,7 @@ describe('explicit drawing updates', () => {
       await expect(updateDrawing(mock.api, 'Board.excalidraw', {}, written)).rejects.toMatchObject({ message: expect.stringContaining('unsaved draft'), code: 'REVISION_CONFLICT', outcome: 'not-applied' })
       await expect(edited.revert!.run()).rejects.toMatchObject({ code: 'REVISION_CONFLICT', outcome: 'not-applied' })
       expect(open.commit).toHaveBeenCalledTimes(1)
-      expect(await mock.api.vault.readFile('Board.excalidraw')).toBe(written)
+      expect(await mock.api.realm.readFile('Board.excalidraw')).toBe(written)
       expect(drawingDraft('Board.excalidraw', 'closed-copy')?.error).toBe('conflict')
     } finally { off(); release(); saveDrawingDraft('Board.excalidraw', 'open-copy', null); saveDrawingDraft('Board.excalidraw', 'closed-copy', null) }
   })
@@ -203,7 +203,7 @@ describe('explicit drawing updates', () => {
       expect(mock.api.workspace.openFile).toHaveBeenCalledWith('Board.excalidraw')
       expect(pendingDrawingView('Board.excalidraw')).toEqual({ selectedIds: ['drafted'], zoom: 2 })
       expect(drawingDraft('Board.excalidraw', 'closed-copy')?.json).toBe(JSON.stringify(draftScene))
-      expect(mock.api.vault.writeFileGuarded).not.toHaveBeenCalled()
+      expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
       await expect(command.run(command.input!.parse({ path: 'Board.excalidraw', selectedIds: ['missing'] }), { caller: 'plugin' })).rejects.toThrow('no longer exists')
       expect(mock.api.workspace.openFile).toHaveBeenCalledTimes(1)
     } finally { offSurfaces(); saveDrawingDraft('Board.excalidraw', 'closed-copy', null) }
@@ -259,7 +259,7 @@ describe('explicit drawing updates', () => {
     const input = command.input!.parse({ path: 'Board.excalidraw', expectedRevision: JSON.stringify(scene), scene: { elements: [] } })
     const before = await command.revision!(input)
     expect(command.preview!(input)).toEqual({ path: 'Board.excalidraw', scene: { elements: [] } })
-    await mock.api.vault.writeFile('Board.excalidraw', EMPTY_SCENE_JSON)
+    await mock.api.realm.writeFile('Board.excalidraw', EMPTY_SCENE_JSON)
     expect(await command.revision!(input)).not.toBe(before)
   })
 
@@ -271,7 +271,7 @@ describe('explicit drawing updates', () => {
     const result = await mock.api.commands.execute('excalidraw:scene-update', { path: 'Board.excalidraw', expectedRevision: JSON.stringify(scene), scene: { appState: { viewBackgroundColor: '#000000' } } })
     expect(result.ok).toBe(true)
     expect(commit).toHaveBeenCalledTimes(1)
-    expect(mock.api.vault.writeFileGuarded).not.toHaveBeenCalled()
+    expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
     expect(mock.busUndo).toHaveLength(0)
     off()
   })

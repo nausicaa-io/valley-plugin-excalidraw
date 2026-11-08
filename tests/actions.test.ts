@@ -52,7 +52,7 @@ describe('exact mounted drawing commands', () => {
     expect(view.readOnly).toBe(true)
     expect(other.restore).not.toHaveBeenCalled()
     expect(mock.api.workspace.openFile).not.toHaveBeenCalled()
-    expect(mock.api.vault.writeFileGuarded).not.toHaveBeenCalled()
+    expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
     expect(mock.busUndo).toHaveLength(0)
   })
   it.each(['mountId', 'generation', 'area', 'paneId', 'tabId', 'filePath', 'pluginId'])('refuses changed mount %s and never falls back to the same-file active instance', async key => {
@@ -150,9 +150,9 @@ describe('exact mounted drawing commands', () => {
   })
   it('opens only the exact observed element link and rejects unsafe external targets', async () => {
     vi.spyOn(mock.api.workspace, 'resolveWikilink').mockReturnValue('Note.md')
-    expect((await mock.api.commands.execute('excalidraw:element-link-vault-open', args({ elementId: 'shape', link: '[[Note.md]]' }))).ok).toBe(true)
+    expect((await mock.api.commands.execute('excalidraw:element-link-realm-open', args({ elementId: 'shape', link: '[[Note.md]]' }))).ok).toBe(true)
     expect(mock.api.workspace.openFile).toHaveBeenCalledWith('Note.md')
-    expect((await mock.api.commands.execute('excalidraw:element-link-vault-open', args({ elementId: 'shape', link: '[[Other.md]]' }))).ok).toBe(false)
+    expect((await mock.api.commands.execute('excalidraw:element-link-realm-open', args({ elementId: 'shape', link: '[[Other.md]]' }))).ok).toBe(false)
     scene = { ...scene, elements: [{ ...scene.elements[0], link: 'javascript:alert(1)' }] }
     expect((await mock.api.commands.execute('excalidraw:element-link-external-open', args({ elementId: 'shape', link: 'javascript:alert(1)' }))).ok).toBe(false)
     expect(mock.api.files.openExternalUrl).not.toHaveBeenCalled()

@@ -1,6 +1,6 @@
 /**
  * The file-owning view for `.excalidraw` files (manifest `fileViews`). The host
- * mounts it as a full workspace tab with the vault-relative `relPath`. Host-side
+ * mounts it as a full workspace tab with the realm-relative `relPath`. Host-side
  * lifecycle mirrors MarkdownTab + Canvas: load on mount, debounced autosave, and
  * reload on external change while staying authoritative for in-flight edits. The
  * actual Excalidraw canvas lives on its own React root inside `island.ts`.
@@ -21,7 +21,7 @@ import { adoptDrawingDraft, claimDrawingDraftOwner, drawingDraft, saveDrawingDra
 const AUTOSAVE_MS = 600
 let editorInstances = 0
 
-/** Resolve a link on a drawing element; `[[wikilinks]]` navigate inside the vault. */
+/** Resolve a link on a drawing element; `[[wikilinks]]` navigate inside the realm. */
 function openLink(href: string, preventDefault: () => void): void {
   const trimmed = href.trim()
   const wikilink = /^\[\[(.+?)\]\]$/.exec(trimmed)
@@ -31,7 +31,7 @@ function openLink(href: string, preventDefault: () => void): void {
     if (target) api.workspace.openFile(target)
     return
   }
-  // A bare vault-relative path (no scheme) also opens in-app.
+  // A bare realm-relative path (no scheme) also opens in-app.
   if (!/^[a-z][\w+.-]*:\/\//i.test(trimmed) && trimmed) {
     const target = api.workspace.resolveWikilink(trimmed)
     if (target) {
@@ -80,7 +80,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
     live.current = true
     terminalSnapshot.current = null
     if (!mountedView) return
-    const off = sessionApi.vault.editors.register(mountedView, {
+    const off = sessionApi.realm.editors.register(mountedView, {
       getSnapshot: editorSnapshot,
       // Drawing notifications are shared by every mount; report only this copy's own draft changes, so another
       // same-file mount's view or save churn never invalidates a fence this copy has already admitted.
@@ -126,13 +126,13 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       saving.current = true
       notifyDrawing()
       let content: string
-      let result: Awaited<ReturnType<typeof sessionApi.vault.writeFileGuarded>>
+      let result: Awaited<ReturnType<typeof sessionApi.realm.writeFileGuarded>>
       let dispatched = false
       const expected = baseline.current
       // A generic save failure says nothing about whether bytes landed; an unchanged disk proves they did not.
       const untouched = async (): Promise<boolean> => {
         try {
-          const now = (await sessionApi.vault.readFileBaseline(path))?.baseline ?? null
+          const now = (await sessionApi.realm.readFileBaseline(path))?.baseline ?? null
           return now === expected || !!now && !!expected && now.hash === expected.hash && now.size === expected.size && now.mtimeMs === expected.mtimeMs
         } catch { return false }
       }
@@ -142,7 +142,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         beforeApply?.()
         if (!live.current || mountedView && editorSnapshot().revision !== revision) throw Object.assign(new Error(uiText('excalidraw.error.changed')), { outcome: 'not-applied' })
         dispatched = true
-        result = mountedView ? await sessionApi.vault.editors.save(mountedView, content, baseline.current, revision) : await sessionApi.vault.writeFileGuarded(path, content, baseline.current)
+        result = mountedView ? await sessionApi.realm.editors.save(mountedView, content, baseline.current, revision) : await sessionApi.realm.writeFileGuarded(path, content, baseline.current)
         if (!live.current) throw Object.assign(new Error(uiText('excalidraw.error.changed')), { outcome: result.ok ? 'unknown' : 'not-applied', outcomeUnknown: result.ok, retryable: false })
       } catch (reason) {
         const failure = reason as { code?: unknown; outcome?: string; outcomeUnknown?: boolean }
@@ -237,7 +237,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       while (!disposed) {
         const requested = fileRevisionRef.current
         try {
-          const file = await api.vault.readFileBaseline(relPath)
+          const file = await api.realm.readFileBaseline(relPath)
           if (disposed) return null
           if (requested !== fileRevisionRef.current) continue
           initialRevision = requested
@@ -269,7 +269,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         },
         acceptsNativeRequest: acceptsNativeDrawingRequest,
         onNativeRequest: mountedView ? request => executeNativeDrawingRequest(sessionApi, mountedView, request) : undefined,
-        onLinkOpen: (href, preventDefault, elementId) => { if (!mountedView) { openLink(href, preventDefault); return }; preventDefault(); void executeDrawingViewCallback(sessionApi, mountedView, /^[a-z][\w+.-]*:/i.test(href) ? 'element-link-external-open' : 'element-link-vault-open', { elementId, link: href }).catch(reason => { errorRef.current = String(reason); setError(errorRef.current) }) }
+        onLinkOpen: (href, preventDefault, elementId) => { if (!mountedView) { openLink(href, preventDefault); return }; preventDefault(); void executeDrawingViewCallback(sessionApi, mountedView, /^[a-z][\w+.-]*:/i.test(href) ? 'element-link-external-open' : 'element-link-realm-open', { elementId, link: href }).catch(reason => { errorRef.current = String(reason); setError(errorRef.current) }) }
       })
       // The tab may have been torn down while the library lazy-loaded.
       if (disposed) {
@@ -284,7 +284,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       const active = (): void => { if (!live.current || disposed || fenced.current || sessionApi !== api) throw new Error(uiText('excalidraw.error.changed')) }
       const persistence = async () => {
         active()
-        const file = await sessionApi.vault.readFileBaseline(relPath)
+        const file = await sessionApi.realm.readFileBaseline(relPath)
         active()
         if (!file?.baseline) throw new Error(uiText('excalidraw.error.missing'))
         return { diskRevision: JSON.stringify(file.baseline), draftRevision: editorSnapshot().revision, dirty: editorSnapshot().dirty, uncertain: uncertain.current, error: errorRef.current }
@@ -327,7 +327,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
           await queue.current
           await assertPersistence(); await beforeEffect(); await assertPersistence()
           if (action === 'retry-save') { if (uncertain.current) throw new Error(uiText('excalidraw.error.save')); await flush(handle.serialize(), beforeEffect, beforeApply); return }
-          const file = await sessionApi.vault.readFileBaseline(relPath)
+          const file = await sessionApi.realm.readFileBaseline(relPath)
           if (!file?.baseline) throw new Error(uiText('excalidraw.error.missing'))
           const scene = await readScene(relPath, file.content, host.ownerDocument, sessionApi)
           await assertPersistence(); await beforeEffect(); await assertPersistence(); beforeApply(); active()
@@ -395,7 +395,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
           const requested = fileRevisionRef.current
           const written = lastContent.current
           try {
-            const file = await api.vault.readFileBaseline(relPath)
+            const file = await api.realm.readFileBaseline(relPath)
             if (disposed || dirty.current || fenced.current || controlling.current) return
             if (requested !== fileRevisionRef.current) continue
             if (written !== lastContent.current) return
@@ -428,7 +428,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       return running
     }
     refreshExternalRef.current = requestRefresh
-    const off = api.vault.onChanged((info) => {
+    const off = api.realm.onChanged((info) => {
       if (!info.full && !info.changes.some((change) => change.relPath === relPath || relPath.startsWith(`${change.relPath}/`))) return
       fileRevisionRef.current++
       void requestRefresh()
@@ -449,7 +449,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
     try {
       window.clearTimeout(saveTimer.current)
       await queue.current
-      const file = await api.vault.readFileBaseline(relPath)
+      const file = await api.realm.readFileBaseline(relPath)
       if (!file) throw new Error(uiText('excalidraw.error.missing'))
       const scene = await readScene(relPath, file.content, hostRef.current?.ownerDocument ?? document, sessionApi)
       if (!live.current || fenced.current) throw new Error(uiText('excalidraw.error.changed'))

@@ -13,7 +13,7 @@ const setup = () => createMockValleyApi({ manifest: { id: 'excalidraw' }, files:
 describe('shared drawing previews', () => {
   it('shares reads and exports across consumers and gives each document an independent SVG clone', async () => {
     const mock = setup()
-    const read = vi.spyOn(mock.api.vault, 'readFile')
+    const read = vi.spyOn(mock.api.realm, 'readFile')
     const template = svg()
     const render = vi.fn(async () => template)
     const owner = createDrawingPreviews(mock.api, render)
@@ -41,7 +41,7 @@ describe('shared drawing previews', () => {
   it('keys exports by content and theme while unrelated changes and same-content revisions reuse the result', async () => {
     const mock = setup()
     let disk = content()
-    const read = vi.spyOn(mock.api.vault, 'readFile').mockImplementation(async () => disk)
+    const read = vi.spyOn(mock.api.realm, 'readFile').mockImplementation(async () => disk)
     const render = vi.fn(async (_scene, dark: boolean) => svg(dark ? 'dark' : 'light'))
     const owner = createDrawingPreviews(mock.api, render)
     const changed = vi.fn()
@@ -49,14 +49,14 @@ describe('shared drawing previews', () => {
     const dark = owner.acquire('Board.excalidraw', true, document, () => {})
     await Promise.all([light.load(), dark.load()])
     expect(read).toHaveBeenCalledTimes(1); expect(render).toHaveBeenCalledTimes(2)
-    mock.emitVaultChanged({ changes: [{ relPath: 'Unrelated.md', kind: 'change' }] })
+    mock.emitRealmChanged({ changes: [{ relPath: 'Unrelated.md', kind: 'change' }] })
     await light.load()
     expect(read).toHaveBeenCalledTimes(1); expect(changed).not.toHaveBeenCalled()
-    mock.emitVaultChanged({ changes: [{ relPath: 'Board.excalidraw', kind: 'change' }] })
+    mock.emitRealmChanged({ changes: [{ relPath: 'Board.excalidraw', kind: 'change' }] })
     await light.load()
     expect(read).toHaveBeenCalledTimes(2); expect(render).toHaveBeenCalledTimes(2)
     disk = content('new')
-    mock.emitVaultChanged({ full: true })
+    mock.emitRealmChanged({ full: true })
     await light.load()
     expect(changed).toHaveBeenCalledTimes(2); expect(render).toHaveBeenCalledTimes(3)
     light.release(); dark.release(); owner.dispose()
@@ -65,13 +65,13 @@ describe('shared drawing previews', () => {
   it('rejects stale file reads and exports without blocking a current consumer or caching retired output', async () => {
     const mock = setup()
     let resolveRead!: (value: string) => void
-    const read = vi.spyOn(mock.api.vault, 'readFile').mockImplementationOnce(() => new Promise((resolve) => { resolveRead = resolve }))
+    const read = vi.spyOn(mock.api.realm, 'readFile').mockImplementationOnce(() => new Promise((resolve) => { resolveRead = resolve }))
     let finish!: (value: SVGSVGElement) => void
     const render = vi.fn(() => new Promise<SVGSVGElement>((resolve) => { finish = resolve }))
     const owner = createDrawingPreviews(mock.api, render)
     const first = owner.acquire('Board.excalidraw', false, document, () => {})
     const stale = first.load().catch((error: Error) => error.message)
-    mock.emitVaultChanged({ full: true })
+    mock.emitRealmChanged({ full: true })
     const current = first.load()
     resolveRead(content('stale'))
     expect(await stale).toContain('no longer active')
@@ -79,7 +79,7 @@ describe('shared drawing previews', () => {
     finish(svg('current'))
     expect((await current)?.getAttribute('aria-label')).toBe('current')
     expect(read).toHaveBeenCalledTimes(2)
-    mock.emitVaultChanged({ full: true })
+    mock.emitRealmChanged({ full: true })
     read.mockResolvedValueOnce(content('later'))
     const retired = first.load().catch((error: Error) => error.message)
     await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(2))
@@ -96,7 +96,7 @@ describe('shared drawing previews', () => {
     const mock = setup()
     const completions: Array<(value: SVGSVGElement) => void> = []
     const render = vi.fn(() => new Promise<SVGSVGElement>((resolve) => completions.push(resolve)))
-    const read = vi.spyOn(mock.api.vault, 'readFile').mockImplementation(async (path) => content(path))
+    const read = vi.spyOn(mock.api.realm, 'readFile').mockImplementation(async (path) => content(path))
     const owner = createDrawingPreviews(mock.api, render)
     const first = owner.acquire('Board.excalidraw', false, document, () => {})
     const second = owner.acquire('Board.excalidraw', false, document, () => {})
@@ -120,7 +120,7 @@ describe('shared drawing previews', () => {
   it('evicts retained entries and oversized SVG output without changing render results', async () => {
     const mock = setup()
     const render = vi.fn(async () => svg())
-    vi.spyOn(mock.api.vault, 'readFile').mockImplementation(async (path) => content(path))
+    vi.spyOn(mock.api.realm, 'readFile').mockImplementation(async (path) => content(path))
     const owner = createDrawingPreviews(mock.api, render)
     for (let i = 0; i < 34; i++) {
       const lease = owner.acquire(`Board${i}`, false, document, () => {})
@@ -144,7 +144,7 @@ describe('shared drawing previews', () => {
   it('bounds concurrent file reads and drops a released queued request before doing IO', async () => {
     const mock = setup()
     const finish: Array<(value: string) => void> = []
-    const read = vi.spyOn(mock.api.vault, 'readFile').mockImplementation(() => new Promise((resolve) => finish.push(resolve)))
+    const read = vi.spyOn(mock.api.realm, 'readFile').mockImplementation(() => new Promise((resolve) => finish.push(resolve)))
     const render = vi.fn(async () => svg())
     const owner = createDrawingPreviews(mock.api, render)
     const leases = ['A', 'B', 'C'].map((path) => owner.acquire(path, false, document, () => {}))
@@ -161,7 +161,7 @@ describe('shared drawing previews', () => {
   it('rejects overflow beyond 32 waiting reads and cancels every admitted request on unload', async () => {
     const mock = setup()
     const finish: Array<(value: string) => void> = []
-    const read = vi.spyOn(mock.api.vault, 'readFile').mockImplementation(() => new Promise((resolve) => finish.push(resolve)))
+    const read = vi.spyOn(mock.api.realm, 'readFile').mockImplementation(() => new Promise((resolve) => finish.push(resolve)))
     const render = vi.fn(async () => svg())
     const owner = createDrawingPreviews(mock.api, render)
     const leases = Array.from({ length: 35 }, (_, i) => owner.acquire(`Board${i}`, false, document, () => {}))
@@ -180,7 +180,7 @@ describe('shared drawing previews', () => {
     const completions: Array<(value: SVGSVGElement) => void> = []
     const render = vi.fn(() => new Promise<SVGSVGElement>((resolve) => completions.push(resolve)))
     const huge = content('large') + ' '.repeat(17 * 1024 * 1024)
-    vi.spyOn(mock.api.vault, 'readFile').mockImplementation(async (path) => path === 'Large' ? huge : content(path))
+    vi.spyOn(mock.api.realm, 'readFile').mockImplementation(async (path) => path === 'Large' ? huge : content(path))
     const owner = createDrawingPreviews(mock.api, render)
     const leases = ['A', 'B', 'Large'].map((path) => owner.acquire(path, false, document, () => {}))
     const running = leases.slice(0, 2).map((lease) => lease.load())
@@ -205,7 +205,7 @@ describe('shared drawing previews', () => {
     await expect(first.load()).rejects.toThrow('Font load failed')
     first.release()
     expect(await second.load()).toBeInstanceOf(SVGSVGElement)
-    mock.emitVaultChanged({ full: true })
+    mock.emitRealmChanged({ full: true })
     expect(changed).toHaveBeenCalledTimes(1)
     expect(render).toHaveBeenCalledTimes(2)
     second.release(); owner.dispose()
