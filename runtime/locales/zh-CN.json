@@ -34,5 +34,6 @@
   "markdown.examples.customHeight": "自定义高度",
   "markdown.examples.drawing": "绘图",
   "bookmark.view": "绘图视图",
-  "bookmark.item": "所选项目"
+  "bookmark.item": "所选项目",
+  "menu.newDrawing": "新建绘图"
 }

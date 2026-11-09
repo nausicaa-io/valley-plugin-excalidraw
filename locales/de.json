@@ -34,5 +34,6 @@
   "markdown.examples.customHeight": "Eigene Höhe",
   "markdown.examples.drawing": "Zeichnung",
   "bookmark.view": "Zeichnungsansicht",
-  "bookmark.item": "Ausgewählter Eintrag"
+  "bookmark.item": "Ausgewählter Eintrag",
+  "menu.newDrawing": "Neue Zeichnung"
 }

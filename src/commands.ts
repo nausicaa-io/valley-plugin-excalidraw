@@ -66,6 +66,7 @@ export function registerExcalidrawCommands(api: ValleyPluginApi): () => void {
   const offCreate = register<{ folder?: string }, { relPath: string }, 'write'>({
     id: 'create',
     outputSchema: resultObject({ relPath: resultText }, ['relPath']),
+    menu: { group: 'create', order: 10, label: 'New Drawing', labelKey: 'menu.newDrawing' },
     label: 'Excalidraw: New drawing', labelKey: 'auto.78a7802d9bd6',
     sideEffect: 'write',
     revision: ({ folder }) => ({ folder: folder ?? activeFolder(api) }),

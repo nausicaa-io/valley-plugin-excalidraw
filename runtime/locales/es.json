@@ -34,5 +34,6 @@
   "markdown.examples.customHeight": "Altura personalizada",
   "markdown.examples.drawing": "Dibujo",
   "bookmark.view": "Vista del dibujo",
-  "bookmark.item": "Elemento seleccionado"
+  "bookmark.item": "Elemento seleccionado",
+  "menu.newDrawing": "Nuevo dibujo"
 }
