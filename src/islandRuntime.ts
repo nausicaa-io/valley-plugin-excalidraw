@@ -68,7 +68,7 @@ export interface MountOptions {
   writeClipboardText?(text: string): Promise<void>
   acceptsNativeRequest?(request: NativeRequest): boolean
   /** A hyperlink on an element was activated; `href` is its raw link string. */
-  onLinkOpen(href: string, preventDefault: () => void, elementId?: string): void
+  onLinkOpen(href: string, preventDefault: () => void, elementId?: string, nativeEvent?: { metaKey?: boolean; ctrlKey?: boolean }): void
 }
 
 /** Configure the read-only app-asset origin that serves Excalidraw's bundled fonts. */
@@ -169,7 +169,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     onLinkOpen: (element, event) => {
       if (disposed) return
       const href = (element as { link?: string | null }).link ?? ''
-      opts.onLinkOpen(href, () => event.preventDefault(), element.id)
+      opts.onLinkOpen(href, () => event.preventDefault(), element.id, (event as { detail?: { nativeEvent?: { metaKey?: boolean; ctrlKey?: boolean } } }).detail?.nativeEvent)
     }
   }
   const render = () => root.render(createElement(Excalidraw, { ...props, langCode }))

@@ -22,13 +22,14 @@ const AUTOSAVE_MS = 600
 let editorInstances = 0
 
 /** Resolve a link on a drawing element; `[[wikilinks]]` navigate inside the realm. */
-function openLink(href: string, preventDefault: () => void): void {
+function openLink(href: string, preventDefault: () => void, nativeEvent?: { metaKey?: boolean; ctrlKey?: boolean }): void {
+  const newTab = nativeEvent ? api.ui.hasModKey(nativeEvent as { metaKey: boolean; ctrlKey: boolean }) : false
   const trimmed = href.trim()
   const wikilink = /^\[\[(.+?)\]\]$/.exec(trimmed)
   if (wikilink) {
     preventDefault()
     const target = api.workspace.resolveWikilink(wikilink[1])
-    if (target) api.workspace.openFile(target)
+    if (target) api.workspace.openFile(target, undefined, { newTab })
     return
   }
   // A bare realm-relative path (no scheme) also opens in-app.
@@ -36,7 +37,7 @@ function openLink(href: string, preventDefault: () => void): void {
     const target = api.workspace.resolveWikilink(trimmed)
     if (target) {
       preventDefault()
-      api.workspace.openFile(target)
+      api.workspace.openFile(target, undefined, { newTab })
     }
   }
   // Otherwise (http/https/mailto…) let Excalidraw open it normally.
@@ -269,7 +270,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         },
         acceptsNativeRequest: acceptsNativeDrawingRequest,
         onNativeRequest: mountedView ? request => executeNativeDrawingRequest(sessionApi, mountedView, request) : undefined,
-        onLinkOpen: (href, preventDefault, elementId) => { if (!mountedView) { openLink(href, preventDefault); return }; preventDefault(); void executeDrawingViewCallback(sessionApi, mountedView, /^[a-z][\w+.-]*:/i.test(href) ? 'element-link-external-open' : 'element-link-realm-open', { elementId, link: href }).catch(reason => { errorRef.current = String(reason); setError(errorRef.current) }) }
+        onLinkOpen: (href, preventDefault, elementId, nativeEvent) => { if (!mountedView) { openLink(href, preventDefault, nativeEvent); return }; preventDefault(); void executeDrawingViewCallback(sessionApi, mountedView, /^[a-z][\w+.-]*:/i.test(href) ? 'element-link-external-open' : 'element-link-realm-open', { elementId, link: href }).catch(reason => { errorRef.current = String(reason); setError(errorRef.current) }) }
       })
       // The tab may have been torn down while the library lazy-loaded.
       if (disposed) {

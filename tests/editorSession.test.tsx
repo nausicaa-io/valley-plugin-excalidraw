@@ -62,7 +62,9 @@ describe('drawing embed lifecycle', () => {
       expect(host.querySelector('.excalidraw-fence-hint')).toBeNull()
       expect(rendered.parentElement?.hidden).toBe(false)
       fireEvent.click(rendered)
-      expect(mock.api.workspace.openFile).toHaveBeenCalledWith('Board.excalidraw')
+      fireEvent.click(rendered, { metaKey: true })
+      expect(mock.api.workspace.openFile).toHaveBeenLastCalledWith('Board.excalidraw', undefined, { newTab: true })
+      expect(mock.api.workspace.openFile).toHaveBeenCalledWith('Board.excalidraw', undefined, { newTab: false })
     } finally { dispose() }
     expect(svg.isConnected).toBe(false)
   })
@@ -94,7 +96,7 @@ describe('drawing embed lifecycle', () => {
       expect(read).toHaveBeenCalledTimes(1)
       const replacement = setup()
       fireEvent.click(host.querySelector('svg')!)
-      expect(mock.api.workspace.openFile).toHaveBeenCalledWith('Board.excalidraw')
+      expect(mock.api.workspace.openFile).toHaveBeenCalledWith('Board.excalidraw', undefined, { newTab: false })
       expect(replacement.api.workspace.openFile).not.toHaveBeenCalled()
     } finally { dispose() }
   })

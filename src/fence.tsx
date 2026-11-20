@@ -97,8 +97,8 @@ const ExcalidrawFence: FC<{ code: string; previews: DrawingPreviews; sessionApi:
     }
   }, [visible, target, darkMode, revision, previews])
 
-  const onOpen = React.useCallback(() => {
-    if (target) sessionApi.workspace.openFile(target)
+  const onOpen = React.useCallback((e?: React.MouseEvent | React.KeyboardEvent) => {
+    if (target) sessionApi.workspace.openFile(target, undefined, { newTab: e ? sessionApi.ui.hasModKey(e) : false })
   }, [target, sessionApi])
 
   const hint =
@@ -121,7 +121,7 @@ const ExcalidrawFence: FC<{ code: string; previews: DrawingPreviews; sessionApi:
       title={target ? uiText('auto.19295522fe5c', { p0: target }) : undefined}
       onClick={onOpen}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') onOpen()
+        if (e.key === 'Enter' || e.key === ' ') onOpen(e)
       }}
     >
       <div ref={previewRef} className="excalidraw-fence-preview" hidden={state !== 'ready'} />
