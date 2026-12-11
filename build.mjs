@@ -36,7 +36,7 @@ export default async function ({ root, outDir }) {
         return { contents, loader: 'js', resolveDir: path.dirname(file) }
       })
     }}]
-  await build({ absWorkingDir: root, entryPoints: [path.join(root, 'src/islandRuntime.ts')], outfile: path.join(outDir, 'assets/island.js'), bundle: true, format: 'esm', platform: 'browser', target: 'es2022', conditions: ['production'], jsx: 'automatic', loader: { '.css': 'text' }, plugins, minify: true, logLevel: 'silent' })
+  await build({ absWorkingDir: root, entryPoints: { island: path.join(root, 'src/islandRuntime.ts') }, outdir: path.join(outDir, 'assets'), entryNames: '[name]', chunkNames: 'chunks/[name]-[hash]', splitting: true, bundle: true, format: 'esm', platform: 'browser', target: 'es2022', conditions: ['production'], jsx: 'automatic', loader: { '.css': 'text' }, plugins, minify: true, logLevel: 'silent' })
   if (fontExportPatches !== 1) throw new Error('The pinned Excalidraw font export adapter no longer matches')
   return { plugins }
 }

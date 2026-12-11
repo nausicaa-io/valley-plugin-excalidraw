@@ -138,7 +138,7 @@ The owning build applies a hash-checked additive bridge to Excalidraw 0.18.1 and
 - `src/`: plugin interface.
 - `locales/`: English, German, Spanish, French, and Simplified Chinese catalogs.
 - `tests/`: package-owned checks using the portable SDK testkit.
-- `runtime/`: compiled installation artifact, including the package’s locale catalogs.
+- `runtime/`: compiled installation artifact, including the package’s locale catalogs. The drawing editor ships as `runtime/assets/island.js` plus code-split `runtime/assets/chunks/`: a drawing loads only the editor code it uses, and diagram, math and font chunks load when a drawing first needs them.
 - `vendor/`: pinned SDK, testkit, and build-tool archives for independent development.
 
 The package’s `manifest.name` and `manifest.description` catalog entries translate its identity, including while disabled. Missing translations fall back to this package’s English catalog. A plugin never falls back to Valley’s catalog or another plugin’s catalog.
