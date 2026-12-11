@@ -22,6 +22,7 @@ import { initLocalization } from './localization'
 import { registerDrawingActions } from './actions'
 import { registerEmbedCommands } from './embedCommands'
 import { registerExportCommands } from './exportCommands'
+import { registerInsertCommands } from './insertCommands'
 import { flushViews, forgetViewMemory } from './viewMemory'
 
 export function register(api: ValleyPluginApi): () => void {
@@ -35,6 +36,7 @@ export function register(api: ValleyPluginApi): () => void {
   const offCommands = registerExcalidrawCommands(api)
   const offEmbed = registerEmbedCommands(api)
   const offExport = registerExportCommands(api)
+  const offInsert = registerInsertCommands(api)
   const offSurfaces = registerDrawingSurfaces(api)
   const offActions = registerDrawingActions(api)
   const offFence = registerExcalidrawFence()
@@ -42,6 +44,7 @@ export function register(api: ValleyPluginApi): () => void {
   return () => {
     offEmbed()
     offExport()
+    offInsert()
     void flushViews(api).finally(() => forgetViewMemory(api))
     offCommands()
     offSurfaces()

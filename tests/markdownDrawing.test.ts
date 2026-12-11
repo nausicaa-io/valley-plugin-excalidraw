@@ -2,12 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { compressToBase64 } from 'lz-string'
 import type { PluginBackendApi, ValleyPluginApi } from '@valley/plugin-sdk'
 import { EMPTY_MARKDOWN_DRAWING, embeddedFileTarget, isMarkdownDrawingPath, parseMarkdownDrawing, serializeMarkdownDrawing } from '../src/markdownDrawing'
-import { isDrawingPath, readScene, writeScene } from '../src/formats'
+import { isDrawingPath, readScene, realmFileImage, realmFileOf, svgDataUrl, writeScene } from '../src/formats'
 import { ensureRealmFolder, readRealmDataUrl, registerRealmFiles, writeRealmBase64 } from '../src/backend/realmFiles'
 import { drawingSettings } from '../src/settings'
 import type { RawScene } from '../src/sceneSerialization'
 
-vi.mock('../src/island', () => ({ decodeDrawingSvg: vi.fn(), encodeDrawingSvg: vi.fn() }))
+const island = vi.hoisted(() => ({ render: vi.fn() }))
+vi.mock('../src/island', () => ({ decodeDrawingSvg: vi.fn(), encodeDrawingSvg: vi.fn(), renderExportImage: island.render }))
 
 const base = { angle: 0, strokeColor: '#1e1e1e', backgroundColor: 'transparent', fillStyle: 'solid', strokeWidth: 1, strokeStyle: 'solid', roughness: 1, opacity: 100, groupIds: [], frameId: null, roundness: null, seed: 1, version: 1, versionNonce: 1, isDeleted: false, boundElements: null, updated: 1, link: null, locked: false }
 const text = (id: string, value: string, extra: Record<string, unknown> = {}) => ({ ...base, id, type: 'text', x: 0, y: 0, width: 80, height: 20, text: value, originalText: value, fontSize: 20, fontFamily: 5, textAlign: 'left', verticalAlign: 'top', containerId: null, autoResize: true, lineHeight: 1.25, ...extra })
@@ -87,6 +88,14 @@ describe('Markdown drawing files', () => {
     expect(written).not.toContain('old.png')
     const back = parseMarkdownDrawing(written).scene
     expect(Object.keys(back.files ?? {})).toEqual(['f3'])
+  })
+
+  it('writes images inserted from the realm as references to their file, not as stored image data', () => {
+    const files = { r1: { id: 'r1', mimeType: 'image/svg+xml', dataURL: 'data:image/svg+xml;base64,PHN2Zy8+', created: 1 } }
+    const written = serializeMarkdownDrawing(scene([image('i1', 'r1', { customData: { realmFile: 'Sketches/Plan.excalidraw.md' } }), image('i2', 'r2', { customData: { realmFile: 'Gone.png' }, isDeleted: true })], files), null, { compress: false })
+    expect(written).toContain('## Embedded Files\nr1: [[Sketches/Plan.excalidraw.md]]\n')
+    expect([...parseMarkdownDrawing(written).embedded]).toEqual([['r1', '[[Sketches/Plan.excalidraw.md]]']])
+    expect(parseMarkdownDrawing(written).scene.files).toEqual({})
   })
 
   it('opens an empty or frontmatter-only file as an empty drawing and refuses plain notes', () => {
@@ -203,3 +212,57 @@ describe('backend realm image access', () => {
     off()
   })
 })
+
+describe('realm files shown inside drawings', () => {
+  const svgBlob = (body: string) => new Blob([`<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`], { type: 'image/svg+xml' })
+  const realmApi = (files: Record<string, string>, call = vi.fn()) => ({
+    backend: { call },
+    realm: { readFile: vi.fn(async (path: string) => files[path] ?? null) },
+    workspace: { resolveWikilink: (ref: string) => ref },
+    settings: { get: () => ({}) }
+  }) as unknown as ValleyPluginApi
+
+  it('encodes SVG text with umlauts as a base64 data URL', () => {
+    const url = svgDataUrl('<svg>Grüße</svg>')
+    expect(url.startsWith('data:image/svg+xml;base64,')).toBe(true)
+    expect(new TextDecoder().decode(Uint8Array.from(atob(url.split(',')[1]), (char) => char.charCodeAt(0)))).toBe('<svg>Grüße</svg>')
+  })
+
+  it('names the realm file of an image element only when it has one', () => {
+    expect(realmFileOf(image('i', 'f', { customData: { realmFile: 'A.png' } }))).toBe('A.png')
+    expect(realmFileOf(image('i', 'f'))).toBeNull()
+    expect(realmFileOf({ ...box('b'), customData: { realmFile: 'A.png' } })).toBeNull()
+  })
+
+  it('reads images through the backend and renders drawings as SVG pictures', async () => {
+    const call = vi.fn(async () => ({ mimeType: 'image/png', dataURL: pixel }))
+    island.render.mockReset().mockResolvedValue(svgBlob('<rect/>'))
+    const api = realmApi({ 'Inner.excalidraw': JSON.stringify(scene([box('b')])) }, call)
+    expect(await realmFileImage(api, 'A.png')).toEqual({ mimeType: 'image/png', dataURL: pixel })
+    const nested = await realmFileImage(api, 'Inner.excalidraw')
+    expect(nested?.mimeType).toBe('image/svg+xml')
+    expect(atob(nested!.dataURL.split(',')[1])).toContain('<rect/>')
+    expect(island.render).toHaveBeenCalledWith(expect.objectContaining({ elements: [expect.objectContaining({ id: 'b' })] }), expect.objectContaining({ format: 'svg', embedScene: false }), document, api)
+    expect(await realmFileImage(api, 'Missing.excalidraw')).toBeNull()
+  })
+
+  it('refreshes pictures that follow realm files when a drawing opens, and stops at a drawing that contains itself', async () => {
+    island.render.mockReset().mockResolvedValue(svgBlob('<circle/>'))
+    const loop = JSON.stringify(scene([image('self', 'f-self', { customData: { realmFile: 'Loop.excalidraw' } })], { 'f-self': { id: 'f-self', mimeType: 'image/png', dataURL: pixel, created: 7 } }))
+    const api = realmApi({ 'Loop.excalidraw': loop })
+    const read = await readScene('Loop.excalidraw', loop, document, api)
+    expect(read.files?.['f-self']).toMatchObject({ id: 'f-self', mimeType: 'image/svg+xml', created: 7 })
+    expect((api.realm.readFile as ReturnType<typeof vi.fn>).mock.calls.length).toBe(3)
+  })
+
+  it('renders a drawing listed under Embedded Files of a Markdown drawing instead of reading it as an image', async () => {
+    island.render.mockReset().mockResolvedValue(svgBlob('<path/>'))
+    const call = vi.fn()
+    const api = realmApi({ 'Inner.excalidraw': JSON.stringify(scene([box('b')])) }, call)
+    const content = foreignDrawing([image('i1', 'f1')], { embedded: '## Embedded Files\nf1: [[Inner.excalidraw]]\n\n' })
+    const read = await readScene('Outer.excalidraw.md', content, document, api)
+    expect(call).not.toHaveBeenCalled()
+    expect(read.files?.f1).toMatchObject({ mimeType: 'image/svg+xml' })
+  })
+})
+

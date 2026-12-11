@@ -13,8 +13,9 @@ import type { FC } from 'react'
 import { mountEditor, renderExportImage, type EditorHandle, type RawScene } from './island'
 import { autoExportDrawing, drawingName, exportSettings, freeExportPath, writeRealmBlob } from './exportImage'
 import { normalizeRelPathOpt } from '@valley/plugin-sdk/paths'
-import { InvalidDrawingError, parseScene, readScene, readSceneReport, writeScene } from './formats'
+import { InvalidDrawingError, isDrawingPath, parseScene, readScene, readSceneReport, realmFileImage, writeScene } from './formats'
 import { DrawingEmbed } from './DrawingEmbed'
+import { realmEmbedView } from './RealmEmbed'
 import { noteDrawingEdited } from './recentDrawings'
 import { flushViews, rememberView, rememberedView } from './viewMemory'
 import { createLinkedNote, parseRealmLink, realmLinkDestination } from './links'
@@ -305,6 +306,14 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         toolText: (key) => uiText(`excalidraw.tool.${key}`),
         name: drawingName(relPath),
         exportDefaults: exportSettings(sessionApi),
+        renderRealmEmbed: (container, link, element) => {
+          const linked = parseRealmLink(link)
+          const named = typeof element.customData?.realmFile === 'string' ? element.customData.realmFile : null
+          const destination = named ? { path: named } : linked ? realmLinkDestination(sessionApi, linked, relPath) : null
+          container.setAttribute('data-plugin-widget-layout', 'fill')
+          if (!destination || !('path' in destination)) { container.textContent = uiText('excalidraw.insert.missing', { link }); return () => { container.textContent = '' } }
+          return sessionApi.ui.renderReact(container, realmEmbedView(sessionApi, destination.path, relPath))
+        },
         realmSave: {
           choose: async (suggested) => {
             const folder = relPath.includes('/') ? relPath.slice(0, relPath.lastIndexOf('/') + 1) : ''
@@ -382,6 +391,12 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         nativeControl: handle.nativeControl ? async (form, action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); const inert = host.inert; host.inert = true; try { await handle.nativeControl!(form, action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(handle.serialize()); notifyDrawing() } finally { controlling.current = false; host.inert = inert; notifyDrawing() } } : undefined,
         nativeEdit: handle.nativeEdit ? async (action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); window.clearTimeout(saveTimer.current); const inert = host.inert; host.inert = true; try { await handle.nativeEdit!(action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(handle.serialize()); notifyDrawing() } catch (reason) { const failure = reason as { outcomeUnknown?: boolean }; if (failure.outcomeUnknown) { uncertain.current = true; errorRef.current = String(reason); setError(errorRef.current); saveDrawingDraft(relPath, draftOwner, { json: handle.serialize(), baseline: baseline.current, error: errorRef.current, uncertain: true }); window.clearTimeout(saveTimer.current) } throw reason } finally { controlling.current = false; host.inert = inert; notifyDrawing() } } : undefined,
         exportDialog: () => handle.openExportDialog?.(),
+        insertRealmFile: async (path: string, as: 'image' | 'embed') => {
+          if (as === 'embed') { handle.insertEmbeddable?.({ link: `[[${path}]]`, customData: { realmFile: path } }); return }
+          const image = await realmFileImage(sessionApi, path, hostRef.current?.ownerDocument ?? document)
+          if (!image) throw new Error(uiText('excalidraw.insert.unreadable', { path }))
+          await handle.insertImage?.(image, { link: `[[${path}]]`, customData: { realmFile: path } }, isDrawingPath(path) ? 800 : 640)
+        },
         persistence,
         lifecycle: async (action, diskRevision, draftRevision, beforeEffect, beforeApply) => {
           active()

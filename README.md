@@ -83,6 +83,13 @@ Links written inside text work too: `[[Note]]` (with headings, blocks and aliase
 
 A link or a search hit into a drawing (`[[Sketch.excalidraw#^frame=Intro]]`, `#^elementId`, `#Heading`, any anchor from the table above) opens the drawing with that part selected and zoomed into view; an anchor that names nothing leaves the drawing where it was and reports the link as not found. `[[Sketch.excalidraw]]` also finds the Markdown drawing `Sketch.excalidraw.md`. This needs Valley with plugin SDK 8.19; an older Valley opens the drawing without moving to the part.
 
+### Inserting realm files
+
+- **Excalidraw: Insert image or drawing from the realm** picks an image (PNG, JPEG, GIF, WebP, SVG, AVIF, BMP, ICO) or another drawing, newest first, and places it in the middle of the view at its own size (at most 640 px, drawings 800 px). The picture follows its file: when the image changes or the inner drawing is edited, the next time this drawing opens it shows the new version. Drawings inside drawings render up to three levels deep, and a drawing that contains itself stops there. The inserted element links to its file, so Cmd/Ctrl-click (or a click in view mode) opens it.
+- **Excalidraw: Insert any file from the realm** places any file (a note, a PDF, a table, another drawing, …) as an embedded element that shows Valley's own live preview of the file. Resize it like any element.
+- In Markdown drawings (`.excalidraw.md`) inserted pictures are stored as references under `## Embedded Files` (`id: [[Pictures/Map.png]]`), not as copies, so the file stays small and other tools that read the format find the same images.
+- From the CLI both commands take `path` and return it with the drawing it went into: `valley run command:plugin:excalidraw:insert-picture --input-json '{"path":"Pictures/Map.png"}'`. Without `path` the picker opens. The drawing's own undo takes an insertion back.
+
 ### Exporting images
 
 Exports go into the realm, next to the drawing, named after it: `Boards/Plan.excalidraw.md` exports to `Boards/Plan.png` or `Boards/Plan.svg`.

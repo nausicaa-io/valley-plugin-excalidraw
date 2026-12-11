@@ -19,6 +19,8 @@ export interface DrawingSession {
   nativeEdit?: EditorHandle['nativeEdit']
   /** Open the stock image export dialog of this open drawing. */
   exportDialog?(): void
+  /** Put a realm file into this drawing: as a picture that follows the file (images, drawings) or as an embedded preview. */
+  insertRealmFile?(path: string, as: 'image' | 'embed'): Promise<void>
   persistence?(): Promise<{ diskRevision: string; draftRevision: string; dirty: boolean; uncertain: boolean; error: string }>
   lifecycle?(action: 'reload-disk' | 'retry-save', diskRevision: string, draftRevision: string, beforeEffect: () => Promise<void>, beforeApply: () => void): Promise<void>
 }

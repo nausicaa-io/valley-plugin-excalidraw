@@ -184,4 +184,50 @@ describe('drawing island serialization lifecycle', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1)) })
     host.remove()
   })
+
+  it('accepts realm links as embedded files, draws them through the editor and inserts realm pictures and files at the middle of the view', async () => {
+    let elements: any[] = []
+    const state = { viewBackgroundColor: '#fff', scrollX: -100, scrollY: -50, zoom: { value: 2 }, width: 800, height: 600, isLoading: false }
+    const addFiles = vi.fn()
+    library.api = {
+      getSceneElements: () => elements, getSceneElementsIncludingDeleted: () => elements, getAppState: () => state, getFiles: () => ({}), addFiles,
+      updateScene: vi.fn((scene) => { elements = scene.elements ?? elements; Object.assign(state, scene.appState ?? {}) }), setToast: vi.fn()
+    }
+    library.serialize.mockReset().mockImplementation(() => '{}')
+    const host = document.createElement('div')
+    document.body.append(host)
+    const cleanup = vi.fn()
+    const renderRealmEmbed = vi.fn((container: HTMLElement) => { container.textContent = 'preview'; return cleanup })
+    const changed = vi.fn()
+    let handle!: Awaited<ReturnType<typeof mountEditor>>
+    await act(async () => { handle = await mountEditor(host, { initialData: { elements: [] }, onChange: changed, onLinkOpen: vi.fn(), renderRealmEmbed }) })
+    expect(library.props.validateEmbeddable('[[Notes/Plan.md]]')).toBe(true)
+    expect(library.props.validateEmbeddable('https://example.com')).toBeUndefined()
+    expect(library.props.renderEmbeddable({ id: 'web', link: 'https://example.com' })).toBeNull()
+    const embed = document.createElement('div')
+    document.body.append(embed)
+    const { createRoot } = await import('react-dom/client')
+    const root = createRoot(embed)
+    await act(async () => { root.render(library.props.renderEmbeddable({ id: 'note', link: '[[Notes/Plan.md]]', customData: { realmFile: 'Notes/Plan.md' } })) })
+    expect(renderRealmEmbed).toHaveBeenCalledWith(expect.any(HTMLElement), '[[Notes/Plan.md]]', { id: 'note', customData: { realmFile: 'Notes/Plan.md' } })
+    expect(embed.textContent).toBe('preview')
+    await act(async () => { root.unmount() })
+    expect(cleanup).toHaveBeenCalled()
+
+    const OriginalImage = window.Image
+    window.Image = class { naturalWidth = 1280; naturalHeight = 640; onload: (() => void) | null = null; set src(_value: string) { setTimeout(() => this.onload?.()) } } as unknown as typeof Image
+    let imageId = ''
+    await act(async () => { imageId = await handle.insertImage!({ dataURL: 'data:image/png;base64,AA==', mimeType: 'image/png' }, { link: '[[Pictures/Map.png]]', customData: { realmFile: 'Pictures/Map.png' } }) })
+    window.Image = OriginalImage
+    const image = elements.find((element) => element.id === imageId)
+    expect(image).toMatchObject({ type: 'image', status: 'saved', width: 640, height: 320, x: 100 + 200 - 320, y: 50 + 150 - 160, link: '[[Pictures/Map.png]]', customData: { realmFile: 'Pictures/Map.png' } })
+    expect(addFiles).toHaveBeenCalledWith([expect.objectContaining({ id: image.fileId, mimeType: 'image/png', dataURL: 'data:image/png;base64,AA==' })])
+    expect(state).toMatchObject({ selectedElementIds: { [imageId]: true } })
+    let embedId = ''
+    act(() => { embedId = handle.insertEmbeddable!({ link: '[[Notes/Plan.md]]', customData: { realmFile: 'Notes/Plan.md' } }) })
+    expect(elements.find((element) => element.id === embedId)).toMatchObject({ type: 'embeddable', width: 560, height: 420, link: '[[Notes/Plan.md]]' })
+    expect(elements).toHaveLength(2)
+    expect(changed).toHaveBeenCalled()
+    handle.unmount()
+  })
 })

@@ -112,5 +112,15 @@
   "excalidraw.export.replace": "替换 {{name}}",
   "excalidraw.export.keepBoth": "保留两者：另存为 {{name}}",
   "excalidraw.export.saved": "已保存 {{path}}",
-  "excalidraw.export.autoFailed": "自动导出失败：{{error}}"
+  "excalidraw.export.autoFailed": "自动导出失败：{{error}}",
+  "excalidraw.command.insert.picture": "Excalidraw：从 realm 插入图像或绘图",
+  "excalidraw.command.insert.file": "Excalidraw：从 realm 插入任意文件",
+  "excalidraw.insert.noDrawing": "请先打开一个绘图再插入。",
+  "excalidraw.insert.notPicture": "{{path}} 不是图像或绘图。",
+  "excalidraw.insert.self": "绘图不能插入到自身中。",
+  "excalidraw.insert.unreadable": "无法读取 {{path}}。",
+  "excalidraw.insert.pickPicture": "搜索图像和绘图",
+  "excalidraw.insert.pickFile": "搜索文件",
+  "excalidraw.insert.empty": "此 realm 中没有匹配的文件。",
+  "excalidraw.insert.missing": "未找到 {{link}}"
 }

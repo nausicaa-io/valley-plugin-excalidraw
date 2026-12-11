@@ -176,6 +176,11 @@ export function serializeMarkdownDrawing(scene: RawScene, previous: string | nul
     .map((element) => `${element.type === 'text' ? sectionText(String(element.originalText ?? element.text ?? '')) : String(element.link).trim()} ^${element.id}`)
   const imageFiles = new Set(live.filter((element) => element.type === 'image' && typeof element.fileId === 'string').map((element) => element.fileId as string))
   const embedded = [...(prior?.embedded ?? new Map<string, string>())].filter(([id]) => imageFiles.has(id))
+  // Images inserted from the realm stay references to their file, like the ones the file already listed.
+  for (const element of live) {
+    const file = (element.customData as { realmFile?: unknown } | undefined)?.realmFile
+    if (element.type === 'image' && typeof element.fileId === 'string' && typeof file === 'string' && file && !embedded.some(([id]) => id === element.fileId)) embedded.push([element.fileId, `[[${file}]]`])
+  }
   const referenced = new Set(embedded.map(([id]) => id))
   const files = Object.fromEntries(Object.entries(scene.files ?? {}).filter(([id]) => !referenced.has(id)))
   const json = JSON.stringify({ ...scene, files }, null, options.compress ? undefined : '\t')

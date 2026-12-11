@@ -1,5 +1,5 @@
 import type { ValleyPluginApi } from '@valley/plugin-sdk'
-import { decodeDrawingSvg, encodeDrawingSvg } from './island'
+import { decodeDrawingSvg, encodeDrawingSvg, renderExportImage } from './island'
 import type { RawScene } from './sceneSerialization'
 import { uiText } from './localization'
 import { embeddedFileTarget, isMarkdownDrawingPath, parseMarkdownDrawing, serializeMarkdownDrawing } from './markdownDrawing'
@@ -72,36 +72,98 @@ export function salvageScene(content: string): { scene: RawScene; dropped: numbe
 
 type RealmImage = { mimeType: string; dataURL: string }
 
+/** How deep drawings inside drawings render; a drawing that contains itself stops here. */
+const NESTING_LIMIT = 3
+
+const blobText = (blob: Blob): Promise<string> => typeof blob.text === 'function' ? blob.text() : new Promise((resolve, reject) => {
+  const reader = new FileReader()
+  reader.onload = () => resolve(String(reader.result))
+  reader.onerror = () => reject(reader.error)
+  reader.readAsText(blob)
+})
+
+/** An SVG document as a `data:` URL (UTF-8, base64). */
+export function svgDataUrl(svg: string): string {
+  const bytes = new TextEncoder().encode(svg)
+  let binary = ''
+  for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000))
+  return `data:image/svg+xml;base64,${btoa(binary)}`
+}
+
+/**
+ * The picture of a realm file for an image element: the image itself, or for a drawing its current scene rendered as
+ * SVG (drawings inside it included, up to a few levels). Null when the file cannot be read or shown.
+ */
+export async function realmFileImage(sessionApi: ValleyPluginApi, path: string, owner = document, depth = 0): Promise<RealmImage | null> {
+  try {
+    if (!isDrawingPath(path)) return await sessionApi.backend.call<RealmImage>('realm.readDataUrl', { path })
+    if (depth >= NESTING_LIMIT) return null
+    const content = await sessionApi.realm.readFile(path)
+    if (content === null || content === undefined) return null
+    const { scene } = await readSceneReport(path, content, owner, sessionApi, depth + 1)
+    const svg = await blobText(await renderExportImage(scene, { format: 'svg', scale: 1, padding: 10, background: false, dark: false, embedScene: false }, owner, sessionApi))
+    return { mimeType: 'image/svg+xml', dataURL: svgDataUrl(svg) }
+  } catch { return null }
+}
+
+/** The realm file an image element shows and follows (`customData.realmFile`), if any. */
+export function realmFileOf(element: Record<string, unknown>): string | null {
+  const file = (element.customData as { realmFile?: unknown } | undefined)?.realmFile
+  return element.type === 'image' && typeof element.fileId === 'string' && typeof file === 'string' && file ? file : null
+}
+
+/** Reload the pictures of image elements that follow a realm file, so edits to that image or drawing show up. */
+async function refreshRealmFiles(scene: RawScene, sessionApi: ValleyPluginApi, owner: Document, depth: number, done: ReadonlySet<string>): Promise<RawScene> {
+  const follow = new Map<string, string>()
+  for (const element of (scene.elements ?? []) as Record<string, unknown>[]) {
+    const file = element && !element.isDeleted ? realmFileOf(element) : null
+    if (file && !done.has(element.fileId as string)) follow.set(element.fileId as string, file)
+  }
+  if (!follow.size) return scene
+  const files = { ...(scene.files ?? {}) } as Record<string, Record<string, unknown>>
+  await Promise.all([...follow].map(async ([fileId, path]) => {
+    const image = await realmFileImage(sessionApi, path, owner, depth)
+    if (image) files[fileId] = { ...(files[fileId] ?? {}), id: fileId, mimeType: image.mimeType, dataURL: image.dataURL, created: (files[fileId]?.created as number | undefined) ?? 0 }
+  }))
+  return { ...scene, files } as RawScene
+}
+
 /** Load the realm images a Markdown drawing lists under Embedded Files into its file store; a missing image stays a placeholder. */
-async function readMarkdownScene(content: string, sessionApi: ValleyPluginApi | undefined): Promise<SceneRead> {
+async function readMarkdownScene(content: string, sessionApi: ValleyPluginApi | undefined, owner: Document, depth: number): Promise<SceneRead> {
   let drawing: ReturnType<typeof parseMarkdownDrawing>
   try { drawing = parseMarkdownDrawing(content) } catch { throw new InvalidDrawingError(uiText('excalidraw.error.markdown')) }
   const { scene, dropped } = salvageScene(JSON.stringify(drawing.scene))
-  if (!drawing.embedded.size || !sessionApi) return { scene, dropped }
+  if (!sessionApi) return { scene, dropped }
   const files = { ...(scene.files ?? {}) } as Record<string, Record<string, unknown>>
+  const loaded = new Set<string>()
   await Promise.all([...drawing.embedded].map(async ([fileId, reference]) => {
     if (typeof files[fileId]?.dataURL === 'string') return
     const target = embeddedFileTarget(reference)
     if (!target) return
     let path = target
     try { path = sessionApi.workspace.resolveWikilink(target) ?? target } catch { path = target }
-    try {
-      const image = await sessionApi.backend.call<RealmImage>('realm.readDataUrl', { path })
-      files[fileId] = { id: fileId, mimeType: image.mimeType, dataURL: image.dataURL, created: 0 }
-    } catch { /* the element shows Excalidraw's missing-image placeholder and keeps its reference */ }
+    loaded.add(fileId)
+    const image = await realmFileImage(sessionApi, path, owner, depth)
+    // Without a picture the element shows Excalidraw's missing-image placeholder and keeps its reference.
+    if (image) files[fileId] = { id: fileId, mimeType: image.mimeType, dataURL: image.dataURL, created: 0 }
   }))
-  return { scene: { ...scene, files } as RawScene, dropped }
+  return { scene: await refreshRealmFiles({ ...scene, files } as RawScene, sessionApi, owner, depth, loaded), dropped }
 }
 
 export type SceneRead = { scene: RawScene; dropped: number }
 
 /** A drawing file's scene in any of the formats, with the count of unreadable elements that were left out. */
-export async function readSceneReport(path: string, content: string, owner = document, sessionApi?: ValleyPluginApi): Promise<SceneRead> {
-  if (isMarkdownDrawingPath(path)) return readMarkdownScene(content, sessionApi ?? pluginApi)
-  if (!path.toLowerCase().endsWith('.excalidraw.svg')) return salvageScene(content)
-  let decoded: unknown
-  try { decoded = await decodeDrawingSvg(content, owner, sessionApi) } catch { throw new InvalidDrawingError(uiText('excalidraw.error.svg')) }
-  try { return salvageScene(JSON.stringify(decoded)) } catch { throw new InvalidDrawingError(uiText('excalidraw.error.svg')) }
+export async function readSceneReport(path: string, content: string, owner = document, sessionApi?: ValleyPluginApi, depth = 0): Promise<SceneRead> {
+  const realmApi = sessionApi ?? pluginApi
+  if (isMarkdownDrawingPath(path)) return readMarkdownScene(content, realmApi, owner, depth)
+  let read: SceneRead
+  if (!path.toLowerCase().endsWith('.excalidraw.svg')) read = salvageScene(content)
+  else {
+    let decoded: unknown
+    try { decoded = await decodeDrawingSvg(content, owner, sessionApi) } catch { throw new InvalidDrawingError(uiText('excalidraw.error.svg')) }
+    try { read = salvageScene(JSON.stringify(decoded)) } catch { throw new InvalidDrawingError(uiText('excalidraw.error.svg')) }
+  }
+  return realmApi ? { ...read, scene: await refreshRealmFiles(read.scene, realmApi, owner, depth, new Set()) } : read
 }
 
 export async function readScene(path: string, content: string, owner = document, sessionApi?: ValleyPluginApi): Promise<RawScene> {

@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react'
 import { configureFontAssets } from './fontAssets'
 let assetBase = ''
 export function configureAssets(value: string): void { assetBase = value; configureFontAssets(value) }
-import { createElement } from 'react'
+import { createElement, useEffect, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import type { NativeBridge, NativeRequest } from './nativeBridge'
@@ -53,6 +53,10 @@ export interface EditorHandle {
   openExportDialog?(): void
   /** Show a short message on the canvas. */
   toast?(message: string): void
+  /** Add a picture at the middle of the view, at its own size up to `maxSize`, and select it. */
+  insertImage?(file: { dataURL: string; mimeType: string }, element: { link?: string; customData?: Record<string, unknown> }, maxSize?: number): Promise<string>
+  /** Add an embedded realm file (a live preview card) at the middle of the view and select it. */
+  insertEmbeddable?(element: { link: string; width?: number; height?: number; customData?: Record<string, unknown> }): string
   /** Tear the island down (unmounts its React root). */
   unmount(): void
 }
@@ -127,6 +131,30 @@ function installRealmSavePicker(win: Window): void {
 }
 
 
+const isRealmEmbedLink = (link: string): boolean => /^!?\[\[[^\]]+\]\]$/.test(link.trim())
+
+const randomId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(10)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+
+/** The natural size of a picture; one without a size counts as 400 × 300. */
+function imageSize(owner: Document, src: string): Promise<{ width: number; height: number }> {
+  return new Promise((resolve) => {
+    const image = new (owner.defaultView ?? window).Image()
+    const done = () => { clearTimeout(timer); resolve(image.naturalWidth && image.naturalHeight ? { width: image.naturalWidth, height: image.naturalHeight } : { width: 400, height: 300 }) }
+    const timer = setTimeout(done, 3000)
+    image.onload = done
+    image.onerror = done
+    image.src = src
+  })
+}
+
+/** An embedded realm file: a box the editor draws the file into with Valley's own preview. */
+function RealmEmbed({ link, element, render }: { link: string; element: { id: string; customData?: Record<string, unknown> }; render: NonNullable<MountOptions['renderRealmEmbed']> }) {
+  const box = useRef<HTMLDivElement>(null)
+  const path = typeof element.customData?.realmFile === 'string' ? element.customData.realmFile : ''
+  useEffect(() => box.current ? render(box.current, link, element) : undefined, [link, path])
+  return createElement('div', { ref: box, className: 'excalidraw-realm-embed' })
+}
+
 export interface DrawingControls {
   revision: string
   activeTool: string
@@ -159,6 +187,11 @@ export interface MountOptions {
   exportDefaults?: { scale: number; background: boolean; dark: boolean; embedScene: boolean }
   /** Where the stock export and save buttons write: into the realm instead of a download. */
   realmSave?: RealmSave
+  /**
+   * Draw the realm file an embedded element links to (`[[path]]`) into `container`; returns its cleanup. Without it
+   * such elements stay empty frames.
+   */
+  renderRealmEmbed?(container: HTMLElement, link: string, element: { id: string; customData?: Record<string, unknown> }): () => void
   /** The user panned or zoomed. */
   onViewport?(view: { scrollX: number; scrollY: number; zoom: number }): void
   /** A hyperlink on an element was activated; `href` is its raw link string. */
@@ -300,6 +333,13 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       serialization.observe({ elements, appState: appState as unknown as Record<string, unknown>, files })
       opts.onChange()
     },
+    // Realm links (`[[path]]`) are always embeddable: Valley draws them, not a web frame.
+    validateEmbeddable: (link: string) => isRealmEmbedLink(link) ? true : undefined,
+    renderEmbeddable: (element) => {
+      const link = element.link ?? ''
+      if (!opts.renderRealmEmbed || !isRealmEmbedLink(link)) return null
+      return createElement(RealmEmbed, { key: element.id, link, element: { id: element.id, customData: (element as { customData?: Record<string, unknown> }).customData }, render: opts.renderRealmEmbed })
+    },
     onLinkOpen: (element, event) => {
       if (disposed) return
       const href = (element as { link?: string | null }).link ?? ''
@@ -309,6 +349,16 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   // A fresh top-right renderer each time, so the tool buttons follow the bucket's pressed state.
   const render = () => root.render(createElement(Excalidraw, { ...props, renderTopRightUI: ((mobile: boolean, appState: { viewModeEnabled?: boolean }) => renderTools(mobile, appState)) as ExcalidrawProps['renderTopRightUI'], langCode }))
   tools = installDrawingTools(host, () => disposed ? null : imp as unknown as ToolsApi | null, lib as unknown as ToolsLibrary, toolText, () => { if (!disposed) render() })
+  const addCentered = (partial: Record<string, unknown> & { width: number; height: number }): string => {
+    const state = imp!.getAppState(), zoom = state.zoom.value
+    const id = randomId()
+    const x = Math.round(-state.scrollX + state.width / zoom / 2 - partial.width / 2), y = Math.round(-state.scrollY + state.height / zoom / 2 - partial.height / 2)
+    const [created] = restoreElements([{ id, x, y, angle: 0, ...partial }] as unknown as Parameters<typeof restoreElements>[0], null, { repairBindings: true })
+    flushSync(() => imp?.updateScene({ elements: [...imp!.getSceneElementsIncludingDeleted(), created], appState: { selectedElementIds: { [id]: true } }, captureUpdate: CaptureUpdateAction.IMMEDIATELY } as unknown as Parameters<ImperativeApi['updateScene']>[0]))
+    serialization.invalidate()
+    opts.onChange()
+    return id
+  }
   const toast = (message: string) => { if (!disposed) imp?.setToast({ message, closable: true, duration: 5000 }) }
   const offRealmSave = opts.realmSave ? registerRealmSaver(host, opts.realmSave, toast) : () => {}
   const offTextLinks = installTextLinks(host, () => disposed ? null : imp as unknown as ToolsApi | null, (href, elementId, newTab) => { if (!disposed) opts.onLinkOpen(href, () => {}, elementId, { metaKey: newTab, ctrlKey: newTab }) })
@@ -382,6 +432,18 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     },
     openExportDialog(): void { if (!disposed && imp) flushSync(() => imp?.updateScene({ appState: { openDialog: { name: 'imageExport' } } as never, captureUpdate: CaptureUpdateAction.NEVER })) },
     toast,
+    async insertImage(file, element, maxSize = 640) {
+      if (disposed || !imp) throw new Error('The drawing is not open.')
+      const size = await imageSize(host.ownerDocument, file.dataURL)
+      const scale = Math.min(1, maxSize / Math.max(size.width, size.height, 1))
+      const fileId = `realm-${randomId()}`
+      imp.addFiles([{ id: fileId, mimeType: file.mimeType, dataURL: file.dataURL, created: Date.now() }] as unknown as Parameters<ImperativeApi['addFiles']>[0])
+      return addCentered({ type: 'image', fileId, status: 'saved', scale: [1, 1], width: Math.max(1, Math.round(size.width * scale)), height: Math.max(1, Math.round(size.height * scale)), ...element })
+    },
+    insertEmbeddable(element) {
+      if (disposed || !imp) throw new Error('The drawing is not open.')
+      return addCentered({ type: 'embeddable', width: 560, height: 420, ...element })
+    },
     unmount(): void {
       if (disposed) return
       disposed = true

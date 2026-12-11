@@ -112,5 +112,15 @@
   "excalidraw.export.replace": "Replace {{name}}",
   "excalidraw.export.keepBoth": "Keep both: save as {{name}}",
   "excalidraw.export.saved": "Saved {{path}}",
-  "excalidraw.export.autoFailed": "Auto-export failed: {{error}}"
+  "excalidraw.export.autoFailed": "Auto-export failed: {{error}}",
+  "excalidraw.command.insert.picture": "Excalidraw: Insert image or drawing from the realm",
+  "excalidraw.command.insert.file": "Excalidraw: Insert any file from the realm",
+  "excalidraw.insert.noDrawing": "Open a drawing to insert into it.",
+  "excalidraw.insert.notPicture": "{{path}} is not an image or a drawing.",
+  "excalidraw.insert.self": "A drawing cannot be inserted into itself.",
+  "excalidraw.insert.unreadable": "{{path}} could not be read.",
+  "excalidraw.insert.pickPicture": "Search images and drawings",
+  "excalidraw.insert.pickFile": "Search files",
+  "excalidraw.insert.empty": "No matching files in this realm.",
+  "excalidraw.insert.missing": "{{link}} not found"
 }

@@ -104,12 +104,12 @@ const DrawingPicker: FC<{ drawings: string[]; onPick(path: string): void; placeh
   )
 }
 
-/** Let the user choose a drawing; null when dismissed. */
-export async function pickDrawing(api: ValleyPluginApi, drawings: string[]): Promise<string | null> {
+/** Let the user choose a drawing (or another realm file, with `texts` for the search field); null when dismissed. */
+export async function pickDrawing(api: ValleyPluginApi, drawings: string[], texts?: { placeholder: string; empty: string }): Promise<string | null> {
   const view = document.defaultView
   const target = { x: Math.round((view?.innerWidth ?? 800) / 2), y: Math.round((view?.innerHeight ?? 600) / 4) }
   let chosen: string | null = null
-  await api.ui.openPopover((ctx) => <DrawingPicker drawings={drawings} placeholder={uiText('excalidraw.picker.placeholder')} empty={uiText('excalidraw.picker.empty')} onPick={(path) => { chosen = path; ctx.close() }} />, target, { width: 440, ariaLabel: uiText('excalidraw.picker.title'), className: 'excalidraw-picker-panel' })
+  await api.ui.openPopover((ctx) => <DrawingPicker drawings={drawings} placeholder={texts?.placeholder ?? uiText('excalidraw.picker.placeholder')} empty={texts?.empty ?? uiText('excalidraw.picker.empty')} onPick={(path) => { chosen = path; ctx.close() }} />, target, { width: 440, ariaLabel: uiText('excalidraw.picker.title'), className: 'excalidraw-picker-panel' })
   return chosen
 }
 
