@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMockValleyApi } from '@valley/plugin-testkit'
-import { registerDrawingActions, nativeActionNames, executeNativeDrawingRequest } from '../src/actions'
+import { registerDrawingActions, nativeActionNames, executeNativeDrawingRequest, acceptsNativeDrawingRequest } from '../src/actions'
 import { initRuntime } from '../src/runtime'
 import { mountedDrawingSession, registerDrawingSession, type DrawingSession } from '../src/session'
 import type { MountedPluginView } from '@valley/plugin-sdk'
@@ -75,6 +75,14 @@ describe('exact mounted drawing commands', () => {
     expect(() => mountedDrawingSession(mounted, mock.api)).toThrow('owner')
     await expect(command.run(parsed, { caller: 'plugin' })).rejects.toMatchObject({ code: 'OWNER_UNAVAILABLE' })
   })
+  it('lets the editor finalize its own strokes and lines locally, while finalize stays a command', () => {
+    expect(acceptsNativeDrawingRequest({ kind: 'action', name: 'finalize', value: null })).toBe(false)
+    expect(acceptsNativeDrawingRequest({ kind: 'action', name: 'copy', value: null })).toBe(true)
+    expect(acceptsNativeDrawingRequest({ kind: 'tool', name: 'freedraw', value: null })).toBe(true)
+    registerDrawingActions(mock.api)
+    expect(mock.commands.some(command => command.id === 'action-finalize')).toBe(true)
+  })
+
   it('retains a replacement same-file pane after the original pane retires', () => {
     const third = { ...other }
     const off = registerDrawingSession(mounted.filePath, third, { ...mounted, mountId: 'third' })

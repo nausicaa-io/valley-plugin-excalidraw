@@ -254,7 +254,9 @@ const nativeControlCommands: Record<string, string> = {
   'library-publish:patch': 'library-publish-patch', 'library-publish:confirm': 'library-publish-confirm', 'library-publish:cancel': 'library-publish-cancel',
   'extra-tools:set': 'extra-tools-menu-set', 'extra-tools:mermaid': 'mermaid-dialog-open', 'extra-tools:close': 'mermaid-dialog-close', 'mermaid:patch': 'mermaid-draft-edit', 'mermaid:insert': 'mermaid-insert'
 }
-export function acceptsNativeDrawingRequest(request: NativeRequest): boolean { return request.kind === 'action' ? nativeActionNames.includes(request.name as typeof nativeActionNames[number]) : request.kind === 'tool' ? mutatingTools.has(request.name) : Object.hasOwn(nativeControlCommands, `${request.form}:${request.action}`) }
+// The editor finalizes a stroke or line itself right after its last point lands; routed, the action would race that edit and leave the stroke unfinished. `action-finalize` stays a command.
+const localNativeActions = new Set(['finalize'])
+export function acceptsNativeDrawingRequest(request: NativeRequest): boolean { return request.kind === 'action' ? !localNativeActions.has(request.name) && nativeActionNames.includes(request.name as typeof nativeActionNames[number]) : request.kind === 'tool' ? mutatingTools.has(request.name) : Object.hasOwn(nativeControlCommands, `${request.form}:${request.action}`) }
 export async function executeNativeDrawingRequest(source: ValleyPluginApi, mountedView: MountedPluginView, request: NativeRequest): Promise<void> {
   if (!acceptsNativeDrawingRequest(request)) throw new Error('Unsupported native drawing callback.')
   const session = mountedDrawingSession(mountedView, source), current = session.get()
