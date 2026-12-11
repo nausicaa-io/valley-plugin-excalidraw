@@ -203,6 +203,8 @@ body .excalidraw-tooltip--visible { animation: excalidraw-tooltip-in 140ms ease-
 .excalidraw-editor .excalidraw-valley-tool:hover { background:var(--button-hover-bg); }
 .excalidraw-editor .excalidraw-valley-tool[aria-pressed="true"] { color:var(--color-on-primary-container, var(--text-color)); background:var(--color-primary-light, var(--hover-bg)); }
 .excalidraw-editor.excalidraw-bucket-active .excalidraw__canvas.interactive, .excalidraw-bucket-active .excalidraw__canvas.interactive { cursor:crosshair !important; }
+.excalidraw-text-link-hover .excalidraw__canvas.interactive { cursor:pointer !important; }
+.excalidraw-text-link-tip { position:absolute; z-index:20; max-width:min(360px, calc(100% - 16px)); padding:6px 9px; border-radius:6px; background:var(--tooltip-bg, #262629); color:#fff; font:var(--small-font-size, 12px)/1.4 system-ui, sans-serif; overflow-wrap:anywhere; box-shadow:0 3px 12px rgb(0 0 0 / 18%); pointer-events:none; }
 .excalidraw-load-error button, .excalidraw-notice button, .excalidraw-save-error button { padding:var(--space-1) var(--space-3);font:inherit;color:var(--text-color);background:var(--hover-bg);border:1px solid var(--border-color);border-radius:var(--radius-sm);cursor:pointer;flex:none; }
 .excalidraw-load-error button:hover, .excalidraw-notice button:hover, .excalidraw-save-error button:hover { background:var(--button-hover-bg); }
 .excalidraw-load-error-actions { display:flex;gap:var(--space-2);flex-wrap:wrap; }

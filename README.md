@@ -79,6 +79,8 @@ Each may end in `,padding=N` (pixels around the part, default 10). An anchor tha
 
 An element's link opens in Valley when it points into the realm: `[[Note]]`, `[[Note#Heading]]` and `[[Note#^block]]` open the note at that heading or block, `[[Note|text]]` shows its own text, `[[#^elementId]]` stays in this drawing, and a bare realm path works too. Cmd/Ctrl-click opens it in a new tab; web and mail addresses open outside. A link to a note that does not exist yet creates it (empty, next to the drawing unless the link names a folder) and opens it, as an unresolved link in a note does.
 
+Links written inside text work too: `[[Note]]` (with headings, blocks and aliases as above), `[label](Folder/Note.md)` and plain `https://…` addresses. In the editor Cmd/Ctrl-click one to open it (add Shift for a new tab); in view mode a plain click opens it (Cmd/Ctrl for a new tab). Holding Cmd/Ctrl over linked text shows a pointer and the link as a tooltip. In a text with several links the one under the pointer opens.
+
 A link or a search hit into a drawing (`[[Sketch.excalidraw#^frame=Intro]]`, `#^elementId`, `#Heading`, any anchor from the table above) opens the drawing with that part selected and zoomed into view; an anchor that names nothing leaves the drawing where it was and reports the link as not found. `[[Sketch.excalidraw]]` also finds the Markdown drawing `Sketch.excalidraw.md`. This needs Valley with plugin SDK 8.19; an older Valley opens the drawing without moving to the part.
 
 ### Settings

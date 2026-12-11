@@ -180,6 +180,16 @@ describe('exact mounted drawing commands', () => {
     expect((await mock.api.commands.execute('excalidraw:element-link-external-open', args({ elementId: 'shape', link: 'https://example.test/' }))).ok).toBe(true)
     expect(mock.api.files.openExternalUrl).toHaveBeenCalledWith('https://example.test/')
   })
+  it('opens links written inside a text element, and only those', async () => {
+    vi.spyOn(mock.api.workspace, 'resolveWikilink').mockImplementation((target: string) => target === 'Note' ? 'Note.md' : null)
+    scene = { ...scene, elements: [{ id: 'shape', type: 'text', x: 0, y: 0, width: 100, height: 20, text: 'See [[Note|it]] or\nhttps://example.test/x', originalText: 'See [[Note|it]] or https://example.test/x', link: null } as any] }
+    expect((await mock.api.commands.execute('excalidraw:element-link-realm-open', args({ elementId: 'shape', link: '[[Note|it]]', newTab: true }))).ok).toBe(true)
+    expect(mock.api.workspace.openFile).toHaveBeenLastCalledWith('Note.md', undefined, { newTab: true })
+    expect((await mock.api.commands.execute('excalidraw:element-link-realm-open', args({ elementId: 'shape', link: '[[Elsewhere]]', newTab: false }))).ok).toBe(false)
+    vi.mocked(mock.api.files.openExternalUrl).mockResolvedValueOnce(true)
+    expect((await mock.api.commands.execute('excalidraw:element-link-external-open', args({ elementId: 'shape', link: 'https://example.test/x' }))).ok).toBe(true)
+    expect(mock.api.files.openExternalUrl).toHaveBeenCalledWith('https://example.test/x')
+  })
   it('opens a realm element link at its heading or block in the tab asked for, and makes the note an unresolved link names', async () => {
     const resolve = vi.spyOn(mock.api.workspace, 'resolveWikilink').mockImplementation((target: string) => target === 'Readme' ? 'Docs/Readme.md' : null)
     scene = { ...scene, elements: [{ ...scene.elements[0], link: '[[Readme#Layout|the layout]]' }] }

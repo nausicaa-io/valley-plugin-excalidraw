@@ -202,3 +202,64 @@ describe('drawing tools on a mounted editor', () => {
     expect(t.api.updateScene).not.toHaveBeenCalled()
   })
 })
+
+describe('links inside text elements', () => {
+  it('finds wikilinks, Markdown links and web addresses with their spans', async () => {
+    const { textLinks } = await import('../src/drawingTools')
+    const text = 'See [[Plugin|the plugin]] and [docs](Folder/My%20Note.md), also <https://example.com/a?b=1>. ![[Pic.png]] [x](<Other Note.md>)'
+    expect(textLinks(text).map((link) => link.href)).toEqual(['[[Plugin|the plugin]]', 'Folder/My Note.md', 'https://example.com/a?b=1', '[[Pic.png]]', 'Other Note.md'])
+    expect(textLinks('a [[Long\nName]] b')).toEqual([{ href: '[[Long Name]]', start: 2, end: 15 }])
+    expect(textLinks('[[A]](B)')).toEqual([{ href: '[[A]]', start: 0, end: 5 }])
+    expect(textLinks('nothing here')).toEqual([])
+  })
+
+  it('picks the only link, the link under the pointer, or the nearest on the clicked line', async () => {
+    const { textLinkAt } = await import('../src/drawingTools')
+    const one = { id: 't', type: 'text', x: 0, y: 0, width: 200, height: 20, text: 'See [[Plugin]] here', originalText: 'See [[Plugin]] here' }
+    expect(textLinkAt(one, 5, 10)).toBe('[[Plugin]]')
+    const text = '[[First]] and [[Second]]\nplain line'
+    const two = { id: 't', type: 'text', x: 0, y: 0, width: 240, height: 40, text, originalText: text, textAlign: 'left' }
+    expect(textLinkAt(two, 20, 5)).toBe('[[First]]')
+    expect(textLinkAt(two, 200, 5)).toBe('[[Second]]')
+    expect(textLinkAt(two, 120, 5)).toBe('[[Second]]')
+    expect(textLinkAt(two, 50, 30)).toBeNull()
+    expect(textLinkAt({ ...two, textAlign: 'right', width: 480 }, 20, 5)).toBe('[[First]]')
+    expect(textLinkAt({ ...one, text: 'plain', originalText: 'plain' }, 5, 5)).toBeNull()
+  })
+
+  it('opens a text link on Cmd/Ctrl-click in the editor and a plain click in view mode, and shows a pointer over it', async () => {
+    const { installTextLinks } = await import('../src/drawingTools')
+    const host = document.createElement('div')
+    const canvas = document.createElement('canvas')
+    canvas.className = 'excalidraw__canvas interactive'
+    host.append(canvas)
+    document.body.append(host)
+    let state: any = { scrollX: 0, scrollY: 0, zoom: { value: 1 }, width: 800, height: 600, offsetLeft: 0, offsetTop: 0, viewModeEnabled: false, selectedElementIds: {} }
+    const element = { id: 'label', type: 'text', x: 0, y: 0, width: 200, height: 20, text: 'See [[Plugin]] here', originalText: 'See [[Plugin]] here' }
+    const api = { getSceneElements: () => [element], getSceneElementsIncludingDeleted: () => [element], getAppState: () => state, updateScene: vi.fn(), setToast: vi.fn(), setActiveTool: vi.fn() } as unknown as ToolsApi
+    const open = vi.fn()
+    const off = installTextLinks(host, () => api, open)
+    const down = (init: PointerEventInit) => { const event = new PointerEvent('pointerdown', { clientX: 50, clientY: 10, button: 0, bubbles: true, cancelable: true, ...init }); canvas.dispatchEvent(event); return event }
+    expect(down({}).defaultPrevented).toBe(false)
+    expect(open).not.toHaveBeenCalled()
+    expect(down({ metaKey: true }).defaultPrevented).toBe(true)
+    expect(open).toHaveBeenLastCalledWith('[[Plugin]]', 'label', false)
+    down({ ctrlKey: true, shiftKey: true })
+    expect(open).toHaveBeenLastCalledWith('[[Plugin]]', 'label', true)
+    canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: 50, clientY: 10, metaKey: true, bubbles: true }))
+    expect(host.classList.contains('excalidraw-text-link-hover')).toBe(true)
+    expect(host.querySelector('.excalidraw-text-link-tip')?.textContent).toBe('[[Plugin]]')
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Meta' }))
+    expect(host.classList.contains('excalidraw-text-link-hover')).toBe(false)
+    expect(host.querySelector('.excalidraw-text-link-tip')).toBeNull()
+    state = { ...state, viewModeEnabled: true }
+    down({})
+    expect(open).toHaveBeenLastCalledWith('[[Plugin]]', 'label', false)
+    down({ metaKey: true })
+    expect(open).toHaveBeenLastCalledWith('[[Plugin]]', 'label', true)
+    expect(down({ clientX: 500 }).defaultPrevented).toBe(false)
+    off()
+    down({ metaKey: true })
+    expect(open).toHaveBeenCalledTimes(4)
+  })
+})

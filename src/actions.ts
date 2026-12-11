@@ -7,6 +7,7 @@ import { mountedDrawingSession, type DrawingSession } from './session'
 import { drawingSceneSchema, parseDrawingScene } from './commands'
 import type { NativeRequest } from './nativeBridge'
 import { isDrawingPath } from './formats'
+import { textLinks } from './drawingTools'
 
 const object = (properties: Record<string, unknown>, required = Object.keys(properties)) => ({ type: 'object', properties, required, additionalProperties: false })
 const text = { type: 'string', minLength: 1, maxLength: 256 }
@@ -231,8 +232,9 @@ export function registerDrawingActions(source: ValleyPluginApi): () => void {
   off.push(source.commands.register({ id: 'disk-inspect', label: 'Excalidraw: Inspect disk and retained draft', paletteSafe: false, sideEffect: 'read', recovery: 'observational', idempotent: true, input: { schema: object({ mountedView: mountedSchema }), parse: parseMount }, outputSchema: diskOutput, run: async ({ mountedView }) => { active(); const session = mountedDrawingSession(mountedView, source); if (!session.persistence) throw new Error('The drawing persistence owner is unavailable.'); const result = await session.persistence(); active(); if (mountedDrawingSession(mountedView, source) !== session) throw new Error('The drawing owner changed.'); return result } }))
   for (const action of ['retry-save', 'reload-disk'] as const) register(action, { expectedDiskRevision: revision, expectedDraftRevision: revision, ...(action === 'reload-disk' ? { discardDraft: { enum: [true] } } : {}) }, async (session, input, authorize, accept) => { if (!session.lifecycle) throw new Error('The drawing persistence owner is unavailable.'); await session.lifecycle(action, string(input.expectedDiskRevision), string(input.expectedDraftRevision), authorize, accept) }, { persistence: true, allowReadOnly: true })
   for (const external of [false, true]) register(external ? 'element-link-external-open' : 'element-link-realm-open', { elementId: text, link: { type: 'string', minLength: 1, maxLength: 4096 }, ...(external ? {} : { newTab: boolean }) }, async (session, input, authorize, accept) => {
-    const element = session.get().scene.elements?.find(element => (element as { id: string }).id === input.elementId) as { link?: string } | undefined
-    if (!element || element.link !== input.link) throw new Error('The exact drawing element link changed.')
+    const element = session.get().scene.elements?.find(element => (element as { id: string }).id === input.elementId) as { link?: string; type?: string; text?: string; originalText?: string } | undefined
+    // The link is the element's own, or one written inside a text element.
+    if (!element || element.link !== input.link && !(element.type === 'text' && textLinks(String(element.originalText ?? element.text ?? '')).some(link => link.href === input.link))) throw new Error('The exact drawing element link changed.')
     if (external) { if (!isAllowedExternalUrl(String(input.link))) throw new Error('Unsupported external drawing link.'); await authorize(); accept(); if (!await source.files.openExternalUrl(String(input.link))) throw new Error('The external drawing link outcome is unknown.') }
     else {
       const link = parseRealmLink(String(input.link)), from = input.mountedView.filePath

@@ -296,3 +296,116 @@ export function installDrawingTools(host: HTMLElement, api: () => ToolsApi | nul
   view.addEventListener('pointercancel', onPointerUp, true)
   return tools
 }
+
+export interface TextLink { href: string; start: number; end: number }
+
+/**
+ * The links written inside a text element: `[[wikilinks]]` (and `![[embeds]]`), `[label](target)` and bare http(s)
+ * addresses, each with its character span in the text. A wikilink keeps its brackets (it is opened like an element
+ * link); a Markdown target is decoded (`%20`) and loses an enclosing `<…>`. Line breaks the editor wrapped into a link
+ * read as spaces.
+ */
+export function textLinks(text: string): TextLink[] {
+  const links: TextLink[] = []
+  const taken = (start: number, end: number) => links.some((link) => start < link.end && end > link.start)
+  for (const match of text.matchAll(/!?\[\[([^\]\[]+)\]\]/g)) links.push({ href: `[[${match[1].replace(/\s*\n\s*/g, ' ').trim()}]]`, start: match.index, end: match.index + match[0].length })
+  for (const match of text.matchAll(/\[([^\]\n]*)\]\(\s*(<[^>]+>|[^)\s]+)\s*\)/g)) {
+    if (taken(match.index, match.index + match[0].length)) continue
+    let target = match[2].replace(/^<|>$/g, '')
+    try { target = decodeURI(target) } catch { /* keep as written */ }
+    links.push({ href: target, start: match.index, end: match.index + match[0].length })
+  }
+  for (const match of text.matchAll(/\bhttps?:\/\/[^\s<>()\[\]]+[^\s<>()\[\].,;:!?'"]/g)) if (!taken(match.index, match.index + match[0].length)) links.push({ href: match[0], start: match.index, end: match.index + match[0].length })
+  return links.sort((a, b) => a.start - b.start)
+}
+
+type TextElement = ToolElement & { text?: string; originalText?: string; textAlign?: string; fontSize?: number; lineHeight?: number }
+
+/** The link under a scene point on a text element: the only link, or the one at the clicked character, else the nearest on the clicked line. */
+export function textLinkAt(element: TextElement, x: number, y: number, measure?: (text: string) => number): string | null {
+  const text = element.text ?? element.originalText ?? ''
+  const links = textLinks(text)
+  if (!links.length) return null
+  const valid = new Set(textLinks(element.originalText ?? text).map((link) => link.href))
+  const usable = links.filter((link) => valid.has(link.href))
+  if (usable.length === 1) return usable[0].href
+  if (!usable.length) return null
+  const lines = text.split('\n'), lineHeight = element.height / lines.length
+  const [px, py] = local(element, x, y)
+  const row = Math.max(0, Math.min(lines.length - 1, Math.floor((py - element.y) / lineHeight)))
+  const width = measure ?? ((value: string) => value.length)
+  const widest = Math.max(1, ...lines.map((line) => width(line)))
+  const scale = element.width / widest, line = lines[row], lineWidth = width(line) * scale
+  const left = element.textAlign === 'center' ? (element.width - lineWidth) / 2 : element.textAlign === 'right' ? element.width - lineWidth : 0
+  const offset = px - element.x - left
+  let column = 0
+  while (column < line.length && width(line.slice(0, column + 1)) * scale <= offset) column++
+  const lineStart = lines.slice(0, row).reduce((sum, value) => sum + value.length + 1, 0), index = lineStart + column
+  const under = usable.find((link) => index >= link.start && index < link.end)
+  if (under) return under.href
+  const onLine = usable.filter((link) => link.end > lineStart && link.start <= lineStart + line.length)
+  if (!onLine.length) return null
+  return onLine.reduce((best, link) => Math.min(Math.abs(index - link.start), Math.abs(index - link.end)) < Math.min(Math.abs(index - best.start), Math.abs(index - best.end)) ? link : best).href
+}
+
+/**
+ * Open links written in text elements: Cmd/Ctrl+click in the editor (Shift adds a new tab), a plain click in view mode
+ * (Cmd/Ctrl adds a new tab). Holding the modifier over a linked text shows a pointer and the link as the tooltip.
+ */
+export function installTextLinks(host: HTMLElement, api: () => ToolsApi | null, open: (href: string, elementId: string, newTab: boolean) => void): () => void {
+  const doc = host.ownerDocument, view = doc.defaultView!
+  const context = doc.createElement('canvas').getContext?.('2d') ?? null
+  const fontFamilies: Record<number, string> = { 1: 'Virgil', 2: 'Helvetica', 3: 'Cascadia', 5: 'Excalifont', 6: 'Nunito', 7: 'Lilita One', 8: 'Comic Shanns', 9: 'Liberation Sans' }
+  const linkAt = (clientX: number, clientY: number): { href: string; id: string } | null => {
+    const imp = api()
+    if (!imp) return null
+    const state = imp.getAppState(), zoom = state.zoom.value
+    const x = (clientX - state.offsetLeft) / zoom - state.scrollX, y = (clientY - state.offsetTop) / zoom - state.scrollY
+    const element = elementAtPoint(imp.getSceneElements(), x, y, 2 / zoom) as (TextElement & { fontFamily?: number }) | null
+    if (!element || element.type !== 'text') return null
+    const measure = context ? (value: string) => { context.font = `${element.fontSize ?? 20}px ${fontFamilies[element.fontFamily ?? 5] ?? 'sans-serif'}`; return context.measureText(value).width } : undefined
+    const href = textLinkAt(element, x, y, measure)
+    return href ? { href, id: element.id } : null
+  }
+  let hovered = false
+  // Valley's surface takes plain `title` tooltips over, so the link shows in a tip of the drawing's own beside the pointer.
+  let tip: HTMLElement | null = null
+  const hover = (on: boolean, title = '', clientX = 0, clientY = 0) => {
+    hovered = on
+    host.classList.toggle('excalidraw-text-link-hover', on)
+    if (!on || !title) { tip?.remove(); tip = null; return }
+    if (!tip) { tip = doc.createElement('div'); tip.className = 'excalidraw-text-link-tip'; tip.setAttribute('role', 'tooltip'); host.append(tip) }
+    tip.textContent = title
+    const box = host.getBoundingClientRect()
+    tip.style.left = `${Math.min(clientX - box.left + 14, Math.max(0, box.width - tip.offsetWidth - 8))}px`
+    tip.style.top = `${clientY - box.top + 18}px`
+  }
+  const onMove = (event: PointerEvent) => {
+    const viewMode = api()?.getAppState().viewModeEnabled
+    if (event.buttons || !(viewMode || event.metaKey || event.ctrlKey)) { if (hovered) hover(false); return }
+    const link = linkAt(event.clientX, event.clientY)
+    if (link || hovered) hover(!!link, link?.href ?? '', event.clientX, event.clientY)
+  }
+  const onDown = (event: PointerEvent) => {
+    const imp = api()
+    if (!imp || event.button !== 0 || !(event.target instanceof view.HTMLCanvasElement)) return
+    const viewMode = imp.getAppState().viewModeEnabled, modifier = event.metaKey || event.ctrlKey
+    if (!viewMode && !modifier) return
+    const link = linkAt(event.clientX, event.clientY)
+    if (!link) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    hover(false)
+    open(link.href, link.id, viewMode ? modifier : event.shiftKey)
+  }
+  const onKeyUp = (event: KeyboardEvent) => { if (hovered && (event.key === 'Meta' || event.key === 'Control')) hover(false) }
+  host.addEventListener('pointermove', onMove, true)
+  host.addEventListener('pointerdown', onDown, true)
+  doc.addEventListener('keyup', onKeyUp, true)
+  return () => {
+    host.removeEventListener('pointermove', onMove, true)
+    host.removeEventListener('pointerdown', onDown, true)
+    doc.removeEventListener('keyup', onKeyUp, true)
+    hover(false)
+  }
+}

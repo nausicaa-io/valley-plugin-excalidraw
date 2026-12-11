@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import type { NativeBridge, NativeRequest } from './nativeBridge'
-import { installDrawingTools, type DrawingTools, type ToolsApi, type ToolsLibrary, type ToolText } from './drawingTools'
+import { installDrawingTools, installTextLinks, type DrawingTools, type ToolsApi, type ToolsLibrary, type ToolText } from './drawingTools'
 import excalidrawCss from '@excalidraw/excalidraw/index.css'
 import { createSceneSerialization, type RawScene } from './sceneSerialization'
 export type { RawScene } from './sceneSerialization'
@@ -226,6 +226,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   // A fresh top-right renderer each time, so the tool buttons follow the bucket's pressed state.
   const render = () => root.render(createElement(Excalidraw, { ...props, renderTopRightUI: ((mobile: boolean, appState: { viewModeEnabled?: boolean }) => renderTools(mobile, appState)) as ExcalidrawProps['renderTopRightUI'], langCode }))
   tools = installDrawingTools(host, () => disposed ? null : imp as unknown as ToolsApi | null, lib as unknown as ToolsLibrary, toolText, () => { if (!disposed) render() })
+  const offTextLinks = installTextLinks(host, () => disposed ? null : imp as unknown as ToolsApi | null, (href, elementId, newTab) => { if (!disposed) opts.onLinkOpen(href, () => {}, elementId, { metaKey: newTab, ctrlKey: newTab }) })
   render()
 
   return {
@@ -300,6 +301,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       offRouting?.()
       offClipboard?.()
       tools?.dispose()
+      offTextLinks()
       historyObserver.disconnect()
       serialization.dispose()
       // Defer: React forbids unmounting a root while it is rendering.
