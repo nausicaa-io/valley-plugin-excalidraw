@@ -20,6 +20,7 @@ import { disposeExcalidrawStyles } from './island'
 import ExcalidrawEditor from './ExcalidrawEditor'
 import { initLocalization } from './localization'
 import { registerDrawingActions } from './actions'
+import { registerEmbedCommands } from './embedCommands'
 
 export function register(api: ValleyPluginApi): () => void {
   initLocalization(api)
@@ -30,11 +31,13 @@ export function register(api: ValleyPluginApi): () => void {
   // through the registry's propless `ComponentType` slot (same as Canvas).
   api.registerView('excalidraw.editor', ExcalidrawEditor as unknown as Parameters<typeof api.registerView>[1])
   const offCommands = registerExcalidrawCommands(api)
+  const offEmbed = registerEmbedCommands(api)
   const offSurfaces = registerDrawingSurfaces(api)
   const offActions = registerDrawingActions(api)
   const offFence = registerExcalidrawFence()
 
   return () => {
+    offEmbed()
     offCommands()
     offSurfaces()
     offActions()

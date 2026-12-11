@@ -9,6 +9,7 @@ import { updateDrawing } from '../src/commands'
 import type { EditorHandle, MountOptions, RawScene } from '../src/island'
 import ExcalidrawEditor from '../src/ExcalidrawEditor'
 import { registerExcalidrawFence } from '../src/fence'
+import { forgetRecentDrawings, recentlyEditedDrawings } from '../src/recentDrawings'
 
 const island = vi.hoisted(() => ({ mount: vi.fn(), preview: vi.fn(), decode: vi.fn(), encode: vi.fn() }))
 vi.mock('../src/island', () => ({ mountEditor: island.mount, renderPreviewSvg: island.preview, decodeDrawingSvg: island.decode, encodeDrawingSvg: island.encode }))
@@ -389,6 +390,7 @@ describe('guarded drawing editor session', () => {
   })
 
   it('commits through native history only after the guarded save succeeds', async () => {
+    forgetRecentDrawings()
     const mock = setup()
     const pushUndo = vi.spyOn(mock.api.undo, 'push')
     render(<ExcalidrawEditor relPath="Board.excalidraw" />)
@@ -399,6 +401,7 @@ describe('guarded drawing editor session', () => {
     expect(view.readOnly).toBe(false)
     expect(mock.api.realm.writeFile).not.toHaveBeenCalled()
     expect(pushUndo).not.toHaveBeenCalled()
+    expect(recentlyEditedDrawings()).toEqual(['Board.excalidraw'])
   })
 
   it('preserves scene and draft on conflict without refreshing the baseline and retrying', async () => {

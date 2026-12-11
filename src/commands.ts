@@ -38,7 +38,7 @@ const viewResult = resultObject({ selectedIds: resultArray(resultText, 512), scr
 const drawingOutput = (view: boolean) => resultObject({ path: resultText, scene: sceneResult, revision: resultText, ...(view ? { view: nullable(viewResult) } : {}) }, ['path', 'scene', 'revision', ...(view ? ['view'] : [])])
 
 /** Where new drawings go: the configured drawing folder, else next to the active file. */
-function defaultFolder(api: ValleyPluginApi): string {
+export function defaultFolder(api: ValleyPluginApi): string {
   return drawingSettings(api).drawingFolder || activeFolder(api)
 }
 
@@ -85,7 +85,7 @@ async function newDrawingContent(api: ValleyPluginApi, relPath: string, template
 }
 
 /** Atomically create the first free `Untitled[ n]<extension>` in `folder` (created when missing). */
-async function createDrawingFile(
+export async function createDrawingFile(
   api: ValleyPluginApi,
   folder: string,
   options: { extension?: string; template?: string } = {}
@@ -171,7 +171,7 @@ export function parseDrawingScene(raw: unknown): RawScene {
   return scene as RawScene
 }
 function drawingPath(raw: unknown): string { if (typeof raw !== 'string' || !isDrawingPath(raw) || normalizeRelPathOpt(raw) !== raw) throw invalid('Expected a realm-relative drawing path.'); return raw }
-const refused = (message: string, code: string) => Object.assign(new Error(message), { code, outcome: 'not-applied' as const, retryable: false })
+export const refused = (message: string, code: string) => Object.assign(new Error(message), { code, outcome: 'not-applied' as const, retryable: false })
 const invalid = (message: string) => refused(message, 'INVALID_INPUT')
 const unsavedDraft = () => Object.assign(new Error('The drawing has an unsaved draft. Reopen it and resolve the save error before editing.'), { code: 'REVISION_CONFLICT', outcome: 'not-applied', retryable: false })
 /** Read `path` for an edit: a closed copy's retained draft is unsaved work no open copy holds, so never edit past it through another copy. */

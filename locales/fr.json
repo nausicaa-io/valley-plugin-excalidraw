@@ -52,5 +52,20 @@
   "excalidraw.template.blank": "Dessin vierge",
   "excalidraw.template.empty": "Le dossier de modèles {{folder}} ne contient aucun dessin.",
   "excalidraw.template.missing": "Modèle introuvable : {{path}}",
-  "excalidraw.template.cancelled": "Aucun modèle choisi ; aucun dessin n’a été créé."
+  "excalidraw.template.cancelled": "Aucun modèle choisi ; aucun dessin n’a été créé.",
+  "excalidraw.command.createTab": "Excalidraw : Nouveau dessin dans un nouvel onglet",
+  "excalidraw.command.createRight": "Excalidraw : Nouveau dessin à droite",
+  "excalidraw.command.createEmbed": "Excalidraw : Nouveau dessin intégré à la note actuelle",
+  "menu.newDrawingEmbed": "Nouveau dessin dans la note",
+  "excalidraw.command.embed": "Excalidraw : Intégrer un dessin à la note actuelle",
+  "excalidraw.command.embedLast": "Excalidraw : Intégrer le dernier dessin modifié",
+  "excalidraw.command.copyEmbed": "Excalidraw : Copier le lien d’intégration de ce dessin",
+  "excalidraw.newTab.create": "Nouveau dessin",
+  "excalidraw.embed.noNote": "Ouvrez une note Markdown en mode édition pour y intégrer un dessin.",
+  "excalidraw.embed.readOnly": "La note actuelle est en lecture seule.",
+  "excalidraw.embed.noDrawing": "Ouvrez d’abord un dessin.",
+  "excalidraw.picker.placeholder": "Rechercher un dessin…",
+  "excalidraw.picker.empty": "Aucun dessin dans ce realm.",
+  "excalidraw.picker.title": "Choisir un dessin",
+  "excalidraw.picker.cancelled": "Aucun dessin choisi."
 }

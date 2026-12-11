@@ -52,5 +52,20 @@
   "excalidraw.template.blank": "Leere Zeichnung",
   "excalidraw.template.empty": "Der Vorlagenordner {{folder}} enthält keine Zeichnungen.",
   "excalidraw.template.missing": "Vorlage nicht gefunden: {{path}}",
-  "excalidraw.template.cancelled": "Keine Vorlage gewählt; es wurde keine Zeichnung erstellt."
+  "excalidraw.template.cancelled": "Keine Vorlage gewählt; es wurde keine Zeichnung erstellt.",
+  "excalidraw.command.createTab": "Excalidraw: Neue Zeichnung in neuem Tab",
+  "excalidraw.command.createRight": "Excalidraw: Neue Zeichnung rechts daneben",
+  "excalidraw.command.createEmbed": "Excalidraw: Neue Zeichnung in die aktuelle Notiz einbetten",
+  "menu.newDrawingEmbed": "Neue Zeichnung in Notiz",
+  "excalidraw.command.embed": "Excalidraw: Zeichnung in die aktuelle Notiz einbetten",
+  "excalidraw.command.embedLast": "Excalidraw: Zuletzt bearbeitete Zeichnung einbetten",
+  "excalidraw.command.copyEmbed": "Excalidraw: Einbettungslink dieser Zeichnung kopieren",
+  "excalidraw.newTab.create": "Neue Zeichnung",
+  "excalidraw.embed.noNote": "Öffne eine Markdown-Notiz im Bearbeitungsmodus, um eine Zeichnung einzubetten.",
+  "excalidraw.embed.readOnly": "Die aktuelle Notiz ist schreibgeschützt.",
+  "excalidraw.embed.noDrawing": "Öffne zuerst eine Zeichnung.",
+  "excalidraw.picker.placeholder": "Zeichnung suchen …",
+  "excalidraw.picker.empty": "Keine Zeichnungen in diesem Realm.",
+  "excalidraw.picker.title": "Zeichnung wählen",
+  "excalidraw.picker.cancelled": "Keine Zeichnung gewählt."
 }

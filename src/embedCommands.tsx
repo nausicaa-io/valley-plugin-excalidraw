@@ -1,0 +1,198 @@
+/**
+ * Commands that create drawings in a chosen place and put drawings into notes:
+ * new drawing in a new tab or to the right, new drawing embedded in the current note, embed an existing or the most
+ * recently edited drawing, copy a drawing's embed link; plus the New Tab row and the Files context item.
+ */
+import type { PluginCommand, ValleyPluginApi } from '@valley/plugin-sdk'
+type CommandContext = Parameters<PluginCommand['run']>[1]
+import { FILE_TREE_CONTEXT_ITEM_V1, NEW_TAB_ENTRY_V1, guardedCreatedFileRevert } from '@valley/plugin-sdk'
+import { normalizeRelPathOpt } from '@valley/plugin-sdk/paths'
+import type { FC } from 'react'
+import { React } from './runtime'
+import { createDrawingFile, defaultFolder, refused } from './commands'
+import { isDrawingPath } from './formats'
+import { isMarkdownDrawingPath } from './markdownDrawing'
+import { drawingSettings } from './settings'
+import { listRealmEntries } from './realmIndex'
+import { recentlyEditedDrawings } from './recentDrawings'
+import { uiText } from './localization'
+
+export type Placement = 'current' | 'tab' | 'right'
+
+const folderOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')))
+const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
+
+/** The shortest link text the realm resolves back to `path`: the file name when that is unique, else the realm path. */
+export function linkTarget(api: Pick<ValleyPluginApi, 'workspace'>, path: string): string {
+  const candidates = isMarkdownDrawingPath(path) ? [baseName(path).replace(/\.md$/i, ''), baseName(path), path] : [baseName(path), path]
+  for (const candidate of candidates) {
+    try { if (api.workspace.resolveWikilink(candidate) === path) return candidate } catch { /* an unresolvable candidate is skipped */ }
+  }
+  return path
+}
+
+export const embedLink = (api: Pick<ValleyPluginApi, 'workspace'>, path: string): string => `![[${linkTarget(api, path)}]]`
+
+export function openDrawing(api: ValleyPluginApi, path: string, placement: Placement): void {
+  if (placement === 'right') api.workspace.openFile(path, undefined, { split: 'right' })
+  else api.workspace.openFile(path, undefined, placement === 'tab' ? { newTab: true } : undefined)
+}
+
+/** The Markdown note the active tab shows, or a refusal: embeds go into notes only. */
+function activeNote(api: ValleyPluginApi): string {
+  const active = api.getState().activePath
+  if (!active || !/\.md$/i.test(active) || isDrawingPath(active)) throw refused(uiText('excalidraw.embed.noNote'), 'NO_MARKDOWN_EDITOR')
+  return active
+}
+
+async function insertEmbed(api: ValleyPluginApi, path: string): Promise<string> {
+  const text = embedLink(api, path)
+  const result = await api.workspace.insertMarkdown(text)
+  if (!result.inserted) throw refused(result.reason === 'read-only' ? uiText('excalidraw.embed.readOnly') : result.reason === 'no-markdown-editor' ? uiText('excalidraw.embed.noNote') : result.message, result.reason === 'refused' ? 'REFUSED' : 'NO_MARKDOWN_EDITOR')
+  return text
+}
+
+/** Drawings in the realm, most recently changed first. */
+export async function realmDrawings(api: Pick<ValleyPluginApi, 'index'>): Promise<string[]> {
+  const entries = await listRealmEntries(api, '', isDrawingPath, 5000, true)
+  return entries.sort((left, right) => right.mtimeMs - left.mtimeMs || left.relPath.localeCompare(right.relPath)).map((entry) => entry.relPath)
+}
+
+/** The drawing last saved in this session that still exists, else the most recently changed one in the realm. */
+export async function lastEditedDrawing(api: ValleyPluginApi): Promise<string | null> {
+  const all = await realmDrawings(api)
+  const known = new Set(all)
+  const recent = [...recentlyEditedDrawings()].reverse().find((path) => known.has(path))
+  return recent ?? all[0] ?? null
+}
+
+const DrawingPicker: FC<{ drawings: string[]; onPick(path: string): void; placeholder: string; empty: string }> = ({ drawings, onPick, placeholder, empty }) => {
+  const [query, setQuery] = React.useState('')
+  const [active, setActive] = React.useState(0)
+  const inputRef = React.useRef<HTMLInputElement>(null)
+  React.useEffect(() => { inputRef.current?.focus() }, [])
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const matches = drawings.filter((path) => words.every((word) => path.toLowerCase().includes(word))).slice(0, 50)
+  const current = Math.min(active, Math.max(0, matches.length - 1))
+  return (
+    <div className="excalidraw-picker">
+      <input
+        ref={inputRef}
+        className="excalidraw-picker-input"
+        value={query}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        onChange={(event) => { setQuery(event.target.value); setActive(0) }}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown') { event.preventDefault(); setActive(Math.min(current + 1, matches.length - 1)) }
+          else if (event.key === 'ArrowUp') { event.preventDefault(); setActive(Math.max(current - 1, 0)) }
+          else if (event.key === 'Enter' && matches[current]) { event.preventDefault(); onPick(matches[current]) }
+        }}
+      />
+      <div className="excalidraw-picker-list" role="listbox">
+        {matches.length ? matches.map((path, index) => {
+          const name = baseName(path)
+          return (
+            <div key={path} role="option" aria-selected={index === current} className={`excalidraw-picker-item${index === current ? ' is-active' : ''}`} onMouseEnter={() => setActive(index)} onMouseDown={(event) => { event.preventDefault(); onPick(path) }}>
+              <span className="excalidraw-picker-name">{name}</span>
+              {folderOf(path) ? <span className="excalidraw-picker-folder">{folderOf(path)}</span> : null}
+            </div>
+          )
+        }) : <div className="excalidraw-picker-empty">{empty}</div>}
+      </div>
+    </div>
+  )
+}
+
+/** Let the user choose a drawing; null when dismissed. */
+export async function pickDrawing(api: ValleyPluginApi, drawings: string[]): Promise<string | null> {
+  const view = document.defaultView
+  const target = { x: Math.round((view?.innerWidth ?? 800) / 2), y: Math.round((view?.innerHeight ?? 600) / 4) }
+  let chosen: string | null = null
+  await api.ui.openPopover((ctx) => <DrawingPicker drawings={drawings} placeholder={uiText('excalidraw.picker.placeholder')} empty={uiText('excalidraw.picker.empty')} onPick={(path) => { chosen = path; ctx.close() }} />, target, { width: 440, ariaLabel: uiText('excalidraw.picker.title'), className: 'excalidraw-picker-panel' })
+  return chosen
+}
+
+const pathInput = (optional: boolean) => ({
+  schema: { type: 'object', properties: { path: { type: 'string', minLength: 1 } }, ...(optional ? {} : { required: ['path'] }), additionalProperties: false },
+  parse: (raw: unknown) => {
+    const path = (raw as { path?: unknown } | undefined)?.path
+    if (path === undefined && optional) return { path: undefined }
+    if (typeof path !== 'string' || !isDrawingPath(path) || normalizeRelPathOpt(path) !== path) throw refused('Expected a realm-relative drawing path.', 'INVALID_INPUT')
+    return { path }
+  }
+})
+const embedOutput = { type: 'object', properties: { path: { type: 'string' }, text: { type: 'string' } }, required: ['path', 'text'], additionalProperties: false }
+
+async function createAndOpen(api: ValleyPluginApi, placement: Placement) {
+  const { relPath, baseline, content } = await createDrawingFile(api, defaultFolder(api))
+  openDrawing(api, relPath, placement)
+  return { value: { relPath }, revert: guardedCreatedFileRevert(api.realm, relPath, content, baseline, 'Create Excalidraw drawing') }
+}
+
+/** Create a drawing next to the active note (or in the drawing folder), embed it at the caret and open it to the right. */
+export async function createAndEmbed(api: ValleyPluginApi, ctx: CommandContext) {
+  const note = activeNote(api)
+  const { relPath, baseline, content } = await createDrawingFile(api, drawingSettings(api).drawingFolder || folderOf(note))
+  const revert = guardedCreatedFileRevert(api.realm, relPath, content, baseline, 'Create Excalidraw drawing')
+  let text: string
+  try { text = await insertEmbed(api, relPath) } catch (error) { await revert.run(ctx).catch(() => {}); throw error }
+  openDrawing(api, relPath, 'right')
+  return { value: { path: relPath, text }, revert }
+}
+
+export function registerEmbedCommands(api: ValleyPluginApi): () => void {
+  const register = <I, O, E extends 'read' | 'write' | 'execute'>(command: PluginCommand<I, O, E> & { outputSchema: Record<string, unknown> }) => api.commands.register(command)
+  const noteRevision = () => ({ note: api.getState().activePath })
+  const created = { type: 'object', properties: { relPath: { type: 'string' } }, required: ['relPath'], additionalProperties: false }
+  const offs = [
+    register<void, { relPath: string }, 'write'>({ id: 'create-new-tab', label: 'Excalidraw: New drawing in a new tab', labelKey: 'excalidraw.command.createTab', sideEffect: 'write', outputSchema: created, revision: () => ({ folder: defaultFolder(api) }), preview: () => ({ action: 'create-drawing', folder: defaultFolder(api), open: 'tab' }), run: () => createAndOpen(api, 'tab') }),
+    register<void, { relPath: string }, 'write'>({ id: 'create-right', label: 'Excalidraw: New drawing to the right', labelKey: 'excalidraw.command.createRight', sideEffect: 'write', outputSchema: created, revision: () => ({ folder: defaultFolder(api) }), preview: () => ({ action: 'create-drawing', folder: defaultFolder(api), open: 'right' }), run: () => createAndOpen(api, 'right') }),
+    register<void, { path: string; text: string }, 'write'>({ id: 'create-embed', label: 'Excalidraw: New drawing embedded in the current note', labelKey: 'excalidraw.command.createEmbed', menu: { group: 'create', order: 11, label: 'New Drawing in Note', labelKey: 'menu.newDrawingEmbed' }, sideEffect: 'write', outputSchema: embedOutput, revision: noteRevision, preview: () => ({ action: 'create-and-embed-drawing', note: api.getState().activePath }), run: (_input, ctx) => createAndEmbed(api, ctx) }),
+    register<{ path?: string }, { path: string; text: string }, 'write'>({
+      id: 'embed', label: 'Excalidraw: Embed a drawing in the current note', labelKey: 'excalidraw.command.embed', sideEffect: 'write', outputSchema: embedOutput, input: pathInput(true), revision: noteRevision,
+      preview: ({ path }) => ({ action: 'embed-drawing', note: api.getState().activePath, drawing: path ?? null }),
+      run: async ({ path }) => {
+        activeNote(api)
+        const drawings = path ? null : await realmDrawings(api)
+        if (drawings && !drawings.length) throw refused(uiText('excalidraw.picker.empty'), 'NOT_FOUND')
+        const chosen = path ?? await pickDrawing(api, drawings!)
+        if (!chosen) throw refused(uiText('excalidraw.picker.cancelled'), 'CANCELLED')
+        return { value: { path: chosen, text: await insertEmbed(api, chosen) }, revert: null }
+      }
+    }),
+    register<void, { path: string; text: string }, 'write'>({
+      id: 'embed-last', label: 'Excalidraw: Embed the most recently edited drawing', labelKey: 'excalidraw.command.embedLast', sideEffect: 'write', outputSchema: embedOutput, revision: noteRevision,
+      preview: () => ({ action: 'embed-last-drawing', note: api.getState().activePath }),
+      run: async () => {
+        activeNote(api)
+        const path = await lastEditedDrawing(api)
+        if (!path) throw refused(uiText('excalidraw.picker.empty'), 'NOT_FOUND')
+        return { value: { path, text: await insertEmbed(api, path) }, revert: null }
+      }
+    }),
+    register<{ path?: string }, { path: string; text: string }, 'execute'>({
+      id: 'copy-embed-link', label: 'Excalidraw: Copy embed link of this drawing', labelKey: 'excalidraw.command.copyEmbed', sideEffect: 'execute', outputSchema: embedOutput, input: pathInput(true),
+      run: async ({ path }) => {
+        const target = path ?? api.getState().activePath
+        if (!target || !isDrawingPath(target)) throw refused(uiText('excalidraw.embed.noDrawing'), 'NOT_FOUND')
+        const text = embedLink(api, target)
+        await api.ui.writeClipboardText(text)
+        return { path: target, text }
+      }
+    }),
+    // Both run the owner's commands through the bus, so undo, Guards and the audit apply as from the palette.
+    api.interop.extensions.provide(NEW_TAB_ENTRY_V1, {
+      id: 'excalidraw:create', label: 'New drawing', labelKey: 'excalidraw.newTab.create', icon: 'shapes', hotkeyCommand: 'create', defaultVisible: true,
+      run: async (options) => { await api.commands.executeOwn(options?.newTab ? 'create-new-tab' : 'create') }
+    }),
+    api.interop.extensions.provide(FILE_TREE_CONTEXT_ITEM_V1, {
+      id: 'excalidraw:new-drawing', label: 'New drawing', labelKey: 'excalidraw.newTab.create', icon: 'shapes', directories: true,
+      run: async (path) => {
+        const file = path ? await api.realm.fileInfo(path) : null
+        await api.commands.executeOwn('create', { folder: file ? folderOf(path) : path })
+      }
+    })
+  ]
+  return () => { for (const off of offs.reverse()) off() }
+}

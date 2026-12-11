@@ -96,6 +96,16 @@
   },
   "provides": [
     {
+      "id": "newTab.entry",
+      "kind": "extension",
+      "version": "1.0.0"
+    },
+    {
+      "id": "fileTree.contextItem",
+      "kind": "extension",
+      "version": "1.0.0"
+    },
+    {
       "id": "workspace.surface",
       "version": "1.0.0",
       "kind": "extension"

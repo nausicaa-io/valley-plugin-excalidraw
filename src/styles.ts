@@ -174,6 +174,15 @@ body .excalidraw-tooltip--visible { animation: excalidraw-tooltip-in 140ms ease-
 .excalidraw-embed[data-align="left"] .excalidraw-fence-preview { justify-content: flex-start; }
 .excalidraw-embed[data-align="right"] .excalidraw-fence-preview { justify-content: flex-end; }
 .excalidraw-embed svg { display: block; max-width: 100%; height: 100%; }
+.excalidraw-picker { display: flex; flex-direction: column; gap: var(--space-1, 4px); padding: var(--space-2, 8px); box-sizing: border-box; }
+.excalidraw-picker-input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--border-light, rgba(128,128,128,.25)); border-radius: var(--radius-sm, 4px); background: var(--input-bg, transparent); color: inherit; font: inherit; outline: none; }
+.excalidraw-picker-input:focus { border-color: var(--accent-color, #6965db); }
+.excalidraw-picker-list { max-height: 320px; overflow-y: auto; }
+.excalidraw-picker-item { display: flex; align-items: baseline; gap: var(--space-2, 8px); padding: 5px 8px; border-radius: var(--radius-sm, 4px); cursor: pointer; }
+.excalidraw-picker-item.is-active { background: var(--hover-bg, rgba(128,128,128,.12)); }
+.excalidraw-picker-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.excalidraw-picker-folder, .excalidraw-picker-empty { color: var(--text-secondary, #888); font-size: var(--small-font-size, 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.excalidraw-picker-empty { padding: 5px 8px; }
 .excalidraw-fence-inner:hover { background: var(--hover-bg, rgba(128,128,128,.06)); }
 .excalidraw-fence-preview { width: 100%; height: 100%; align-items: center; justify-content: center; }
 .excalidraw-fence-preview:not([hidden]) { display: flex; }

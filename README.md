@@ -22,6 +22,22 @@ A Markdown drawing is a note that carries a drawing, in the common Markdown draw
 
 Because text and links are ordinary Markdown, `[[links]]` written in a drawing show up as backlinks, in the graph and in search. Edits made to the Text Elements section in a Markdown editor win over the scene data the next time the drawing opens (an `## Element Links` section with `id: link` lines is read too). Images listed under Embedded Files are loaded from the realm through the plugin's backend (`realm.readDataUrl`; realm-relative image paths only, at most 32 MB); a missing image keeps its place as a placeholder and its reference. Pasted images stay inside the scene data. An empty file, or one with only frontmatter, opens as an empty drawing; any other note without drawing data is refused rather than overwritten.
 
+### Creating and embedding drawings
+
+| Command | Does |
+| --- | --- |
+| `excalidraw:create` | new drawing in the current tab (Plugins menu → New Drawing) |
+| `excalidraw:create-new-tab` | new drawing in a new tab |
+| `excalidraw:create-right` | new drawing in a split to the right |
+| `excalidraw:create-embed` | new drawing next to the active note (or in the drawing folder), embedded at the caret and opened to the right; undo removes the drawing |
+| `excalidraw:embed` | embed an existing drawing at the caret: a picker lists the realm's drawings newest first and filters as you type (`--path` skips it) |
+| `excalidraw:embed-last` | embed the drawing saved last in this session, else the one changed last in the realm |
+| `excalidraw:copy-embed-link` | copy `![[…]]` for the active drawing (or `--path`) |
+
+The embed commands write into the Markdown note of the focused pane in Edit mode, and refuse a read-only note without changing anything. Links use the shortest text the realm resolves back to the drawing: the file name, or the realm path when another file has the same name.
+
+New Tab has a "New drawing" entry (Cmd/Ctrl-click opens it in a new tab), and the Files context menu has "New drawing" for a folder (or the folder of a file).
+
 ### Embedding drawings in notes
 
 `![[Sketch.excalidraw]]` (any of the four formats) shows the drawing as a static image inside the note: no second editor, no autosave, and it follows the drawing as it changes. A click, or Enter on the focused image, opens the drawing (Cmd/Ctrl-click in a new tab). The ```` ```excalidraw ```` code block renders the same image (`file: [[Sketch]]`, `height: 400`).

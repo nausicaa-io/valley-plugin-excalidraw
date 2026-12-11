@@ -52,5 +52,20 @@
   "excalidraw.template.blank": "空白绘图",
   "excalidraw.template.empty": "模板文件夹 {{folder}} 中没有绘图。",
   "excalidraw.template.missing": "未找到模板：{{path}}",
-  "excalidraw.template.cancelled": "未选择模板；未创建绘图。"
+  "excalidraw.template.cancelled": "未选择模板；未创建绘图。",
+  "excalidraw.command.createTab": "Excalidraw：在新标签页中新建绘图",
+  "excalidraw.command.createRight": "Excalidraw：在右侧新建绘图",
+  "excalidraw.command.createEmbed": "Excalidraw：新建绘图并嵌入当前笔记",
+  "menu.newDrawingEmbed": "在笔记中新建绘图",
+  "excalidraw.command.embed": "Excalidraw：在当前笔记中嵌入绘图",
+  "excalidraw.command.embedLast": "Excalidraw：嵌入最近编辑的绘图",
+  "excalidraw.command.copyEmbed": "Excalidraw：复制此绘图的嵌入链接",
+  "excalidraw.newTab.create": "新建绘图",
+  "excalidraw.embed.noNote": "请在编辑模式下打开一篇 Markdown 笔记以嵌入绘图。",
+  "excalidraw.embed.readOnly": "当前笔记为只读。",
+  "excalidraw.embed.noDrawing": "请先打开一个绘图。",
+  "excalidraw.picker.placeholder": "查找绘图…",
+  "excalidraw.picker.empty": "此 realm 中没有绘图。",
+  "excalidraw.picker.title": "选择绘图",
+  "excalidraw.picker.cancelled": "未选择绘图。"
 }

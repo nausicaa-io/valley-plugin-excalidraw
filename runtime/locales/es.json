@@ -52,5 +52,20 @@
   "excalidraw.template.blank": "Dibujo en blanco",
   "excalidraw.template.empty": "La carpeta de plantillas {{folder}} no contiene dibujos.",
   "excalidraw.template.missing": "No se encontró la plantilla: {{path}}",
-  "excalidraw.template.cancelled": "No se eligió ninguna plantilla; no se creó ningún dibujo."
+  "excalidraw.template.cancelled": "No se eligió ninguna plantilla; no se creó ningún dibujo.",
+  "excalidraw.command.createTab": "Excalidraw: Nuevo dibujo en una pestaña nueva",
+  "excalidraw.command.createRight": "Excalidraw: Nuevo dibujo a la derecha",
+  "excalidraw.command.createEmbed": "Excalidraw: Nuevo dibujo insertado en la nota actual",
+  "menu.newDrawingEmbed": "Nuevo dibujo en la nota",
+  "excalidraw.command.embed": "Excalidraw: Insertar un dibujo en la nota actual",
+  "excalidraw.command.embedLast": "Excalidraw: Insertar el último dibujo editado",
+  "excalidraw.command.copyEmbed": "Excalidraw: Copiar el enlace de inserción de este dibujo",
+  "excalidraw.newTab.create": "Nuevo dibujo",
+  "excalidraw.embed.noNote": "Abre una nota Markdown en modo de edición para insertar un dibujo.",
+  "excalidraw.embed.readOnly": "La nota actual es de solo lectura.",
+  "excalidraw.embed.noDrawing": "Abre primero un dibujo.",
+  "excalidraw.picker.placeholder": "Buscar un dibujo…",
+  "excalidraw.picker.empty": "No hay dibujos en este realm.",
+  "excalidraw.picker.title": "Elegir un dibujo",
+  "excalidraw.picker.cancelled": "No se eligió ningún dibujo."
 }

@@ -52,5 +52,20 @@
   "excalidraw.template.blank": "Blank drawing",
   "excalidraw.template.empty": "The template folder {{folder}} contains no drawings.",
   "excalidraw.template.missing": "Template not found: {{path}}",
-  "excalidraw.template.cancelled": "No template was chosen; no drawing was created."
+  "excalidraw.template.cancelled": "No template was chosen; no drawing was created.",
+  "excalidraw.command.createTab": "Excalidraw: New drawing in a new tab",
+  "excalidraw.command.createRight": "Excalidraw: New drawing to the right",
+  "excalidraw.command.createEmbed": "Excalidraw: New drawing embedded in the current note",
+  "menu.newDrawingEmbed": "New Drawing in Note",
+  "excalidraw.command.embed": "Excalidraw: Embed a drawing in the current note",
+  "excalidraw.command.embedLast": "Excalidraw: Embed the most recently edited drawing",
+  "excalidraw.command.copyEmbed": "Excalidraw: Copy embed link of this drawing",
+  "excalidraw.newTab.create": "New drawing",
+  "excalidraw.embed.noNote": "Open a Markdown note in Edit mode to embed a drawing.",
+  "excalidraw.embed.readOnly": "The current note is read-only.",
+  "excalidraw.embed.noDrawing": "Open a drawing first.",
+  "excalidraw.picker.placeholder": "Find a drawing…",
+  "excalidraw.picker.empty": "No drawings in this realm.",
+  "excalidraw.picker.title": "Choose a drawing",
+  "excalidraw.picker.cancelled": "No drawing chosen."
 }

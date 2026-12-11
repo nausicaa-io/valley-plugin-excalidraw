@@ -13,6 +13,7 @@ import type { FC } from 'react'
 import { mountEditor, type EditorHandle, type RawScene } from './island'
 import { parseScene, readScene, writeScene } from './formats'
 import { DrawingEmbed } from './DrawingEmbed'
+import { noteDrawingEdited } from './recentDrawings'
 import type { FileBaseline } from '@valley/plugin-sdk/types'
 import type { MountedPluginView, PluginEditorSnapshot } from '@valley/plugin-sdk'
 import { acceptsNativeDrawingRequest, executeNativeDrawingRequest, executeDrawingViewCallback } from './actions'
@@ -173,6 +174,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       baseline.current = result.baseline
       lastContent.current = content
       lastScene.current = json
+      noteDrawingEdited(path)
       // A commit's scene is not on the canvas yet while it saves; compare what the canvas will hold, not the old scene.
       const applied = pendingJson.current ?? handleRef.current?.serialize()
       dirty.current = !!applied && applied !== json
