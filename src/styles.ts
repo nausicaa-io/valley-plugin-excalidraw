@@ -198,6 +198,8 @@ body .excalidraw-tooltip--visible { animation: excalidraw-tooltip-in 140ms ease-
 .excalidraw-notice { position:absolute;bottom:var(--space-3);left:50%;transform:translateX(-50%);max-width:min(560px,calc(100% - 2 * var(--space-3)));z-index:1000;display:flex;gap:var(--space-3);align-items:center;padding:var(--space-2) var(--space-3);background:var(--container-color);color:var(--text-color);border:1px solid var(--border-color);border-radius:var(--radius); }
 .excalidraw-load-error { position:absolute;inset:var(--space-3);z-index:1000;display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-3);background:var(--container-color);color:var(--text-color);border:1px solid var(--border-color);border-radius:var(--radius);overflow:hidden; }
 .excalidraw-load-error p { margin:0; }
+.excalidraw-load-error button, .excalidraw-notice button, .excalidraw-save-error button { padding:var(--space-1) var(--space-3);font:inherit;color:var(--text-color);background:var(--hover-bg);border:1px solid var(--border-color);border-radius:var(--radius-sm);cursor:pointer;flex:none; }
+.excalidraw-load-error button:hover, .excalidraw-notice button:hover, .excalidraw-save-error button:hover { background:var(--button-hover-bg); }
 .excalidraw-load-error-actions { display:flex;gap:var(--space-2);flex-wrap:wrap; }
 .excalidraw-load-error-text { flex:1;min-height:0;overflow:auto;margin:0;padding:var(--space-2);font-family:var(--mono-font);font-size:var(--small-font-size);line-height:1.5;background:var(--input-bg);border-radius:var(--radius);white-space:pre; }
 .excalidraw-load-error-mark { background:var(--danger-tint-bg); }

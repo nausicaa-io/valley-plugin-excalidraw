@@ -76,6 +76,8 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
   const [loadAttempt, setLoadAttempt] = React.useState(0)
   const [notice, setNotice] = React.useState('')
   const loadedText = React.useRef('')
+  const failureText = React.useRef<HTMLPreElement | null>(null)
+  React.useEffect(() => { if (showText) failureText.current?.querySelector('.excalidraw-load-error-mark')?.scrollIntoView?.({ block: 'center' }) }, [showText])
   const editorSnapshot = React.useCallback((): PluginEditorSnapshot => {
     if (!live.current && terminalSnapshot.current) return terminalSnapshot.current
     const source = pendingJson.current ?? handleRef.current?.serialize() ?? ''
@@ -511,7 +513,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       {loadFailure.text && <button aria-expanded={showText} onClick={() => setShowText((shown) => !shown)}>{uiText(showText ? 'excalidraw.action.hideText' : 'excalidraw.action.showText')}</button>}
       <button onClick={() => api.files.openWithDefaultApp(relPath)}>{uiText('excalidraw.action.openDefault')}</button>
     </div>
-    {showText && <pre className="excalidraw-load-error-text" tabIndex={0}>{loadFailure.text.split('\n').map((line, index) => <span key={index} className={index + 1 === loadFailure.line ? 'excalidraw-load-error-mark' : undefined}>{`${String(index + 1).padStart(4)}  ${line}\n`}</span>)}</pre>}
+    {showText && <pre ref={failureText} className="excalidraw-load-error-text" tabIndex={0}>{loadFailure.text.split('\n').map((line, index) => <span key={index} className={index + 1 === loadFailure.line ? 'excalidraw-load-error-mark' : undefined}>{`${String(index + 1).padStart(4)}  ${line}\n`}</span>)}</pre>}
   </div>
   const noticeCard = notice && !error && !loadFailure && <div className="excalidraw-notice" role="status">{notice}<button onClick={() => setNotice('')}>{uiText('excalidraw.action.dismiss')}</button></div>
   return <><div ref={hostRef} className="excalidraw-editor" data-native-history />{failureCard}{noticeCard}{error && !loadFailure && <div className="excalidraw-save-error" role="alert">{error}<button onClick={() => { if (mountedView) void executeDrawingViewCallback(sessionApi, mountedView, 'retry-save').catch(() => {}); else { const json = handleRef.current?.serialize(); if (json) void flush(json).catch(() => {}) } }}>{uiText('excalidraw.action.retry')}</button><button onClick={() => void reloadDisk()}>{uiText('excalidraw.action.reload')}</button></div>}</>
