@@ -258,8 +258,9 @@ export async function executeNativeDrawingRequest(source: ValleyPluginApi, mount
   } else if (request.kind === 'tool') command = `tool-${request.name}`
   else {
     command = nativeControlCommands[`${request.form}:${request.action}`]
-    const form = record(forms[request.form]); if (request.form !== 'command-palette' && request.form !== 'toolbar') input.expectedFormRevision = form.revision
-    const value = record(form.value)
+    // Toolbar buttons (lock, pen, library) are stock state, not a registered native form; only real forms carry a revision.
+    const form = request.form === 'toolbar' ? null : record(forms[request.form]); if (form && request.form !== 'command-palette') input.expectedFormRevision = form.revision
+    const value = form ? record(form.value) : {}
     if (request.form === 'library-selection' || request.form === 'library-menu') {
       const inspected = await source.commands.execute('excalidraw:library-inspect', { mountedView })
       if (!inspected.ok) throw new Error(inspected.error.message)

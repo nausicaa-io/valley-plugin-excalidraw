@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMockValleyApi } from '@valley/plugin-testkit'
-import { registerDrawingActions, nativeActionNames } from '../src/actions'
+import { registerDrawingActions, nativeActionNames, executeNativeDrawingRequest } from '../src/actions'
 import { initRuntime } from '../src/runtime'
 import { mountedDrawingSession, registerDrawingSession, type DrawingSession } from '../src/session'
 import type { MountedPluginView } from '@valley/plugin-sdk'
@@ -138,6 +138,17 @@ describe('exact mounted drawing commands', () => {
     expect(controls.toolLocked).toBe(true)
     expect((await mock.api.commands.execute('excalidraw:library-open-set', args({ open: true }, true))).ok).toBe(true)
     expect(controls.sidebar).toEqual({ name: 'default', tab: 'library' })
+  })
+  it('routes the stock lock key, pen toggle and library button, which have no native form, through their commands', async () => {
+    await executeNativeDrawingRequest(mock.api, mounted, { kind: 'control', form: 'toolbar', action: 'lock', value: null })
+    expect(session.toolLock).toHaveBeenCalledTimes(1)
+    expect(controls.toolLocked).toBe(true)
+    await executeNativeDrawingRequest(mock.api, mounted, { kind: 'control', form: 'toolbar', action: 'pen', value: true })
+    expect(session.pen).toHaveBeenCalledWith(true)
+    await executeNativeDrawingRequest(mock.api, mounted, { kind: 'control', form: 'toolbar', action: 'library', value: true })
+    expect(session.sidebar).toHaveBeenCalledWith(true)
+    await executeNativeDrawingRequest(mock.api, mounted, { kind: 'action', name: 'stats', value: null })
+    expect(session.action).toHaveBeenCalledWith('stats', null, expect.any(Function), expect.any(Function), expect.any(Function))
   })
   it('binds persistence actions to actual disk/draft observations and explicit discard intent', async () => {
     expect(await mock.api.commands.execute('excalidraw:disk-inspect', { mountedView: mounted })).toMatchObject({ ok: true, value: { diskRevision: 'disk:1', draftRevision: 'draft:1' } })

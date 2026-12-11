@@ -31,6 +31,8 @@ export function patchNativeActions(source, version, bridgePath) {
     ['await Qx(d)}catch(d){throw console.warn(d)', 'await Qx(d,__valleyBeforeExport)}catch(d){if(d?.outcome)throw d;throw console.warn(d)'],
     ['return console.error(a),{appState:{errorMessage:a.message},captureUpdate:L.EVENTUALLY}', 'if(a?.outcome)throw a;return console.error(a),{appState:{errorMessage:a.message},captureUpdate:L.EVENTUALLY}'],
     ['return console.error(l),{appState:{...o,errorMessage:l.message},captureUpdate:L.EVENTUALLY}', 'if(l?.outcome)throw l;return console.error(l),{appState:{...o,errorMessage:l.message},captureUpdate:L.EVENTUALLY}'],
+    // The stock error dialog has no focusable control on desktop, so neither a close button nor Escape reach it; give it a focused Close button.
+    ['children:Bu("div",{style:{whiteSpace:"pre-wrap"},children:e})', 'children:[Bu("div",{style:{whiteSpace:"pre-wrap"},children:e},"message"),Bu("div",{className:"valley-error-actions",children:Bu("button",{type:"button",className:"valley-error-close",onClick:i,children:g("buttons.close")})},"actions")]'],
     ['C(this,"toggleLock",(t="ui")=>{this.state', 'C(this,"toggleLock",(t="ui")=>{if(__valleyRouteControl(this,"toolbar","lock",null))return;this.state'],
     ['C(this,"togglePenMode",t=>{this.setState', 'C(this,"togglePenMode",t=>{if(__valleyRouteControl(this,"toolbar","pen",t??!this.state.penMode))return;this.setState'],
     ['d=yu(h=>{(async(b,x)=>{le("element","addToLibrary","ui");', 'd=yu(h=>{if(__valleyRouteAction(__valleyPendingApp,"addToLibrary",null))return;(async(b,x)=>{le("element","addToLibrary","ui");'],

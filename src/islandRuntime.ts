@@ -28,6 +28,8 @@ export interface EditorHandle {
   updateScene(scene: RawScene, capture?: boolean): void
   getView(): { selectedIds: string[]; scrollX: number; scrollY: number; zoom: number; readOnly: boolean }
   restoreView(view: { selectedIds?: string[]; scrollX?: number; scrollY?: number; zoom?: number; readOnly?: boolean }): void
+  /** Zoom and scroll so every element fits the canvas (nothing for an empty drawing); waits for the first layout. */
+  fitToContent(): void
   setLanguage(language: string): void
   controls?(): DrawingControls
   nativeAction?(name: string, value: unknown, beforePerform: () => void, beforeApply: () => void, beforeEffect?: () => Promise<void>): Promise<void>
@@ -67,6 +69,8 @@ export interface MountOptions {
   /** Host clipboard writer; native copy actions write through it instead of the frame's navigator clipboard. */
   writeClipboardText?(text: string): Promise<void>
   acceptsNativeRequest?(request: NativeRequest): boolean
+  /** The user panned or zoomed. */
+  onViewport?(view: { scrollX: number; scrollY: number; zoom: number }): void
   /** A hyperlink on an element was activated; `href` is its raw link string. */
   onLinkOpen(href: string, preventDefault: () => void, elementId?: string, nativeEvent?: { metaKey?: boolean; ctrlKey?: boolean }): void
 }
@@ -149,6 +153,17 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     if (selected && view.readOnly !== undefined && JSON.stringify(imp.getAppState().selectedElementIds) !== JSON.stringify(selected)) flushSync(() => imp?.updateScene({ appState: { selectedElementIds: selected }, captureUpdate: CaptureUpdateAction.NEVER } as Parameters<ImperativeApi['updateScene']>[0]))
   }
 
+  let pendingFit = false
+  const fitToContent = (): void => {
+    if (disposed) return
+    const state = imp?.getAppState()
+    if (!imp || !state?.width || !state.height) { pendingFit = true; return }
+    pendingFit = false
+    const elements = imp.getSceneElements()
+    if (!elements.length) return
+    // A small drawing is centred at 100 %, never magnified; a large one shrinks down to the stock 10 % floor.
+    flushSync(() => imp?.scrollToContent(elements, { fitToViewport: true, viewportZoomFactor: 0.9, animate: false, minZoom: 0.1, maxZoom: 1 }))
+  }
   let offRouting: (() => void) | undefined, offClipboard: (() => void) | undefined
   const props: ExcalidrawProps = {
     initialData: opts.initialData as ExcalidrawProps['initialData'],
@@ -161,8 +176,10 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       if (pendingView) { restoreView(pendingView); pendingView = null }
       opts.onChange()
     },
+    onScrollChange: (scrollX, scrollY, zoom) => { if (!disposed && !pendingFit) opts.onViewport?.({ scrollX, scrollY, zoom: zoom.value }) },
     onChange: (elements, appState, files) => {
       if (disposed) return
+      if (pendingFit && (appState as { width?: number }).width) fitToContent()
       serialization.observe({ elements, appState: appState as unknown as Record<string, unknown>, files })
       opts.onChange()
     },
@@ -196,6 +213,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       return { selectedIds: Object.keys(state?.selectedElementIds ?? {}).filter((id) => state?.selectedElementIds[id]), scrollX: state?.scrollX ?? 0, scrollY: state?.scrollY ?? 0, zoom: state?.zoom.value ?? 1, readOnly: state?.viewModeEnabled ?? false }
     },
     restoreView,
+    fitToContent,
     controls() {
       const native = bridge(), state = native.state()
       const values = { ...Object.fromEntries(['viewBackgroundColor', 'currentItemStrokeColor', 'currentItemBackgroundColor', 'currentItemFillStyle', 'currentItemStrokeWidth', 'currentItemStrokeStyle', 'currentItemRoughness', 'currentItemOpacity', 'currentItemFontFamily', 'currentItemFontSize', 'currentItemTextAlign', 'currentItemRoundness', 'name', 'theme', 'gridSize', 'gridModeEnabled', 'objectsSnapModeEnabled', 'zenModeEnabled', 'exportBackground', 'exportEmbedScene', 'exportScale', 'exportWithDarkMode', 'showHyperlinkPopup', 'croppingElementId'].map(key => {

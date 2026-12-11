@@ -174,6 +174,10 @@ body .excalidraw-tooltip--visible { animation: excalidraw-tooltip-in 140ms ease-
 .excalidraw-embed[data-align="left"] .excalidraw-fence-preview { justify-content: flex-start; }
 .excalidraw-embed[data-align="right"] .excalidraw-fence-preview { justify-content: flex-end; }
 .excalidraw-embed svg { display: block; max-width: 100%; height: 100%; }
+.excalidraw .valley-error-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+.excalidraw .valley-error-close { padding: 6px 14px; border-radius: var(--border-radius-lg, 8px); border: 1px solid var(--default-border-color, rgba(128,128,128,.3)); background: var(--island-bg-color, transparent); color: var(--text-primary-color, inherit); font: inherit; cursor: pointer; }
+.excalidraw .valley-error-close:hover { background: var(--button-hover-bg, rgba(128,128,128,.12)); }
+.excalidraw .valley-error-close:focus-visible { outline: 2px solid var(--color-primary, #6965db); outline-offset: 2px; }
 .excalidraw-picker { display: flex; flex-direction: column; gap: var(--space-1, 4px); padding: var(--space-2, 8px); box-sizing: border-box; }
 .excalidraw-picker-input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--border-light, rgba(128,128,128,.25)); border-radius: var(--radius-sm, 4px); background: var(--input-bg, transparent); color: inherit; font: inherit; outline: none; }
 .excalidraw-picker-input:focus { border-color: var(--accent-color, #6965db); }

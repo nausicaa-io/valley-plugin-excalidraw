@@ -21,6 +21,7 @@ import ExcalidrawEditor from './ExcalidrawEditor'
 import { initLocalization } from './localization'
 import { registerDrawingActions } from './actions'
 import { registerEmbedCommands } from './embedCommands'
+import { flushViews, forgetViewMemory } from './viewMemory'
 
 export function register(api: ValleyPluginApi): () => void {
   initLocalization(api)
@@ -38,6 +39,7 @@ export function register(api: ValleyPluginApi): () => void {
 
   return () => {
     offEmbed()
+    void flushViews(api).finally(() => forgetViewMemory(api))
     offCommands()
     offSurfaces()
     offActions()

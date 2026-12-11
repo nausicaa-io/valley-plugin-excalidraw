@@ -23,7 +23,7 @@ beforeAll(() => {
       define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'silent', plugins: [{ name: 'native-action-fixture', setup(builder) {
         builder.onLoad({filter: /(chunk-K2UTITRG|file-save-745eba88|file-save-3189631c)\\.js$/}, async ({path:file})=>({contents:patchNativeEffects(await fs.readFile(file,'utf8'),path.basename(file),path.basename(file).startsWith('file-save')?'0.29.1':'0.18.1'),loader:'js',resolveDir:path.dirname(file)}));
         builder.onLoad({filter: /excalidraw\\/dist\\/prod\\/index\\.js$/}, async ({path: file}) => ({
-          contents: patchNativeActions(await fs.readFile(file,'utf8'), '0.18.1', path.resolve('src/nativeBridge.ts')) + '\\nimport {createRoot as valleyRoot} from \\'react-dom/client\\'; import {flushSync as valleyFlush} from \\'react-dom\\'; export const valleyNativeTest = {App:Ng,defaults:$n,createBridge:__valleyCreateNativeBridge,exportGuard:__valleyExportGuard,helpers:{drag:FE,transform:DE,clone:xr,textLayout:ox,container:Qt,newElement:q,bound:Jt,bounds:Se}, mountForm(host,app,id,props){const root=valleyRoot(host),store=st;let render;function Owner(){let tunnels=xw();return Uo.createElement(gT.Provider,{value:app},Uo.createElement(hT.Provider,{value:app.props},Uo.createElement(Og.Provider,{value:app.device},Uo.createElement(Fg.Provider,{value:{container:host,id:app.id}},Uo.createElement(Bg.Provider,{value:app.scene.getNonDeletedElements()},Uo.createElement(Ip.Provider,{value:app.state},Uo.createElement(Ug.Provider,{value:patch=>{app.setState(patch);render()}},Uo.createElement(Hg.Provider,{value:app.actionManager},Uo.createElement(Iu.Provider,{value:tunnels},Uo.createElement(tunnels.tunnelsJotai.Provider,{},Uo.createElement(({publisher:bS,menu:MS,selection:fw,mermaid:VA,palette:VK,tools:Yc})[id],props)))))))))));}render=()=>valleyFlush(()=>root.render(Uo.createElement(VE,{store},Uo.createElement(Owner))));render();return{render,unmount:()=>valleyFlush(()=>root.unmount())};}};', loader:'js', resolveDir:path.dirname(file)
+          contents: patchNativeActions(await fs.readFile(file,'utf8'), '0.18.1', path.resolve('src/nativeBridge.ts')) + '\\nimport {createRoot as valleyRoot} from \\'react-dom/client\\'; import {flushSync as valleyFlush} from \\'react-dom\\'; export const valleyNativeTest = {App:Ng,defaults:$n,createBridge:__valleyCreateNativeBridge,exportGuard:__valleyExportGuard,helpers:{drag:FE,transform:DE,clone:xr,textLayout:ox,container:Qt,newElement:q,bound:Jt,bounds:Se}, mountForm(host,app,id,props){const root=valleyRoot(host),store=st;let render;function Owner(){let tunnels=xw();return Uo.createElement(gT.Provider,{value:app},Uo.createElement(hT.Provider,{value:app.props},Uo.createElement(Og.Provider,{value:app.device},Uo.createElement(Fg.Provider,{value:{container:host,id:app.id}},Uo.createElement(Bg.Provider,{value:app.scene.getNonDeletedElements()},Uo.createElement(Ip.Provider,{value:app.state},Uo.createElement(Ug.Provider,{value:patch=>{app.setState(patch);render()}},Uo.createElement(Hg.Provider,{value:app.actionManager},Uo.createElement(Iu.Provider,{value:tunnels},Uo.createElement(tunnels.tunnelsJotai.Provider,{},Uo.createElement(({publisher:bS,menu:MS,selection:fw,mermaid:VA,palette:VK,tools:Yc,error:Fw})[id],props)))))))))));}render=()=>valleyFlush(()=>root.render(Uo.createElement(VE,{store},Uo.createElement(Owner))));render();return{render,unmount:()=>valleyFlush(()=>root.unmount())};}};', loader:'js', resolveDir:path.dirname(file)
         }));
       }}] }); process.stdout.write(result.outputFiles[0].text);
   `], { cwd: process.cwd(), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
@@ -156,6 +156,21 @@ describe('pinned native Excalidraw action algorithms', () => {
     app.state.selectedElementIds = { [frame.id]: true }
     await run('removeAllElementsFromFrame'); expect(elements().every(element => !element.frameId)).toBe(true)
     const before = app.state.frameRendering.enabled; await run('updateFrameRendering'); expect(app.state.frameRendering.enabled).toBe(!before)
+  })
+  it('gives the native error dialog a focused Close button, and Escape closes it', async () => {
+    const { app } = board()
+    for (const close of ['button', 'escape'] as const) {
+      const onClose = vi.fn()
+      const mounted = form(app, 'error', { children: 'Something failed.', onClose })
+      const button = await waitFor(() => { const found = document.querySelector<HTMLButtonElement>('.valley-error-close'); expect(found).not.toBeNull(); return found! })
+      expect(document.querySelector('.Dialog')?.textContent).toContain('Something failed.')
+      await waitFor(() => expect(document.activeElement).toBe(button))
+      if (close === 'button') button.click()
+      else button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      mounted.render()
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(document.querySelector('.valley-error-close')).toBeNull())
+    }
   })
   it('uses actual native pen, tool lock and tool callbacks', () => {
     const { app, bridge } = board()

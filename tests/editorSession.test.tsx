@@ -10,6 +10,7 @@ import type { EditorHandle, MountOptions, RawScene } from '../src/island'
 import ExcalidrawEditor from '../src/ExcalidrawEditor'
 import { registerExcalidrawFence } from '../src/fence'
 import { forgetRecentDrawings, recentlyEditedDrawings } from '../src/recentDrawings'
+import { VIEWS_FILE, flushViews, forgetViewMemory } from '../src/viewMemory'
 
 const island = vi.hoisted(() => ({ mount: vi.fn(), preview: vi.fn(), decode: vi.fn(), encode: vi.fn() }))
 vi.mock('../src/island', () => ({ mountEditor: island.mount, renderPreviewSvg: island.preview, decodeDrawingSvg: island.decode, encodeDrawingSvg: island.encode }))
@@ -27,7 +28,7 @@ beforeEach(() => {
   island.encode.mockReset().mockImplementation(async (scene: RawScene) => svgContent(scene))
   live = original
   view = { selectedIds: [], scrollX: 0, scrollY: 0, zoom: 1, readOnly: false }
-  handle = { serialize: () => JSON.stringify(live), getView: () => view, restoreView: vi.fn((next) => { view = { ...view, ...next } }), updateScene: vi.fn((scene) => { live = { ...live, ...scene }; options.onChange() }), setLanguage: vi.fn(), unmount: vi.fn() }
+  handle = { serialize: () => JSON.stringify(live), getView: () => view, restoreView: vi.fn((next) => { view = { ...view, ...next } }), fitToContent: vi.fn(), updateScene: vi.fn((scene) => { live = { ...live, ...scene }; options.onChange() }), setLanguage: vi.fn(), unmount: vi.fn() }
   island.mount.mockImplementation(async (_host, next: MountOptions) => { options = next; live = next.initialData; return handle })
 })
 
@@ -108,6 +109,36 @@ function setup() {
   initRuntime(mock.api)
   return mock
 }
+
+describe('where a drawing opens', () => {
+  it('fits a drawing it has never shown, then reopens it where the user left it, without touching the file', async () => {
+    const mock = setup()
+    forgetViewMemory(mock.api)
+    const first = render(<ExcalidrawEditor relPath="Board.excalidraw" />)
+    await waitFor(() => expect(handle.fitToContent).toHaveBeenCalledTimes(1))
+    expect(handle.restoreView).not.toHaveBeenCalledWith(expect.objectContaining({ zoom: expect.any(Number) }))
+    act(() => { options.onViewport?.({ scrollX: -120, scrollY: 40, zoom: 0.5 }) })
+    first.unmount()
+    await flushViews(mock.api)
+    expect(JSON.parse(await mock.api.data.files.readText(VIEWS_FILE) ?? '{}').views['Board.excalidraw']).toMatchObject({ scrollX: -120, scrollY: 40, zoom: 0.5 })
+    expect(await mock.api.realm.readFile('Board.excalidraw')).toBe(JSON.stringify(original))
+    forgetViewMemory(mock.api)
+    vi.mocked(handle.fitToContent).mockClear()
+    render(<ExcalidrawEditor relPath="Board.excalidraw" />)
+    await waitFor(() => expect(handle.restoreView).toHaveBeenCalledWith({ scrollX: -120, scrollY: 40, zoom: 0.5 }))
+    expect(handle.fitToContent).not.toHaveBeenCalled()
+  })
+
+  it('keeps a view requested before the drawing mounted', async () => {
+    const mock = setup()
+    forgetViewMemory(mock.api)
+    restoreDrawingView('Board.excalidraw', { scrollX: 5, scrollY: 6, zoom: 2 })
+    render(<ExcalidrawEditor relPath="Board.excalidraw" />)
+    await waitFor(() => expect(handle.restoreView).toHaveBeenCalledWith({ scrollX: 5, scrollY: 6, zoom: 2 }))
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
+    expect(handle.fitToContent).not.toHaveBeenCalled()
+  })
+})
 
 describe('drawing embedded in a note', () => {
   async function mountEmbed(props: { viewName?: string; embedOptions?: readonly string[] }, content?: string) {

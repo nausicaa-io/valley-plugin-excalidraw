@@ -22,6 +22,10 @@ A Markdown drawing is a note that carries a drawing, in the common Markdown draw
 
 Because text and links are ordinary Markdown, `[[links]]` written in a drawing show up as backlinks, in the graph and in search. Edits made to the Text Elements section in a Markdown editor win over the scene data the next time the drawing opens (an `## Element Links` section with `id: link` lines is read too). Images listed under Embedded Files are loaded from the realm through the plugin's backend (`realm.readDataUrl`; realm-relative image paths only, at most 32 MB); a missing image keeps its place as a placeholder and its reference. Pasted images stay inside the scene data. An empty file, or one with only frontmatter, opens as an empty drawing; any other note without drawing data is refused rather than overwritten.
 
+### Opening drawings
+
+A drawing opens where it was last looked at (scroll and zoom). The plugin keeps that in its own data folder (`views.json`, the 500 most recent drawings), so panning and zooming never change the drawing file. A drawing opened for the first time is fitted to its content: a small one centred at 100 %, a large one zoomed out down to 10 %.
+
 ### Creating and embedding drawings
 
 | Command | Does |

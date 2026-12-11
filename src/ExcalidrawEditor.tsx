@@ -14,6 +14,7 @@ import { mountEditor, type EditorHandle, type RawScene } from './island'
 import { parseScene, readScene, writeScene } from './formats'
 import { DrawingEmbed } from './DrawingEmbed'
 import { noteDrawingEdited } from './recentDrawings'
+import { flushViews, rememberView, rememberedView } from './viewMemory'
 import type { FileBaseline } from '@valley/plugin-sdk/types'
 import type { MountedPluginView, PluginEditorSnapshot } from '@valley/plugin-sdk'
 import { acceptsNativeDrawingRequest, executeNativeDrawingRequest, executeDrawingViewCallback } from './actions'
@@ -265,8 +266,11 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       dirty.current = !!retained
       uncertain.current = retained?.uncertain ?? false
       errorRef.current = retained?.error ?? ''; setError(errorRef.current)
+      const remembered = rememberedView(sessionApi, relPath).catch(() => null)
+      let viewReady = false
       const handle = await mountEditor(host, {
         initialData: scene,
+        onViewport: (view) => { if (!disposed && viewReady) rememberView(sessionApi, relPath, view) },
         onChange: () => {
           if (disposed) return
           observe()
@@ -369,6 +373,13 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       }, mountedView, sessionApi)
       const pending = pendingDrawingView(relPath)
       if (pending) handle.restoreView(pending)
+      // Where the drawing was last looked at, else fitted to its content; a view requested before mount wins.
+      if (pending?.zoom === undefined && pending?.scrollX === undefined && pending?.scrollY === undefined) {
+        const view = await remembered
+        if (disposed) return
+        if (view) handle.restoreView(view); else handle.fitToContent?.()
+      }
+      viewReady = true
     }).catch((reason) => { if (!disposed) { errorRef.current = String(reason); setError(String(reason)) } })
     return () => {
       disposed = true
@@ -381,6 +392,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       const h = handleRef.current
       if (h && dirty.current) saveDrawingDraft(relPath, draftOwner, { json: pendingJson.current ?? h.serialize(), baseline: baseline.current, error: errorRef.current, uncertain: uncertain.current })
       releaseDraftOwner()
+      void flushViews(sessionApi)
       offSession?.()
       h?.unmount()
       handleRef.current = null
