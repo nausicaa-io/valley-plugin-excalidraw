@@ -12,8 +12,8 @@ import { registerExcalidrawFence } from '../src/fence'
 import { forgetRecentDrawings, recentlyEditedDrawings } from '../src/recentDrawings'
 import { VIEWS_FILE, flushViews, forgetViewMemory } from '../src/viewMemory'
 
-const island = vi.hoisted(() => ({ mount: vi.fn(), preview: vi.fn(), decode: vi.fn(), encode: vi.fn() }))
-vi.mock('../src/island', () => ({ mountEditor: island.mount, renderPreviewSvg: island.preview, decodeDrawingSvg: island.decode, encodeDrawingSvg: island.encode }))
+const island = vi.hoisted(() => ({ mount: vi.fn(), preview: vi.fn(), decode: vi.fn(), encode: vi.fn(), exportImage: vi.fn() }))
+vi.mock('../src/island', () => ({ mountEditor: island.mount, renderPreviewSvg: island.preview, decodeDrawingSvg: island.decode, encodeDrawingSvg: island.encode, renderExportImage: island.exportImage }))
 
 const svgContent = (scene: RawScene) => `<svg data-scene="${encodeURIComponent(JSON.stringify(scene))}"></svg>`
 
@@ -787,3 +787,56 @@ describe('mounted drawing draft admission', () => {
     mounted.unmount()
   })
 })
+
+describe('drawing exports from the editor', () => {
+  it('names exports after the drawing, writes the stock export into the realm and keeps an auto-export current', async () => {
+    const path = 'Boards/Plan.excalidraw'
+    const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, settings: { exportScale: '2', exportDark: true, autoExport: 'png' }, files: { [path]: JSON.stringify(original), 'Boards/Taken.svg': '<svg/>' } })
+    const call = vi.fn(async () => ({ size: 3 }))
+    Object.assign(mock.api.backend, { call })
+    initRuntime(mock.api)
+    island.exportImage.mockReset().mockImplementation(async () => new Blob(['PNG'], { type: 'image/png' }))
+    render(<ExcalidrawEditor relPath={path} />)
+    await waitFor(() => expect(drawingSession(path)).toBeDefined())
+    expect(options.name).toBe('Plan')
+    expect(options.exportDefaults).toMatchObject({ scale: 2, dark: true, background: true, embedScene: false })
+    const save = options.realmSave!
+    expect(await save.choose('Plan.png')).toBe('Boards/Plan.png')
+    expect(await save.choose('Plan.excalidraw')).toBe('Boards/Plan 2.excalidraw')
+    expect(await save.choose('Bad:name?.svg')).toBe('Boards/Bad-name-.svg')
+    const menu = vi.spyOn(mock.api.ui, 'openMenu').mockResolvedValueOnce('copy').mockResolvedValueOnce('replace').mockResolvedValueOnce(null)
+    expect(await save.choose('Taken.svg')).toBe('Boards/Taken 2.svg')
+    expect(menu.mock.calls[0][0].map((item: { label?: string }) => item.label)).toEqual(['Replace Taken.svg', 'Keep both: save as Taken 2.svg'])
+    expect(await save.choose('Taken.svg')).toBe('Boards/Taken.svg')
+    expect(await save.choose('Taken.svg')).toBeNull()
+    await save.write('Boards/Plan.png', new Blob(['PNG']))
+    expect(call).toHaveBeenLastCalledWith('realm.writeBase64', { path: 'Boards/Plan.png', base64: btoa('PNG') })
+    expect(save.saved('Boards/Plan.png')).toBe('Saved Boards/Plan.png')
+    call.mockClear()
+    act(() => { live = { ...original, elements: [] }; options.onChange() })
+    await act(async () => { await mock.runBeforeUnload() })
+    await waitFor(() => expect(call).toHaveBeenCalledWith('realm.writeBase64', { path: 'Boards/Plan.png', base64: btoa('PNG') }))
+    const [exported, exportOptions, owner] = island.exportImage.mock.lastCall!
+    expect(exported).toMatchObject({ elements: [] })
+    expect(exportOptions).toEqual({ format: 'png', scale: 2, padding: 10, background: true, dark: true, embedScene: false })
+    expect(owner).toBe(document)
+    expect(JSON.parse(await mock.api.realm.readFile(path))).not.toHaveProperty('appState.name')
+  })
+
+  it('reports a failed auto-export on the canvas and keeps the saved drawing', async () => {
+    const path = 'Plan.excalidraw'
+    const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, settings: { autoExport: 'svg' }, files: { [path]: JSON.stringify(original) } })
+    Object.assign(mock.api.backend, { call: vi.fn(async () => ({ size: 1 })) })
+    initRuntime(mock.api)
+    island.exportImage.mockReset().mockRejectedValue(new Error('no fonts'))
+    const toast = vi.fn()
+    handle = { ...handle, toast }
+    render(<ExcalidrawEditor relPath={path} />)
+    await waitFor(() => expect(drawingSession(path)).toBeDefined())
+    act(() => { live = { ...original, elements: [] }; options.onChange() })
+    await act(async () => { await mock.runBeforeUnload() })
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Auto-export failed: no fonts'))
+    expect(JSON.parse(await mock.api.realm.readFile(path)).elements).toEqual([])
+  })
+})
+

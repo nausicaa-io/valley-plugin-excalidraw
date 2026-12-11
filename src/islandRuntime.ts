@@ -6,6 +6,7 @@ import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import type { NativeBridge, NativeRequest } from './nativeBridge'
+import { renderExport, type ExportLib, type ExportOptions } from './exportImage'
 import { installDrawingTools, installTextLinks, type DrawingTools, type ToolsApi, type ToolsLibrary, type ToolText } from './drawingTools'
 import excalidrawCss from '@excalidraw/excalidraw/index.css'
 import { createSceneSerialization, type RawScene } from './sceneSerialization'
@@ -48,9 +49,83 @@ export interface EditorHandle {
   nativeEdit?(action: string, value: Record<string, unknown>, beforeEffect: () => Promise<void>): Promise<void>
   /** Sticky note, bucket fill and stroke-to-shape (keys N, B, Shift+X and the toolbar buttons). */
   tools?: DrawingTools
+  /** Open the stock image export dialog. */
+  openExportDialog?(): void
+  /** Show a short message on the canvas. */
+  toast?(message: string): void
   /** Tear the island down (unmounts its React root). */
   unmount(): void
 }
+
+export interface RealmSave {
+  /** The realm path a file the editor saves as `suggestedName` goes to; null cancels. */
+  choose(suggestedName: string): Promise<string | null>
+  write(path: string, blob: Blob): Promise<void>
+  /** The message shown once `path` is written. */
+  saved(path: string): string
+}
+
+interface RealmSaver { host: HTMLElement; save: RealmSave; toast(message: string): void }
+const realmSavers: RealmSaver[] = []
+let lastSaver: RealmSaver | undefined
+
+/**
+ * The stock export and "save to" buttons write through the File System Access save picker. In a drawing frame that
+ * picker writes into the realm for the editor in use (focused, else last used), so nothing lands outside the realm.
+ */
+/** Let `host`'s editor take the frame's save picker while it is in use; returns the release. */
+export function registerRealmSaver(host: HTMLElement, save: RealmSave, toast: (message: string) => void): () => void {
+  const saver: RealmSaver = { host, save, toast }
+  const use = () => { lastSaver = saver }
+  installRealmSavePicker(host.ownerDocument.defaultView ?? window)
+  realmSavers.push(saver)
+  host.addEventListener('pointerdown', use, true)
+  host.addEventListener('focusin', use)
+  return () => {
+    const index = realmSavers.indexOf(saver)
+    if (index >= 0) realmSavers.splice(index, 1)
+    if (lastSaver === saver) lastSaver = undefined
+    host.removeEventListener('pointerdown', use, true)
+    host.removeEventListener('focusin', use)
+  }
+}
+
+function installRealmSavePicker(win: Window): void {
+  const target = win as unknown as { showSaveFilePicker?: (options?: { suggestedName?: string }) => Promise<unknown>; valleyRealmSavePicker?: boolean }
+  if (target.valleyRealmSavePicker) return
+  target.valleyRealmSavePicker = true
+  const native = target.showSaveFilePicker
+  target.showSaveFilePicker = async (options) => {
+    const focused = win.document.activeElement
+    const saver = realmSavers.find((entry) => focused && entry.host.contains(focused)) ?? (lastSaver && realmSavers.includes(lastSaver) ? lastSaver : realmSavers.at(-1))
+    if (!saver) { if (native) return native.call(win, options); throw new DOMException('Nothing to save from.', 'AbortError') }
+    const path = await saver.save.choose(options?.suggestedName || 'Drawing')
+    if (!path) throw new DOMException('Saving was cancelled.', 'AbortError')
+    const name = path.slice(path.lastIndexOf('/') + 1)
+    let latest = new Blob([])
+    const handle = {
+      kind: 'file', name,
+      queryPermission: async () => 'granted', requestPermission: async () => 'granted',
+      isSameEntry: async (other: unknown) => other === handle,
+      getFile: async () => new File([latest], name, { type: latest.type }),
+      createWritable: async () => {
+        const parts: BlobPart[] = []
+        const unwrap = (data: unknown): BlobPart => data && typeof data === 'object' && 'type' in data && (data as { type: unknown }).type === 'write' ? (data as unknown as { data: BlobPart }).data : data as BlobPart
+        const sink = {
+          write: (data: unknown) => { parts.push(unwrap(data)) },
+          close: async () => { latest = new Blob(parts, { type: parts[0] instanceof Blob ? parts[0].type : '' }); await saver.save.write(path, latest); saver.toast(saver.save.saved(path)) },
+          abort: () => { parts.length = 0 }
+        }
+        // A real stream, so `blob.stream().pipeTo(writable)` works as with a native file handle.
+        if (typeof WritableStream !== 'function') return { write: async (data: unknown) => sink.write(data), close: sink.close, abort: async () => sink.abort() }
+        const stream = new WritableStream(sink)
+        return Object.assign(stream, { write: async (data: unknown) => { const writer = stream.getWriter(); try { await writer.write(data) } finally { writer.releaseLock() } } })
+      }
+    }
+    return handle
+  }
+}
+
 
 export interface DrawingControls {
   revision: string
@@ -78,6 +153,12 @@ export interface MountOptions {
   acceptsNativeRequest?(request: NativeRequest): boolean
   /** Labels and messages of the drawing tools, in the user's language. */
   toolText?: ToolText
+  /** The drawing's name: the stock export dialog shows it and names its files after it. */
+  name?: string
+  /** Starting values of the stock image export dialog. */
+  exportDefaults?: { scale: number; background: boolean; dark: boolean; embedScene: boolean }
+  /** Where the stock export and save buttons write: into the realm instead of a download. */
+  realmSave?: RealmSave
   /** The user panned or zoomed. */
   onViewport?(view: { scrollX: number; scrollY: number; zoom: number }): void
   /** A hyperlink on an element was activated; `href` is its raw link string. */
@@ -159,6 +240,8 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   const noteLoaded = (): void => {
     if (loaded || disposed || !imp || imp.getAppState().isLoading) return
     loaded = true
+    const defaults = opts.exportDefaults
+    if (opts.name !== undefined || defaults) imp.updateScene({ appState: { ...(opts.name !== undefined ? { name: opts.name } : {}), ...(defaults ? { exportScale: defaults.scale, exportBackground: defaults.background, exportWithDarkMode: defaults.dark, exportEmbedScene: defaults.embedScene } : {}) } as never, captureUpdate: CaptureUpdateAction.NEVER })
     if (pendingView) { const view = pendingView; pendingView = null; restoreView(view) }
     if (pendingFit) fitToContent()
     markLoaded()
@@ -226,6 +309,8 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   // A fresh top-right renderer each time, so the tool buttons follow the bucket's pressed state.
   const render = () => root.render(createElement(Excalidraw, { ...props, renderTopRightUI: ((mobile: boolean, appState: { viewModeEnabled?: boolean }) => renderTools(mobile, appState)) as ExcalidrawProps['renderTopRightUI'], langCode }))
   tools = installDrawingTools(host, () => disposed ? null : imp as unknown as ToolsApi | null, lib as unknown as ToolsLibrary, toolText, () => { if (!disposed) render() })
+  const toast = (message: string) => { if (!disposed) imp?.setToast({ message, closable: true, duration: 5000 }) }
+  const offRealmSave = opts.realmSave ? registerRealmSaver(host, opts.realmSave, toast) : () => {}
   const offTextLinks = installTextLinks(host, () => disposed ? null : imp as unknown as ToolsApi | null, (href, elementId, newTab) => { if (!disposed) opts.onLinkOpen(href, () => {}, elementId, { metaKey: newTab, ctrlKey: newTab }) })
   render()
 
@@ -295,6 +380,8 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       langCode = next
       render()
     },
+    openExportDialog(): void { if (!disposed && imp) flushSync(() => imp?.updateScene({ appState: { openDialog: { name: 'imageExport' } } as never, captureUpdate: CaptureUpdateAction.NEVER })) },
+    toast,
     unmount(): void {
       if (disposed) return
       disposed = true
@@ -302,6 +389,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       offClipboard?.()
       tools?.dispose()
       offTextLinks()
+      offRealmSave()
       historyObserver.disconnect()
       serialization.dispose()
       // Defer: React forbids unmounting a root while it is rendering.
@@ -362,4 +450,9 @@ export async function encodeDrawingSvg(scene: RawScene): Promise<string> {
   return content
 }
 
-Object.assign(window, { valleyExcalidrawIsland: { configureAssets, mountEditor, renderPreviewSvg, decodeDrawingSvg, encodeDrawingSvg, ensureExcalidrawStyles, disposeExcalidrawStyles } })
+export async function renderExportImage(scene: RawScene, options: ExportOptions): Promise<Blob> {
+  ensureAssetPath()
+  return renderExport(await loadLib() as unknown as ExportLib, scene, options)
+}
+
+Object.assign(window, { valleyExcalidrawIsland: { configureAssets, mountEditor, renderPreviewSvg, renderExportImage, decodeDrawingSvg, encodeDrawingSvg, ensureExcalidrawStyles, disposeExcalidrawStyles } })

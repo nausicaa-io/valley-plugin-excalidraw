@@ -35,6 +35,14 @@
       "icon": "folder",
       "description": "Format, folder, name and template of new drawings.",
       "descriptionKey": "settings.section.files.description"
+    },
+    {
+      "id": "export",
+      "label": "Export",
+      "labelKey": "settings.section.export",
+      "icon": "image",
+      "description": "Image exports into the realm, next to the drawing.",
+      "descriptionKey": "settings.section.export.description"
     }
   ],
   "settingsSchema": {
@@ -111,6 +119,116 @@
         "default": true,
         "description": "Store the scene of Markdown drawings compressed (smaller files). Off: readable JSON, easier to compare in version control.",
         "descriptionKey": "settings.compressMarkdown.description"
+      },
+      {
+        "key": "exportScale",
+        "label": "Scale",
+        "labelKey": "settings.exportScale",
+        "type": "segmented",
+        "section": "export",
+        "default": "1",
+        "description": "Pixel scale of PNG exports.",
+        "descriptionKey": "settings.exportScale.description",
+        "options": [
+          {
+            "value": "1",
+            "label": "1×"
+          },
+          {
+            "value": "2",
+            "label": "2×"
+          },
+          {
+            "value": "3",
+            "label": "3×"
+          },
+          {
+            "value": "4",
+            "label": "4×"
+          }
+        ]
+      },
+      {
+        "key": "exportPadding",
+        "label": "Padding",
+        "labelKey": "settings.exportPadding",
+        "type": "number",
+        "section": "export",
+        "default": 10,
+        "description": "Space around the drawing in exports, in pixels.",
+        "descriptionKey": "settings.exportPadding.description",
+        "min": 0,
+        "max": 500
+      },
+      {
+        "key": "exportBackground",
+        "label": "Background",
+        "labelKey": "settings.exportBackground",
+        "type": "boolean",
+        "section": "export",
+        "default": true,
+        "description": "Export with the drawing's background colour. Off: transparent.",
+        "descriptionKey": "settings.exportBackground.description"
+      },
+      {
+        "key": "exportDark",
+        "label": "Dark theme",
+        "labelKey": "settings.exportDark",
+        "type": "boolean",
+        "section": "export",
+        "default": false,
+        "description": "Export in the dark theme.",
+        "descriptionKey": "settings.exportDark.description"
+      },
+      {
+        "key": "exportEmbedScene",
+        "label": "Embed the drawing",
+        "labelKey": "settings.exportEmbedScene",
+        "type": "boolean",
+        "section": "export",
+        "default": false,
+        "description": "Store the drawing inside PNG and SVG exports so they open again as drawings.",
+        "descriptionKey": "settings.exportEmbedScene.description"
+      },
+      {
+        "key": "autoExport",
+        "label": "Auto-export",
+        "labelKey": "settings.autoExport",
+        "type": "segmented",
+        "section": "export",
+        "default": "off",
+        "description": "Keep an image next to the drawing, updated on every save.",
+        "descriptionKey": "settings.autoExport.description",
+        "options": [
+          {
+            "value": "off",
+            "label": "Off",
+            "labelKey": "settings.autoExport.off"
+          },
+          {
+            "value": "svg",
+            "label": "SVG"
+          },
+          {
+            "value": "png",
+            "label": "PNG"
+          },
+          {
+            "value": "both",
+            "label": "SVG and PNG",
+            "labelKey": "settings.autoExport.both"
+          }
+        ]
+      },
+      {
+        "key": "autoExportBothThemes",
+        "label": "Light and dark copies",
+        "labelKey": "settings.autoExportBothThemes",
+        "type": "boolean",
+        "section": "export",
+        "default": false,
+        "description": "Auto-export a light and a dark image (Name.light.svg, Name.dark.svg) instead of one.",
+        "descriptionKey": "settings.autoExportBothThemes.description"
       }
     ]
   },

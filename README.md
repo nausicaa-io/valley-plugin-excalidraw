@@ -83,6 +83,16 @@ Links written inside text work too: `[[Note]]` (with headings, blocks and aliase
 
 A link or a search hit into a drawing (`[[Sketch.excalidraw#^frame=Intro]]`, `#^elementId`, `#Heading`, any anchor from the table above) opens the drawing with that part selected and zoomed into view; an anchor that names nothing leaves the drawing where it was and reports the link as not found. `[[Sketch.excalidraw]]` also finds the Markdown drawing `Sketch.excalidraw.md`. This needs Valley with plugin SDK 8.19; an older Valley opens the drawing without moving to the part.
 
+### Exporting images
+
+Exports go into the realm, next to the drawing, named after it: `Boards/Plan.excalidraw.md` exports to `Boards/Plan.png` or `Boards/Plan.svg`.
+
+- **Export dialog** (Cmd/Ctrl+Shift+E, the menu's Export image, or the command *Excalidraw: Export image…*) shows the preview with background, dark mode, embedding and scale. It is filled in with the drawing's name and the Export settings. Its PNG and SVG buttons, and the menu's *Save to…*, write into the realm next to the drawing and say where. If that file exists a menu asks: replace it, or keep both and save as `Plan 2.png`. The drawing file itself is never replaced.
+- **Commands** *Excalidraw: Export as PNG* and *Excalidraw: Export as SVG* export the open drawing with the Export settings at once. From the CLI they take `path` (any drawing in the realm), `scale` (1–4), `padding` (0–500 px), `background`, `dark` and `embedScene`, and return the written path: `valley run command:plugin:excalidraw:export-png --input-json '{"path":"Boards/Plan.excalidraw.md","scale":2}'`.
+- **Auto-export** keeps `Plan.svg`, `Plan.png` or both current: every save of the drawing writes them again. With *Light and dark copies* it writes `Plan.light.svg` and `Plan.dark.svg` (and the PNG pair) instead. A failed auto-export shows a message on the canvas; the drawing is saved either way.
+
+With *Embed the drawing* the PNG or SVG carries the whole drawing, so dropping it back into a drawing or opening it with Excalidraw restores the editable scene. Exports are not renamed or moved with their drawing.
+
 ### Settings
 
 Settings → Excalidraw → Files:
@@ -95,6 +105,18 @@ Settings → Excalidraw → Files:
 | Name | `Drawing ` | how a new drawing's name starts; a taken name gets ` 2`, ` 3`, … |
 | Date in the name | `YYYY-MM-DD HH.mm.ss` | date and time after the name (`YYYY` `YY` `MM` `M` `DD` `D` `HH` `H` `hh` `h` `mm` `ss` `A` `a`; `[text]` stays as written); empty: no date. Characters a file name cannot hold become `-` |
 | Compress drawing data | on | compressed (smaller) or readable JSON in Markdown drawings |
+
+Settings → Excalidraw → Export:
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| Scale | 1× | pixel scale of PNG exports (1×–4×) |
+| Padding | 10 | space around the drawing in exports, in pixels (commands and auto-export) |
+| Background | on | the drawing's background colour; off: transparent |
+| Dark theme | off | export in the dark theme |
+| Embed the drawing | off | store the editable drawing inside PNG and SVG exports |
+| Auto-export | Off | Off, SVG, PNG or SVG and PNG next to the drawing, written on every save |
+| Light and dark copies | off | auto-export `Name.light.*` and `Name.dark.*` instead of one image |
 
 ## Mounted drawing commands
 

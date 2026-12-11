@@ -111,6 +111,8 @@ export function patchNativeEffects(source, name, version) {
   ] : name === 'file-save-745eba88.js' ? [
     ['!a&&n&&n();const l=await r.createWritable();', '!a&&n&&n();const __valleyGuard=t[0].__valleyBeforeEffect;let __valleyBlob;if(__valleyGuard){__valleyBlob=await e;if("body"in __valleyBlob)__valleyBlob=await __valleyBlob.blob();await __valleyGuard(__valleyBlob);e=__valleyBlob}const l=await r.createWritable();if(__valleyGuard)try{await __valleyGuard(__valleyBlob)}catch(error){try{await l.abort()}catch{throw Object.assign(error,{outcome:"unknown",outcomeUnknown:true,retryable:false})}throw error}']
   ] : [
+    // Inside a frame the library always takes this download path; a realm save picker, when the editor installed one, takes the file instead.
+    ['n.download=t.fileName||"Untitled",', 'n.download=t.fileName||"Untitled";if(self.valleyRealmSavePicker){a=await a;t.__valleyBeforeEffect&&await t.__valleyBeforeEffect(a);const __valleyHandle=await self.showSaveFilePicker({suggestedName:n.download}),__valleyWritable=await __valleyHandle.createWritable();await __valleyWritable.write(a);await __valleyWritable.close();return null}'],
     ['n.href=URL.createObjectURL(await a);', 'a=await a,t.__valleyBeforeEffect&&await t.__valleyBeforeEffect(a),n.href=URL.createObjectURL(a);']
   ]
   for (const [before, after] of patches) {

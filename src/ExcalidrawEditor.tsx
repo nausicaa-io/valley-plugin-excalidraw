@@ -10,7 +10,9 @@
  */
 import { React, api } from './runtime'
 import type { FC } from 'react'
-import { mountEditor, type EditorHandle, type RawScene } from './island'
+import { mountEditor, renderExportImage, type EditorHandle, type RawScene } from './island'
+import { autoExportDrawing, drawingName, exportSettings, freeExportPath, writeRealmBlob } from './exportImage'
+import { normalizeRelPathOpt } from '@valley/plugin-sdk/paths'
 import { InvalidDrawingError, parseScene, readScene, readSceneReport, writeScene } from './formats'
 import { DrawingEmbed } from './DrawingEmbed'
 import { noteDrawingEdited } from './recentDrawings'
@@ -58,6 +60,28 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
   const fileRevisionRef = React.useRef(0)
   const refreshExternalRef = React.useRef<() => Promise<void>>(() => Promise.resolve())
   const saveTimer = React.useRef<number | undefined>(undefined)
+  // Auto-export follows saves one at a time; a save made meanwhile replaces the queued one.
+  const autoExportRef = React.useRef<(json: string) => void>(() => {})
+  const autoExportQueue = React.useRef<{ running: boolean; next: string | null }>({ running: false, next: null })
+  autoExportRef.current = (json: string) => {
+    if (exportSettings(sessionApi).autoExport === 'off') return
+    const queue = autoExportQueue.current
+    queue.next = json
+    if (queue.running) return
+    queue.running = true
+    void (async () => {
+      while (queue.next !== null) {
+        const scene = parseScene(queue.next)
+        queue.next = null
+        try {
+          await autoExportDrawing(sessionApi, (value, options) => renderExportImage(value, options, hostRef.current?.ownerDocument ?? document, sessionApi), scene, relPath, exportSettings(sessionApi))
+        } catch (reason) {
+          handleRef.current?.toast?.(uiText('excalidraw.export.autoFailed', { error: reason instanceof Error ? reason.message : String(reason) }))
+        }
+      }
+      queue.running = false
+    })()
+  }
   const baseline = React.useRef<FileBaseline | null>(null)
   const queue = React.useRef<Promise<unknown>>(Promise.resolve())
   const fenced = React.useRef<string | null>(null)
@@ -180,6 +204,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       lastContent.current = content
       lastScene.current = json
       noteDrawingEdited(path)
+      autoExportRef.current(json)
       // A commit's scene is not on the canvas yet while it saves; compare what the canvas will hold, not the old scene.
       const applied = pendingJson.current ?? handleRef.current?.serialize()
       dirty.current = !!applied && applied !== json
@@ -278,6 +303,27 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       const handle = await mountEditor(host, {
         initialData: scene,
         toolText: (key) => uiText(`excalidraw.tool.${key}`),
+        name: drawingName(relPath),
+        exportDefaults: exportSettings(sessionApi),
+        realmSave: {
+          choose: async (suggested) => {
+            const folder = relPath.includes('/') ? relPath.slice(0, relPath.lastIndexOf('/') + 1) : ''
+            const wanted = normalizeRelPathOpt(folder + (suggested.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim() || 'Drawing'))
+            if (!wanted) return null
+            const exists = async (candidate: string) => !!await sessionApi.realm.stat(candidate)
+            if (wanted === relPath) return freeExportPath(exists, wanted, relPath)
+            if (!await exists(wanted)) return wanted
+            const copy = await freeExportPath(exists, wanted, relPath)
+            const box = host.getBoundingClientRect()
+            const choice = await sessionApi.ui.openMenu([
+              { id: 'replace', label: uiText('excalidraw.export.replace', { name: wanted.slice(wanted.lastIndexOf('/') + 1) }) },
+              { id: 'copy', label: uiText('excalidraw.export.keepBoth', { name: copy.slice(copy.lastIndexOf('/') + 1) }) }
+            ], { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 3) })
+            return choice === 'replace' ? wanted : choice === 'copy' ? copy : null
+          },
+          write: (path, blob) => writeRealmBlob(sessionApi, path, blob),
+          saved: (path) => uiText('excalidraw.export.saved', { path })
+        },
         onViewport: (view) => { if (!disposed && viewReady) rememberView(sessionApi, relPath, view) },
         onChange: () => {
           if (disposed) return
@@ -335,6 +381,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         sidebar: handle.sidebar ? open => { active(); handle.sidebar!(open) } : undefined,
         nativeControl: handle.nativeControl ? async (form, action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); const inert = host.inert; host.inert = true; try { await handle.nativeControl!(form, action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(handle.serialize()); notifyDrawing() } finally { controlling.current = false; host.inert = inert; notifyDrawing() } } : undefined,
         nativeEdit: handle.nativeEdit ? async (action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); window.clearTimeout(saveTimer.current); const inert = host.inert; host.inert = true; try { await handle.nativeEdit!(action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(handle.serialize()); notifyDrawing() } catch (reason) { const failure = reason as { outcomeUnknown?: boolean }; if (failure.outcomeUnknown) { uncertain.current = true; errorRef.current = String(reason); setError(errorRef.current); saveDrawingDraft(relPath, draftOwner, { json: handle.serialize(), baseline: baseline.current, error: errorRef.current, uncertain: true }); window.clearTimeout(saveTimer.current) } throw reason } finally { controlling.current = false; host.inert = inert; notifyDrawing() } } : undefined,
+        exportDialog: () => handle.openExportDialog?.(),
         persistence,
         lifecycle: async (action, diskRevision, draftRevision, beforeEffect, beforeApply) => {
           active()

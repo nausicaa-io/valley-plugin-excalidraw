@@ -2,9 +2,10 @@ import { api } from './runtime'
 import excalidrawCss from '@excalidraw/excalidraw/index.css'
 import type { ValleyPluginApi } from '@valley/plugin-sdk'
 import type { EditorHandle, MountOptions, PreviewOptions, RawScene } from './islandRuntime'
+import type { ExportOptions } from './exportImage'
 export type { EditorHandle, MountOptions, PreviewOptions, RawScene } from './islandRuntime'
 
-type Island = Pick<typeof import('./islandRuntime'), 'configureAssets' | 'mountEditor' | 'renderPreviewSvg' | 'decodeDrawingSvg' | 'encodeDrawingSvg'>
+type Island = Pick<typeof import('./islandRuntime'), 'configureAssets' | 'mountEditor' | 'renderPreviewSvg' | 'renderExportImage' | 'decodeDrawingSvg' | 'encodeDrawingSvg'>
 const islands = new WeakMap<Document, WeakMap<ValleyPluginApi, Promise<Island>>>()
 
 function loadIsland(document: Document, sessionApi = api): Promise<Island> {
@@ -68,6 +69,10 @@ export async function renderPreviewSvg(scene: RawScene, darkMode = false, owner 
   const island = await loadIsland(owner, sessionApi)
   if (!active()) throw new Error('Drawing preview is no longer active')
   return options ? island.renderPreviewSvg(scene, darkMode, active, options) : island.renderPreviewSvg(scene, darkMode, active)
+}
+
+export async function renderExportImage(scene: RawScene, options: ExportOptions, owner = document, sessionApi = api): Promise<Blob> {
+  return (await loadIsland(owner, sessionApi)).renderExportImage(scene, options)
 }
 
 export async function decodeDrawingSvg(content: string, owner = document, sessionApi = api): Promise<RawScene> {

@@ -218,6 +218,27 @@ describe('pinned native file publication effects', () => {
     expect(download.click).toHaveBeenCalledOnce()
     expect(download.clicked()).toEqual({ href: 'blob:native-file-effect', name: 'Drawing.excalidraw' })
   })
+  it('hands the guarded fallback blob to the realm save picker instead of downloading it', async () => {
+    const download = downloadTarget(), file = target(), blob = new Blob(['realm bytes'])
+    property(window, 'valleyRealmSavePicker', true)
+    const owner = nativeOwner(saveFunction(fallback), blob)
+    await owner.run()
+    expect(owner.authorize).toHaveBeenCalled()
+    expect(file.picker).toHaveBeenCalledWith({ suggestedName: 'Drawing.excalidraw' })
+    expect(file.committed()).toBe('realm bytes')
+    expect(download.objectUrl).not.toHaveBeenCalled()
+    expect(download.click).not.toHaveBeenCalled()
+  })
+  it('stops the realm save when its authorization is revoked, before the picker', async () => {
+    const render = deferred<Blob>(), file = target()
+    property(window, 'valleyRealmSavePicker', true)
+    const owner = nativeOwner(saveFunction(fallback), render.promise)
+    const result = owner.run().catch(error => error)
+    owner.revoke(); render.resolve(new Blob(['late bytes']))
+    expect(await result).toMatchObject({ code: 'PERMISSION_DENIED', outcome: 'not-applied' })
+    expect(file.picker).not.toHaveBeenCalled()
+    expect(file.committed()).toBe('retained native bytes')
+  })
   it('preserves the original unguarded fallback download behavior', async () => {
     for (const patched of [false, true]) {
       const download = downloadTarget(), blob = new Blob(['native interactive fallback bytes'])

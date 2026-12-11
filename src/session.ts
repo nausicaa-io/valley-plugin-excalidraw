@@ -17,6 +17,8 @@ export interface DrawingSession {
   sidebar?: EditorHandle['sidebar']
   nativeControl?: EditorHandle['nativeControl']
   nativeEdit?: EditorHandle['nativeEdit']
+  /** Open the stock image export dialog of this open drawing. */
+  exportDialog?(): void
   persistence?(): Promise<{ diskRevision: string; draftRevision: string; dirty: boolean; uncertain: boolean; error: string }>
   lifecycle?(action: 'reload-disk' | 'retry-save', diskRevision: string, draftRevision: string, beforeEffect: () => Promise<void>, beforeApply: () => void): Promise<void>
 }
