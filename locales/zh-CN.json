@@ -76,5 +76,11 @@
   "excalidraw.action.showText": "显示文件文本",
   "excalidraw.action.hideText": "隐藏文本",
   "excalidraw.action.openDefault": "用默认应用打开",
-  "excalidraw.action.dismiss": "好"
+  "excalidraw.action.dismiss": "好",
+  "excalidraw.tool.sticky": "便签 — N",
+  "excalidraw.tool.bucket": "填充 — B",
+  "excalidraw.tool.shape": "将笔画转换为形状 — Shift+X",
+  "excalidraw.tool.shapeNone": "未能在所选笔画中识别出形状。",
+  "excalidraw.tool.shapeSelect": "请先选择一条手绘笔画，然后按 Shift+X。",
+  "excalidraw.tool.bucketHint": "点击形状以使用背景色填充，点击文本和线条以为其着色。按 Esc 或 B 结束。"
 }

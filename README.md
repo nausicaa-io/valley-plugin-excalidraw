@@ -28,6 +28,18 @@ A drawing opens where it was last looked at (scroll and zoom). The plugin keeps 
 
 A drawing with some unreadable elements (an unknown shape type, a missing id, a coordinate that is not a number) opens with all the others, and a notice says how many were left out. The file stays as it is until you edit the drawing; the next save then writes it without them. A file that is not a drawing at all (broken or truncated JSON) does not open an editor: the tab says why and on which line the JSON breaks, shows the file's text on request with that line marked, opens it in the default app, or reads it again once fixed. It never offers to save a drawing that never loaded.
 
+### Drawing tools
+
+Three tools sit on top of the stock toolbar, as buttons at the top right of the canvas and as keys (never while typing, in a dialog, with a modifier, or in view mode):
+
+| Key | Tool |
+| --- | --- |
+| N | Sticky note: a yellow note under the pointer (or in the middle of the view), selected and ready to type into. |
+| B | Bucket fill: click a shape or a closed stroke to fill it with the current background colour (with a transparent background, the light partner of the stroke colour), or text, arrows and open lines to give them the stroke colour; clicking a note's text fills the note. Esc, B or another tool stops it. |
+| Shift+X | Turn the selected freehand strokes into the shape each resembles: a closed stroke into a rectangle, ellipse or diamond, an open one into a straight line or a line through its corners. Colour, width and roughness are kept, and a stroke too small or too irregular to read is left alone with a message. |
+
+Each tool change is one undo step and saves like any other edit.
+
 ### Creating and embedding drawings
 
 | Command | Does |

@@ -76,5 +76,11 @@
   "excalidraw.action.showText": "Afficher le texte du fichier",
   "excalidraw.action.hideText": "Masquer le texte",
   "excalidraw.action.openDefault": "Ouvrir dans l’app par défaut",
-  "excalidraw.action.dismiss": "OK"
+  "excalidraw.action.dismiss": "OK",
+  "excalidraw.tool.sticky": "Note adhésive — N",
+  "excalidraw.tool.bucket": "Remplissage — B",
+  "excalidraw.tool.shape": "Transformer le trait en forme — Maj+X",
+  "excalidraw.tool.shapeNone": "Aucune forme n’a été reconnue dans le trait sélectionné.",
+  "excalidraw.tool.shapeSelect": "Sélectionnez d’abord un trait à main levée, puis appuyez sur Maj+X.",
+  "excalidraw.tool.bucketHint": "Cliquez sur une forme pour la remplir avec la couleur de fond, ou sur du texte et des lignes pour les colorer. Échap ou B pour arrêter."
 }

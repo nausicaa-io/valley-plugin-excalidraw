@@ -1,0 +1,298 @@
+// The three drawing tools Valley adds on top of the stock editor: sticky notes (N), bucket fill (B) and turning a
+// freehand stroke into the shape it resembles (Shift+X). Pure geometry, so the island only wires keys and clicks to it.
+
+export type ToolElement = {
+  id: string
+  type: string
+  x: number
+  y: number
+  width: number
+  height: number
+  angle?: number
+  strokeWidth?: number
+  isDeleted?: boolean
+  points?: readonly (readonly [number, number])[]
+  backgroundColor?: string
+}
+
+type Point = readonly [number, number]
+
+const CLOSED_SHAPES = new Set(['rectangle', 'diamond', 'ellipse', 'image', 'frame', 'magicframe', 'embeddable', 'iframe', 'text'])
+
+/** The point in the element's own unrotated frame (rotation is about the element's centre). */
+function local(element: ToolElement, x: number, y: number): Point {
+  const angle = element.angle ?? 0
+  if (!angle) return [x, y]
+  const cx = element.x + element.width / 2, cy = element.y + element.height / 2
+  const cos = Math.cos(-angle), sin = Math.sin(-angle)
+  return [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos]
+}
+
+function distanceToSegment([px, py]: Point, [ax, ay]: Point, [bx, by]: Point): number {
+  const dx = bx - ax, dy = by - ay, length = dx * dx + dy * dy
+  const t = length ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length)) : 0
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+}
+
+/** Whether a scene point hits the element: inside a closed shape, or within `tolerance` of a line or stroke. */
+export function hitsElement(element: ToolElement, x: number, y: number, tolerance = 6): boolean {
+  if (element.isDeleted) return false
+  const [px, py] = local(element, x, y)
+  const hw = Math.abs(element.width) / 2, hh = Math.abs(element.height) / 2
+  const cx = element.x + element.width / 2, cy = element.y + element.height / 2
+  const u = hw ? Math.abs(px - cx) / (hw + tolerance) : Infinity, v = hh ? Math.abs(py - cy) / (hh + tolerance) : Infinity
+  if (element.type === 'ellipse') return u * u + v * v <= 1
+  if (element.type === 'diamond') return u + v <= 1
+  if (CLOSED_SHAPES.has(element.type)) return Math.abs(px - cx) <= hw + tolerance && Math.abs(py - cy) <= hh + tolerance
+  const points = element.points ?? []
+  const reach = tolerance + (element.strokeWidth ?? 1) / 2
+  for (let index = 1; index < points.length; index++) {
+    const a: Point = [element.x + points[index - 1][0], element.y + points[index - 1][1]]
+    const b: Point = [element.x + points[index][0], element.y + points[index][1]]
+    if (distanceToSegment([px, py], a, b) <= reach) return true
+  }
+  return points.length === 1 && Math.hypot(px - element.x - points[0][0], py - element.y - points[0][1]) <= reach
+}
+
+/** The topmost element under the scene point, or null. Elements are in z-order (last is on top). */
+export function elementAtPoint<T extends ToolElement>(elements: readonly T[], x: number, y: number, tolerance = 6): T | null {
+  for (let index = elements.length - 1; index >= 0; index--) if (hitsElement(elements[index], x, y, tolerance)) return elements[index]
+  return null
+}
+
+export type RecognizedShape =
+  | { type: 'rectangle' | 'ellipse' | 'diamond'; x: number; y: number; width: number; height: number }
+  | { type: 'line'; x: number; y: number; points: [number, number][] }
+
+/** Ramer–Douglas–Peucker: the corners of a stroke, within `epsilon`. */
+function simplify(points: readonly Point[], epsilon: number): Point[] {
+  if (points.length < 3) return [...points]
+  let farthest = 0, index = 0
+  for (let at = 1; at < points.length - 1; at++) {
+    const distance = distanceToSegment(points[at], points[0], points[points.length - 1])
+    if (distance > farthest) { farthest = distance; index = at }
+  }
+  if (farthest <= epsilon) return [points[0], points[points.length - 1]]
+  return [...simplify(points.slice(0, index + 1), epsilon).slice(0, -1), ...simplify(points.slice(index), epsilon)]
+}
+
+/**
+ * The shape a freehand stroke (absolute scene points) resembles: a closed stroke becomes the rectangle, ellipse or
+ * diamond its points lie closest to; an open one a straight line, or a polyline through its corners. Null for a stroke
+ * too small or too irregular to read.
+ */
+export function recognizeStroke(points: readonly Point[]): RecognizedShape | null {
+  if (points.length < 2) return null
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  for (const [x, y] of points) { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y) }
+  const width = maxX - minX, height = maxY - minY, diagonal = Math.hypot(width, height)
+  if (diagonal < 8) return null
+  const first = points[0], last = points[points.length - 1]
+  const line = (corners: readonly Point[]): RecognizedShape => ({ type: 'line', x: corners[0][0], y: corners[0][1], points: corners.map(([x, y]) => [x - corners[0][0], y - corners[0][1]]) })
+  if (Math.hypot(last[0] - first[0], last[1] - first[1]) > 0.25 * diagonal) {
+    const span = Math.hypot(last[0] - first[0], last[1] - first[1])
+    const deviation = Math.max(...points.map((point) => distanceToSegment(point, first, last)))
+    if (deviation <= 0.1 * span) return line([first, last])
+    const corners = simplify(points, 0.06 * diagonal)
+    return corners.length <= 8 ? line(corners) : null
+  }
+  if (width < 4 || height < 4) return null
+  const cx = minX + width / 2, cy = minY + height / 2, rx = width / 2, ry = height / 2
+  const errors = { ellipse: 0, rectangle: 0, diamond: 0 }
+  for (const [x, y] of points) {
+    const u = Math.abs(x - cx) / rx, v = Math.abs(y - cy) / ry
+    errors.ellipse += Math.abs(Math.hypot(u, v) - 1)
+    errors.rectangle += Math.abs(Math.max(u, v) - 1)
+    errors.diamond += Math.abs(u + v - 1)
+  }
+  const type = (Object.keys(errors) as (keyof typeof errors)[]).reduce((best, next) => errors[next] < errors[best] ? next : best)
+  if (errors[type] / points.length > 0.25) return null
+  return { type, x: minX, y: minY, width, height }
+}
+
+const LIGHT_PARTNERS: Record<string, string> = { '#e03131': '#ffc9c9', '#2f9e44': '#b2f2bb', '#1971c2': '#a5d8ff', '#f08c00': '#ffec99' }
+
+/** The fill a bucket click gives: the current background colour, or while that is transparent the light partner of the stroke colour (light grey for black), so text on it stays readable. */
+export function bucketColor(state: { currentItemBackgroundColor?: string; currentItemStrokeColor?: string }): string {
+  const background = state.currentItemBackgroundColor
+  if (background && background !== 'transparent') return background
+  return LIGHT_PARTNERS[(state.currentItemStrokeColor ?? '').toLowerCase()] ?? '#e9ecef'
+}
+
+export const STICKY_NOTE = { width: 200, height: 160, backgroundColor: '#ffec99' }
+
+/** Where a new sticky note goes: centred on the pointer when it is over the canvas, else on the visible middle. */
+export function stickyNotePlace(view: { width: number; height: number; scrollX: number; scrollY: number; zoom: number }, pointer: { x: number; y: number } | null): { x: number; y: number } {
+  const inside = pointer && pointer.x >= 0 && pointer.y >= 0 && pointer.x <= view.width && pointer.y <= view.height
+  const screen = inside ? pointer : { x: view.width / 2, y: view.height / 2 }
+  return { x: screen.x / view.zoom - view.scrollX - STICKY_NOTE.width / 2, y: screen.y / view.zoom - view.scrollY - STICKY_NOTE.height / 2 }
+}
+
+const SHAPE_TYPES = new Set(['rectangle', 'diamond', 'ellipse'])
+
+/** What a bucket click changes on the element: the fill of a shape or closed stroke, the colour of text and open lines. */
+export function bucketPatch(element: ToolElement & { strokeColor?: string; fillStyle?: string; locked?: boolean }, state: { currentItemBackgroundColor?: string; currentItemStrokeColor?: string; currentItemFillStyle?: string }): Record<string, string> | null {
+  if (element.locked || element.isDeleted) return null
+  const points = element.points ?? []
+  const closed = points.length > 2 && Math.hypot(points[0][0] - points[points.length - 1][0], points[0][1] - points[points.length - 1][1]) < 8
+  if (SHAPE_TYPES.has(element.type) || (element.type === 'line' || element.type === 'freedraw') && closed) {
+    const color = bucketColor(state)
+    if (element.backgroundColor === color) return null
+    return { backgroundColor: color, fillStyle: element.backgroundColor && element.backgroundColor !== 'transparent' ? element.fillStyle ?? 'solid' : state.currentItemFillStyle ?? 'solid' }
+  }
+  if (['text', 'arrow', 'line', 'freedraw'].includes(element.type)) {
+    const color = state.currentItemStrokeColor || '#1e1e1e'
+    return element.strokeColor === color ? null : { strokeColor: color }
+  }
+  return null
+}
+
+/** A freehand stroke's points in scene coordinates, rotation applied. */
+export function strokePoints(element: ToolElement): Point[] {
+  const angle = element.angle ?? 0, cx = element.x + element.width / 2, cy = element.y + element.height / 2
+  const cos = Math.cos(angle), sin = Math.sin(angle)
+  return (element.points ?? []).map(([px, py]) => {
+    const x = element.x + px, y = element.y + py
+    return angle ? [cx + (x - cx) * cos - (y - cy) * sin, cy + (x - cx) * sin + (y - cy) * cos] : [x, y]
+  })
+}
+
+type SceneElement = ToolElement & { strokeColor?: string; fillStyle?: string; locked?: boolean; containerId?: string | null; roughness?: number; opacity?: number; groupIds?: readonly string[]; frameId?: string | null; strokeStyle?: string }
+export interface ToolsApi {
+  getSceneElements(): readonly SceneElement[]
+  getSceneElementsIncludingDeleted(): readonly SceneElement[]
+  getAppState(): Record<string, unknown> & { scrollX: number; scrollY: number; zoom: { value: number }; width: number; height: number; offsetLeft: number; offsetTop: number; viewModeEnabled: boolean; selectedElementIds: Record<string, boolean> }
+  updateScene(scene: { elements?: readonly unknown[]; appState?: Record<string, unknown>; captureUpdate?: unknown }): void
+  setToast(toast: { message: string; duration?: number } | null): void
+  setActiveTool(tool: { type: 'selection' }): void
+}
+export interface ToolsLibrary {
+  convertToExcalidrawElements(skeletons: readonly Record<string, unknown>[], options?: { regenerateIds?: boolean }): readonly SceneElement[]
+  newElementWith<T>(element: T, patch: Record<string, unknown>): T
+  CaptureUpdateAction: { IMMEDIATELY: unknown }
+}
+export type ToolText = (key: 'sticky' | 'bucket' | 'shape' | 'shapeNone' | 'shapeSelect' | 'bucketHint') => string
+export interface DrawingTools {
+  stickyNote(): void
+  toggleBucket(on?: boolean): void
+  strokeToShape(): void
+  readonly bucket: boolean
+  dispose(): void
+}
+
+/**
+ * Wire the three tools to a mounted editor: their keys on the editor's document (N, B, Shift+X; never while typing,
+ * in a dialog, with a modifier, or in view mode), the bucket's click on the canvas, and Escape or another tool to leave
+ * the bucket. Every change is one undoable scene update.
+ */
+export function installDrawingTools(host: HTMLElement, api: () => ToolsApi | null, lib: ToolsLibrary, text: ToolText, changed: () => void): DrawingTools {
+  const doc = host.ownerDocument, view = doc.defaultView!
+  let bucket = false, held = false, pointer: { x: number; y: number } | null = null
+  const commit = (elements: readonly unknown[], selected?: string[]) => {
+    const imp = api()
+    imp?.updateScene({ elements, ...(selected ? { appState: { selectedElementIds: Object.fromEntries(selected.map((id) => [id, true])) } } : {}), captureUpdate: lib.CaptureUpdateAction.IMMEDIATELY })
+  }
+  const setBucket = (on: boolean) => {
+    if (bucket === on) return
+    bucket = on
+    host.classList.toggle('excalidraw-bucket-active', on)
+    if (on) { const imp = api(); if (imp && (imp.getAppState().activeTool as { type?: string } | undefined)?.type !== 'selection') imp.setActiveTool({ type: 'selection' }); imp?.setToast({ message: text('bucketHint'), duration: 2500 }) }
+    changed()
+  }
+  const tools: DrawingTools = {
+    get bucket() { return bucket },
+    stickyNote() {
+      const imp = api()
+      if (!imp) return
+      const state = imp.getAppState()
+      if (state.viewModeEnabled) return
+      setBucket(false)
+      const place = stickyNotePlace({ width: state.width, height: state.height, scrollX: state.scrollX, scrollY: state.scrollY, zoom: state.zoom.value }, pointer)
+      const [note] = lib.convertToExcalidrawElements([{ type: 'rectangle', ...place, width: STICKY_NOTE.width, height: STICKY_NOTE.height, backgroundColor: STICKY_NOTE.backgroundColor, fillStyle: 'solid', strokeColor: 'transparent', strokeWidth: 1, roughness: 0, roundness: { type: 3 } }], { regenerateIds: true })
+      if (!note) return
+      commit([...imp.getSceneElementsIncludingDeleted(), note], [note.id])
+      // Enter on a selected container starts typing into it, as it does for any shape.
+      view.setTimeout(() => { if (api() === imp) doc.dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })) }, 0)
+    },
+    toggleBucket(on = !bucket) {
+      if (on && api()?.getAppState().viewModeEnabled) return
+      setBucket(on)
+    },
+    strokeToShape() {
+      const imp = api()
+      if (!imp) return
+      const state = imp.getAppState()
+      if (state.viewModeEnabled) return
+      const strokes = imp.getSceneElements().filter((element) => state.selectedElementIds[element.id] && element.type === 'freedraw' && !element.locked)
+      if (!strokes.length) { imp.setToast({ message: text('shapeSelect'), duration: 3000 }); return }
+      const replacements = new Map<string, SceneElement>()
+      for (const stroke of strokes) {
+        const shape = recognizeStroke(strokePoints(stroke))
+        if (!shape) continue
+        const style = { strokeColor: stroke.strokeColor, backgroundColor: stroke.backgroundColor, fillStyle: stroke.fillStyle, strokeWidth: stroke.strokeWidth, strokeStyle: stroke.strokeStyle, roughness: stroke.roughness, opacity: stroke.opacity, groupIds: stroke.groupIds, frameId: stroke.frameId }
+        const [element] = lib.convertToExcalidrawElements([{ ...style, ...shape }], { regenerateIds: true })
+        if (element) replacements.set(stroke.id, element)
+      }
+      if (!replacements.size) { imp.setToast({ message: text('shapeNone'), duration: 3000 }); return }
+      const elements = imp.getSceneElementsIncludingDeleted().flatMap((element) => {
+        const replacement = replacements.get(element.id)
+        return replacement ? [lib.newElementWith(element, { isDeleted: true }), replacement] : [element]
+      })
+      commit(elements, [...replacements.values()].map((element) => element.id))
+    },
+    dispose() {
+      doc.removeEventListener('keydown', onKey, true)
+      host.removeEventListener('pointerdown', onPointerDown, true)
+      host.removeEventListener('pointermove', onPointerMove, true)
+      host.removeEventListener('pointerleave', onPointerLeave)
+      view.removeEventListener('pointerup', onPointerUp, true)
+      view.removeEventListener('pointercancel', onPointerUp, true)
+      host.classList.remove('excalidraw-bucket-active')
+    }
+  }
+  const typing = (target: EventTarget | null) => target instanceof view.HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+  function onKey(event: KeyboardEvent) {
+    const imp = api()
+    if (!imp || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || typing(event.target)) return
+    const active = doc.activeElement
+    if (active && active !== doc.body && !host.contains(active)) return
+    const state = imp.getAppState()
+    if (event.key === 'Escape' && bucket) { setBucket(false); event.preventDefault(); event.stopImmediatePropagation(); return }
+    if (state.viewModeEnabled || state.openDialog || state.editingTextElement || state.multiElement || held || host.querySelector('.Dialog, .Modal')) return
+    const key = event.key.toLowerCase()
+    const run = key === 'n' && !event.shiftKey ? tools.stickyNote : key === 'b' && !event.shiftKey ? () => tools.toggleBucket() : key === 'x' && event.shiftKey ? tools.strokeToShape : null
+    if (!run) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    run()
+  }
+  function onPointerMove(event: PointerEvent) {
+    const rect = host.getBoundingClientRect(), state = api()?.getAppState()
+    pointer = state ? { x: event.clientX - state.offsetLeft, y: event.clientY - state.offsetTop } : { x: event.clientX - rect.left, y: event.clientY - rect.top }
+  }
+  function onPointerLeave() { pointer = null }
+  function onPointerUp() { held = false }
+  function onPointerDown(event: PointerEvent) {
+    onPointerMove(event)
+    held = true
+    const imp = api()
+    if (!bucket || !imp || event.button !== 0 || !(event.target instanceof view.HTMLCanvasElement)) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    const state = imp.getAppState(), zoom = state.zoom.value
+    const x = (event.clientX - state.offsetLeft) / zoom - state.scrollX, y = (event.clientY - state.offsetTop) / zoom - state.scrollY
+    const elements = imp.getSceneElements()
+    let target = elementAtPoint(elements, x, y, 6 / zoom)
+    if (target?.type === 'text' && target.containerId) target = elements.find((element) => element.id === target!.containerId) ?? target
+    const patch = target && bucketPatch(target, state as { currentItemBackgroundColor?: string; currentItemStrokeColor?: string; currentItemFillStyle?: string })
+    if (!target || !patch) return
+    commit(imp.getSceneElementsIncludingDeleted().map((element) => element.id === target!.id ? lib.newElementWith(element, patch) : element))
+  }
+  doc.addEventListener('keydown', onKey, true)
+  host.addEventListener('pointerdown', onPointerDown, true)
+  host.addEventListener('pointermove', onPointerMove, true)
+  host.addEventListener('pointerleave', onPointerLeave)
+  view.addEventListener('pointerup', onPointerUp, true)
+  view.addEventListener('pointercancel', onPointerUp, true)
+  return tools
+}

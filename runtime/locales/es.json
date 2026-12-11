@@ -76,5 +76,11 @@
   "excalidraw.action.showText": "Mostrar el texto del archivo",
   "excalidraw.action.hideText": "Ocultar el texto",
   "excalidraw.action.openDefault": "Abrir en la app predeterminada",
-  "excalidraw.action.dismiss": "Aceptar"
+  "excalidraw.action.dismiss": "Aceptar",
+  "excalidraw.tool.sticky": "Nota adhesiva — N",
+  "excalidraw.tool.bucket": "Relleno — B",
+  "excalidraw.tool.shape": "Convertir trazo en forma — Mayús+X",
+  "excalidraw.tool.shapeNone": "No se reconoció ninguna forma en el trazo seleccionado.",
+  "excalidraw.tool.shapeSelect": "Selecciona primero un trazo a mano alzada y pulsa Mayús+X.",
+  "excalidraw.tool.bucketHint": "Haz clic en una forma para rellenarla con el color de fondo, o en texto y líneas para colorearlos. Esc o B para terminar."
 }

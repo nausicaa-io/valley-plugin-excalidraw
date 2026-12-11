@@ -277,6 +277,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       let viewReady = false
       const handle = await mountEditor(host, {
         initialData: scene,
+        toolText: (key) => uiText(`excalidraw.tool.${key}`),
         onViewport: (view) => { if (!disposed && viewReady) rememberView(sessionApi, relPath, view) },
         onChange: () => {
           if (disposed) return

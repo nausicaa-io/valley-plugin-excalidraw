@@ -76,5 +76,11 @@
   "excalidraw.action.showText": "Text der Datei anzeigen",
   "excalidraw.action.hideText": "Text ausblenden",
   "excalidraw.action.openDefault": "In der Standard-App öffnen",
-  "excalidraw.action.dismiss": "OK"
+  "excalidraw.action.dismiss": "OK",
+  "excalidraw.tool.sticky": "Haftnotiz — N",
+  "excalidraw.tool.bucket": "Füllen — B",
+  "excalidraw.tool.shape": "Strich in Form umwandeln — Umschalt+X",
+  "excalidraw.tool.shapeNone": "Im ausgewählten Strich wurde keine Form erkannt.",
+  "excalidraw.tool.shapeSelect": "Wähle zuerst einen Freihandstrich aus und drücke dann Umschalt+X.",
+  "excalidraw.tool.bucketHint": "Klicke auf eine Form, um sie mit der Hintergrundfarbe zu füllen, oder auf Text und Linien, um sie einzufärben. Esc oder B beendet."
 }

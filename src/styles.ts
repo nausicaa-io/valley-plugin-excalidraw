@@ -198,6 +198,11 @@ body .excalidraw-tooltip--visible { animation: excalidraw-tooltip-in 140ms ease-
 .excalidraw-notice { position:absolute;bottom:var(--space-3);left:50%;transform:translateX(-50%);max-width:min(560px,calc(100% - 2 * var(--space-3)));z-index:1000;display:flex;gap:var(--space-3);align-items:center;padding:var(--space-2) var(--space-3);background:var(--container-color);color:var(--text-color);border:1px solid var(--border-color);border-radius:var(--radius); }
 .excalidraw-load-error { position:absolute;inset:var(--space-3);z-index:1000;display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-3);background:var(--container-color);color:var(--text-color);border:1px solid var(--border-color);border-radius:var(--radius);overflow:hidden; }
 .excalidraw-load-error p { margin:0; }
+.excalidraw-editor .excalidraw-valley-tools { display:flex; gap:var(--space-1); padding:var(--space-1); background:var(--island-bg-color, var(--bg-color)); border-radius:var(--radius-md); box-shadow:var(--shadow-island, 0 0 0 1px var(--border-color)); }
+.excalidraw-editor .excalidraw-valley-tool { display:inline-flex; align-items:center; justify-content:center; width:2.25rem; height:2.25rem; padding:0; color:var(--icon-fill-color, var(--text-color)); background:transparent; border:0; border-radius:var(--radius-sm); cursor:pointer; }
+.excalidraw-editor .excalidraw-valley-tool:hover { background:var(--button-hover-bg); }
+.excalidraw-editor .excalidraw-valley-tool[aria-pressed="true"] { color:var(--color-on-primary-container, var(--text-color)); background:var(--color-primary-light, var(--hover-bg)); }
+.excalidraw-editor.excalidraw-bucket-active .excalidraw__canvas.interactive, .excalidraw-bucket-active .excalidraw__canvas.interactive { cursor:crosshair !important; }
 .excalidraw-load-error button, .excalidraw-notice button, .excalidraw-save-error button { padding:var(--space-1) var(--space-3);font:inherit;color:var(--text-color);background:var(--hover-bg);border:1px solid var(--border-color);border-radius:var(--radius-sm);cursor:pointer;flex:none; }
 .excalidraw-load-error button:hover, .excalidraw-notice button:hover, .excalidraw-save-error button:hover { background:var(--button-hover-bg); }
 .excalidraw-load-error-actions { display:flex;gap:var(--space-2);flex-wrap:wrap; }

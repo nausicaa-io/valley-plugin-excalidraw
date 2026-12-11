@@ -6,6 +6,7 @@ import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import type { NativeBridge, NativeRequest } from './nativeBridge'
+import { installDrawingTools, type DrawingTools, type ToolsApi, type ToolsLibrary, type ToolText } from './drawingTools'
 import excalidrawCss from '@excalidraw/excalidraw/index.css'
 import { createSceneSerialization, type RawScene } from './sceneSerialization'
 export type { RawScene } from './sceneSerialization'
@@ -45,6 +46,8 @@ export interface EditorHandle {
   sidebar?(open: boolean): void
   nativeControl?(form: string, action: string, value: unknown, beforeEffect: () => Promise<void>): Promise<void>
   nativeEdit?(action: string, value: Record<string, unknown>, beforeEffect: () => Promise<void>): Promise<void>
+  /** Sticky note, bucket fill and stroke-to-shape (keys N, B, Shift+X and the toolbar buttons). */
+  tools?: DrawingTools
   /** Tear the island down (unmounts its React root). */
   unmount(): void
 }
@@ -73,6 +76,8 @@ export interface MountOptions {
   /** Host clipboard writer; native copy actions write through it instead of the frame's navigator clipboard. */
   writeClipboardText?(text: string): Promise<void>
   acceptsNativeRequest?(request: NativeRequest): boolean
+  /** Labels and messages of the drawing tools, in the user's language. */
+  toolText?: ToolText
   /** The user panned or zoomed. */
   onViewport?(view: { scrollX: number; scrollY: number; zoom: number }): void
   /** A hyperlink on an element was activated; `href` is its raw link string. */
@@ -110,7 +115,8 @@ export function disposeExcalidrawStyles(): void {
 export async function mountEditor(host: HTMLElement, opts: MountOptions): Promise<EditorHandle> {
   ensureAssetPath()
   ensureExcalidrawStyles()
-  const { Excalidraw, serializeAsJSON, restoreElements, CaptureUpdateAction } = await loadLib()
+  const lib = await loadLib()
+  const { Excalidraw, serializeAsJSON, restoreElements, CaptureUpdateAction } = lib
 
   let imp: ImperativeApi | null = null
   let disposed = false
@@ -180,6 +186,14 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     flushSync(() => imp?.scrollToContent(elements, { fitToViewport: true, viewportZoomFactor: 0.9, animate: false, minZoom: 0.1, maxZoom: 1 }))
   }
   let offRouting: (() => void) | undefined, offClipboard: (() => void) | undefined
+  let tools: DrawingTools | undefined, lastTool: string | undefined
+  const toolText: ToolText = opts.toolText ?? ((key) => key)
+  const toolIcon = (paths: string[]) => createElement('svg', { viewBox: '0 0 24 24', width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, ...paths.map((d, index) => createElement('path', { key: index, d })))
+  const toolButton = (key: 'sticky' | 'bucket' | 'shape', paths: string[], run: () => void, pressed?: boolean) => createElement('button', { key, type: 'button', className: 'excalidraw-valley-tool', 'data-testid': `valley-tool-${key}`, title: toolText(key), 'aria-label': toolText(key), ...(pressed === undefined ? {} : { 'aria-pressed': pressed }), onClick: run }, toolIcon(paths))
+  const renderTools = (_mobile: boolean, appState: { viewModeEnabled?: boolean }) => appState.viewModeEnabled || !tools ? null : createElement('div', { className: 'excalidraw-valley-tools', role: 'group' },
+    toolButton('sticky', ['M5 4h14v10l-6 6H5z', 'M13 20v-6h6'], () => tools?.stickyNote()),
+    toolButton('bucket', ['M5 11l7-7 7 7-7 7z', 'M5 11h14', 'M20 15c0 1.5-1 2.5-1 3.5a1 1 0 0 0 2 0c0-1-1-2-1-3.5'], () => tools?.toggleBucket(), tools.bucket),
+    toolButton('shape', ['M4 16c2-6 4-9 7-6s4 4 9-4', 'M14 14h6v6h-6z'], () => tools?.strokeToShape()))
   const props: ExcalidrawProps = {
     initialData: opts.initialData as ExcalidrawProps['initialData'],
     handleKeyboardGlobally: true,
@@ -195,6 +209,10 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     onChange: (elements, appState, files) => {
       if (disposed) return
       noteLoaded()
+      const tool = (appState as { activeTool?: { type?: string } }).activeTool?.type
+      // Picking another tool leaves the bucket; a change still on its way from before the bucket started does not.
+      if (tools?.bucket && tool !== lastTool && tool !== 'selection') tools.toggleBucket(false)
+      lastTool = tool
       if (pendingFit && loaded && (appState as { width?: number }).width) fitToContent()
       serialization.observe({ elements, appState: appState as unknown as Record<string, unknown>, files })
       opts.onChange()
@@ -205,11 +223,14 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       opts.onLinkOpen(href, () => event.preventDefault(), element.id, (event as { detail?: { nativeEvent?: { metaKey?: boolean; ctrlKey?: boolean } } }).detail?.nativeEvent)
     }
   }
-  const render = () => root.render(createElement(Excalidraw, { ...props, langCode }))
+  // A fresh top-right renderer each time, so the tool buttons follow the bucket's pressed state.
+  const render = () => root.render(createElement(Excalidraw, { ...props, renderTopRightUI: ((mobile: boolean, appState: { viewModeEnabled?: boolean }) => renderTools(mobile, appState)) as ExcalidrawProps['renderTopRightUI'], langCode }))
+  tools = installDrawingTools(host, () => disposed ? null : imp as unknown as ToolsApi | null, lib as unknown as ToolsLibrary, toolText, () => { if (!disposed) render() })
   render()
 
   return {
     loaded: whenLoaded,
+    tools,
     serialize(): string {
       // Excalidraw hands out its API from the constructor, before `initialData` is loaded.
       if (!imp || imp.getAppState().isLoading) return ''
@@ -278,6 +299,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       disposed = true
       offRouting?.()
       offClipboard?.()
+      tools?.dispose()
       historyObserver.disconnect()
       serialization.dispose()
       // Defer: React forbids unmounting a root while it is rendering.

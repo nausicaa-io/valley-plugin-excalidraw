@@ -76,5 +76,11 @@
   "excalidraw.action.showText": "Show the file's text",
   "excalidraw.action.hideText": "Hide the text",
   "excalidraw.action.openDefault": "Open in the default app",
-  "excalidraw.action.dismiss": "OK"
+  "excalidraw.action.dismiss": "OK",
+  "excalidraw.tool.sticky": "Sticky note — N",
+  "excalidraw.tool.bucket": "Bucket fill — B",
+  "excalidraw.tool.shape": "Turn stroke into shape — Shift+X",
+  "excalidraw.tool.shapeNone": "No shape was recognised in the selected stroke.",
+  "excalidraw.tool.shapeSelect": "Select a freehand stroke first, then press Shift+X.",
+  "excalidraw.tool.bucketHint": "Click a shape to fill it with the background colour, or text and lines to colour them. Esc or B to stop."
 }
