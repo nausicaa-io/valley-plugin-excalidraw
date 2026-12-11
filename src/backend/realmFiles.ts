@@ -1,0 +1,71 @@
+import type { PluginBackendApi } from '@valley/plugin-sdk'
+
+/** Images a drawing references or exports are capped like pasted images: Excalidraw itself refuses larger files. */
+export const REALM_FILE_LIMIT = 32 * 1024 * 1024
+const CHUNK = 1024 * 1024
+
+export const IMAGE_MIME_TYPES: Record<string, string> = {
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+  '.svg': 'image/svg+xml', '.bmp': 'image/bmp', '.avif': 'image/avif', '.ico': 'image/x-icon'
+}
+
+export function imageMimeType(path: string): string | null {
+  const dot = path.lastIndexOf('.')
+  return dot < 0 ? null : IMAGE_MIME_TYPES[path.slice(dot).toLowerCase()] ?? null
+}
+
+function realmPath(raw: unknown): string {
+  if (typeof raw !== 'string' || !raw || raw.startsWith('/') || raw.split('/').some((part) => !part || part === '.' || part === '..') || /^\.valley(?:\/|$)/i.test(raw)) throw new Error('Expected a realm-relative file path.')
+  return raw
+}
+
+/** Read a realm image as a data URL for the drawing's file store. */
+export async function readRealmDataUrl(api: Pick<PluginBackendApi, 'storage'>, rawPath: unknown): Promise<{ mimeType: string; dataURL: string; size: number }> {
+  const path = realmPath(rawPath)
+  const mimeType = imageMimeType(path)
+  if (!mimeType) throw new Error('Only image files can be placed in a drawing.')
+  const grant = await api.storage.open({ area: 'realm', path, kind: 'file', mode: 'read' })
+  try {
+    const location = { handle: grant.handle, path: '' }
+    const chunks: string[] = []
+    let offset = 0
+    for (;;) {
+      const chunk = await api.storage.readBytes(location, { offset, maxBytes: CHUNK })
+      chunks.push(chunk.base64)
+      offset = chunk.nextOffset
+      if (offset > REALM_FILE_LIMIT) throw new Error('The image is larger than 32 MB.')
+      if (chunk.done) break
+    }
+    // Base64 chunks of whole 3-byte groups concatenate exactly; re-encode only when a chunk ended mid-group.
+    const base64 = chunks.every((part, index) => index === chunks.length - 1 || !part.endsWith('=')) ? chunks.join('') : btoa(chunks.map((part) => atob(part)).join(''))
+    return { mimeType, dataURL: `data:${mimeType};base64,${base64}`, size: offset }
+  } finally { await api.storage.close(grant.handle).catch(() => {}) }
+}
+
+/** Write base64 bytes (an exported PNG) to a realm file, creating it when missing. */
+export async function writeRealmBase64(api: Pick<PluginBackendApi, 'storage'>, rawPath: unknown, base64: unknown): Promise<{ size: number }> {
+  const path = realmPath(rawPath)
+  if (typeof base64 !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(base64)) throw new Error('Expected base64 file content.')
+  const size = Math.floor(base64.length * 3 / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0)
+  if (size > REALM_FILE_LIMIT) throw new Error('The exported image is larger than 32 MB.')
+  const grant = await api.storage.open({ area: 'realm', path, kind: 'file', mode: 'write' })
+  try { await api.storage.writeBytes({ handle: grant.handle, path: '' }, base64) } finally { await api.storage.close(grant.handle).catch(() => {}) }
+  return { size }
+}
+
+/** Create a realm folder (and its parents) for new drawings; an existing folder is left as is. */
+export async function ensureRealmFolder(api: Pick<PluginBackendApi, 'storage'>, rawPath: unknown): Promise<{ path: string }> {
+  const path = realmPath(rawPath)
+  const grant = await api.storage.open({ area: 'realm', path, kind: 'directory', mode: 'write' })
+  try { await api.storage.mkdir({ handle: grant.handle, path: '' }) } finally { await api.storage.close(grant.handle).catch(() => {}) }
+  return { path }
+}
+
+export function registerRealmFiles(api: PluginBackendApi): () => void {
+  const offs = [
+    api.rpc.handle('realm.ensureFolder', (payload) => ensureRealmFolder(api, (payload as { path?: unknown } | null)?.path)),
+    api.rpc.handle('realm.readDataUrl', (payload) => readRealmDataUrl(api, (payload as { path?: unknown } | null)?.path)),
+    api.rpc.handle('realm.writeBase64', (payload) => { const input = payload as { path?: unknown; base64?: unknown } | null; return writeRealmBase64(api, input?.path, input?.base64) })
+  ]
+  return () => offs.forEach((off) => off())
+}

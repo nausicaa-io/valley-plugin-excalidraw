@@ -1,6 +1,6 @@
 # Excalidraw
 
-Excalidraw whiteboard for .excalidraw, .excalidraw.json and editable .excalidraw.svg files: freehand drawing, shapes, arrows and text on an infinite canvas. Embed drawings in notes with an excalidraw code block, and link elements to notes with [[wikilinks]].
+Excalidraw whiteboard for Markdown drawings (.excalidraw.md), .excalidraw, .excalidraw.json and editable .excalidraw.svg files: freehand drawing, shapes, arrows and text on an infinite canvas. Embed drawings in notes with an excalidraw code block, and link elements to notes with [[wikilinks]].
 
 This repository owns the plugin’s interface, behavior, dependencies, schemas, tests, translations, and compiled releases. It uses Valley manifest API 5 and the injected SDK 6.
 
@@ -8,7 +8,30 @@ This is an external plugin and is not bundled with Valley. An installed copy liv
 
 ## File formats
 
-All three extensions open in the drawing editor and save back to their original format. SVG files must contain embedded Excalidraw scene data; each save updates both the visible SVG and the embedded drawing. Invalid drawings are reported without overwriting the file. New drawings use `.excalidraw`. Drawing commands, Properties, bookmarks, and `excalidraw` code-block previews support all three formats.
+All four extensions open in the drawing editor and save back to their original format. SVG files must contain embedded Excalidraw scene data; each save updates both the visible SVG and the embedded drawing. Invalid drawings are reported without overwriting the file. Drawing commands, Properties, bookmarks, and `excalidraw` code-block previews support every format.
+
+### Markdown drawings (`.excalidraw.md`)
+
+A Markdown drawing is a note that carries a drawing, in the common Markdown drawing file layout, so files move between tools without conversion:
+
+- frontmatter with `excalidraw-plugin: parsed` (added if missing, every other property kept);
+- your own notes above `# Excalidraw Data`, kept verbatim on every save;
+- `## Text Elements`: each text element's text, and the link of each linked shape, followed by ` ^elementId`;
+- `## Embedded Files`: `fileId: [[path]]` for images stored as realm files rather than inside the scene;
+- the scene itself in a hidden `%%` block under `## Drawing`, as `compressed-json` (LZ-string Base64 in lines of 256 characters) or readable `json`.
+
+Because text and links are ordinary Markdown, `[[links]]` written in a drawing show up as backlinks, in the graph and in search. Edits made to the Text Elements section in a Markdown editor win over the scene data the next time the drawing opens (an `## Element Links` section with `id: link` lines is read too). Images listed under Embedded Files are loaded from the realm through the plugin's backend (`realm.readDataUrl`; realm-relative image paths only, at most 32 MB); a missing image keeps its place as a placeholder and its reference. Pasted images stay inside the scene data. An empty file, or one with only frontmatter, opens as an empty drawing; any other note without drawing data is refused rather than overwritten.
+
+### Settings
+
+Settings → Excalidraw → Files:
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| New drawing format | Excalidraw file | `.excalidraw.md` (Markdown drawing) or `.excalidraw` (scene JSON) for new drawings |
+| Drawing folder | empty | realm folder for new drawings; empty: next to the open file |
+| Template | empty | drawing (or folder of drawings) that starts every new drawing |
+| Compress drawing data | on | compressed (smaller) or readable JSON in Markdown drawings |
 
 ## Mounted drawing commands
 

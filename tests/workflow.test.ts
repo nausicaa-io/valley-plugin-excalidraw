@@ -15,7 +15,7 @@ async function fixture() {
     cancelRequest: vi.fn(async () => {})
   }
   const payloads = { create: vi.fn(async () => ({ uploadId: 'upload', offset: 0 })), write: vi.fn(async () => ({ offset: 1 })), seal: vi.fn(async () => ({ id: '22222222-2222-4222-8222-222222222222' })), release: vi.fn(async () => {}) }
-  const api = { pluginId: 'excalidraw', commands, payloads, schema: { compile: vi.fn(async () => ({ handle: 'schema', digest: 'digest' })), validate: vi.fn(async () => ({ valid: true, issues: [] })), release: vi.fn(async () => {}) }, rpc: { handleOperation: (method: string, handler: (input: unknown, context: PluginBackendOperationContext) => Promise<unknown>) => { handlers.set(method, handler); return () => handlers.delete(method) } } } as unknown as PluginBackendApi
+  const api = { pluginId: 'excalidraw', commands, payloads, schema: { compile: vi.fn(async () => ({ handle: 'schema', digest: 'digest' })), validate: vi.fn(async () => ({ valid: true, issues: [] })), release: vi.fn(async () => {}) }, rpc: { handle: vi.fn(() => () => {}), handleOperation: (method: string, handler: (input: unknown, context: PluginBackendOperationContext) => Promise<unknown>) => { handlers.set(method, handler); return () => handlers.delete(method) } } } as unknown as PluginBackendApi
   const dispose = register(api)
   const context = { id: '11111111-1111-4111-8111-111111111111', cancellation: new AbortController().signal, api } as PluginBackendOperationContext
   const catalog = await handlers.get('workflow.catalog')!({}, context) as WorkflowContributionContract

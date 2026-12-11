@@ -35,5 +35,22 @@
   "markdown.examples.drawing": "Zeichnung",
   "bookmark.view": "Zeichnungsansicht",
   "bookmark.item": "Ausgewählter Eintrag",
-  "menu.newDrawing": "Neue Zeichnung"
+  "menu.newDrawing": "Neue Zeichnung",
+  "excalidraw.error.markdown": "Diese Markdown-Datei enthält keine lesbaren Zeichnungsdaten.",
+  "settings.section.files": "Dateien",
+  "settings.section.files.description": "Format, Ordner und Vorlage neuer Zeichnungen.",
+  "settings.newDrawingFormat": "Format neuer Zeichnungen",
+  "settings.newDrawingFormat.description": "Markdown-Zeichnungen (.excalidraw.md) halten Text und Links lesbar, sodass Links aus einer Zeichnung als Rückverweise erscheinen. Excalidraw-Dateien (.excalidraw) sind reines Szenen-JSON.",
+  "settings.format.markdown": "Markdown-Zeichnung",
+  "settings.format.json": "Excalidraw-Datei",
+  "settings.drawingFolder": "Ordner für Zeichnungen",
+  "settings.drawingFolder.description": "Wo neue Zeichnungen entstehen. Leer: neben der geöffneten Datei. Der Ordner wird bei Bedarf angelegt.",
+  "settings.drawingTemplate": "Vorlage",
+  "settings.drawingTemplate.description": "Eine Zeichnung, deren Inhalt, Hintergrund und Standardstile jede neue Zeichnung beginnen. Ein Ordner bietet seine Zeichnungen zur Auswahl an. Leer: eine leere Zeichnung.",
+  "settings.compressMarkdown": "Zeichnungsdaten komprimieren",
+  "settings.compressMarkdown.description": "Die Szene von Markdown-Zeichnungen komprimiert speichern (kleinere Dateien). Aus: lesbares JSON, leichter in der Versionsverwaltung zu vergleichen.",
+  "excalidraw.template.blank": "Leere Zeichnung",
+  "excalidraw.template.empty": "Der Vorlagenordner {{folder}} enthält keine Zeichnungen.",
+  "excalidraw.template.missing": "Vorlage nicht gefunden: {{path}}",
+  "excalidraw.template.cancelled": "Keine Vorlage gewählt; es wurde keine Zeichnung erstellt."
 }

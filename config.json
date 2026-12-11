@@ -5,6 +5,10 @@
   },
   "main": "runtime/index.js",
   "fileViews": {
+    ".excalidraw.md": {
+      "view": "excalidraw.editor",
+      "editable": true
+    },
     ".excalidraw": {
       "view": "excalidraw.editor",
       "editable": true
@@ -17,6 +21,78 @@
       "view": "excalidraw.editor",
       "editable": true
     }
+  },
+  "permissions": {
+    "storage": {
+      "realm": true
+    }
+  },
+  "settingsSections": [
+    {
+      "id": "files",
+      "label": "Files",
+      "labelKey": "settings.section.files",
+      "icon": "folder",
+      "description": "Format, folder and template of new drawings.",
+      "descriptionKey": "settings.section.files.description"
+    }
+  ],
+  "settingsSchema": {
+    "fields": [
+      {
+        "key": "newDrawingFormat",
+        "label": "New drawing format",
+        "labelKey": "settings.newDrawingFormat",
+        "type": "segmented",
+        "section": "files",
+        "default": ".excalidraw",
+        "description": "Markdown drawings (.excalidraw.md) keep their text and links readable, so links from a drawing show up as backlinks. Excalidraw files (.excalidraw) are plain scene JSON.",
+        "descriptionKey": "settings.newDrawingFormat.description",
+        "options": [
+          {
+            "value": ".excalidraw.md",
+            "label": "Markdown drawing",
+            "labelKey": "settings.format.markdown"
+          },
+          {
+            "value": ".excalidraw",
+            "label": "Excalidraw file",
+            "labelKey": "settings.format.json"
+          }
+        ]
+      },
+      {
+        "key": "drawingFolder",
+        "label": "Drawing folder",
+        "labelKey": "settings.drawingFolder",
+        "type": "text",
+        "section": "files",
+        "default": "",
+        "validate": "realm-folder",
+        "description": "Where new drawings are created. Empty: next to the open file. The folder is created when needed.",
+        "descriptionKey": "settings.drawingFolder.description"
+      },
+      {
+        "key": "drawingTemplate",
+        "label": "Template",
+        "labelKey": "settings.drawingTemplate",
+        "type": "text",
+        "section": "files",
+        "default": "",
+        "description": "A drawing whose content, background and default styles start every new drawing. A folder offers a choice of its drawings. Empty: a blank drawing.",
+        "descriptionKey": "settings.drawingTemplate.description"
+      },
+      {
+        "key": "compressMarkdown",
+        "label": "Compress drawing data",
+        "labelKey": "settings.compressMarkdown",
+        "type": "boolean",
+        "section": "files",
+        "default": true,
+        "description": "Store the scene of Markdown drawings compressed (smaller files). Off: readable JSON, easier to compare in version control.",
+        "descriptionKey": "settings.compressMarkdown.description"
+      }
+    ]
   },
   "provides": [
     {

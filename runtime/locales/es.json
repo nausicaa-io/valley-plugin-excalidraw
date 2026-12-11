@@ -35,5 +35,22 @@
   "markdown.examples.drawing": "Dibujo",
   "bookmark.view": "Vista del dibujo",
   "bookmark.item": "Elemento seleccionado",
-  "menu.newDrawing": "Nuevo dibujo"
+  "menu.newDrawing": "Nuevo dibujo",
+  "excalidraw.error.markdown": "Este archivo Markdown no contiene datos de dibujo legibles.",
+  "settings.section.files": "Archivos",
+  "settings.section.files.description": "Formato, carpeta y plantilla de los dibujos nuevos.",
+  "settings.newDrawingFormat": "Formato de dibujos nuevos",
+  "settings.newDrawingFormat.description": "Los dibujos Markdown (.excalidraw.md) mantienen legibles el texto y los enlaces, por lo que los enlaces de un dibujo aparecen como retroenlaces. Los archivos Excalidraw (.excalidraw) son JSON de escena puro.",
+  "settings.format.markdown": "Dibujo Markdown",
+  "settings.format.json": "Archivo Excalidraw",
+  "settings.drawingFolder": "Carpeta de dibujos",
+  "settings.drawingFolder.description": "Dónde se crean los dibujos nuevos. Vacío: junto al archivo abierto. La carpeta se crea cuando hace falta.",
+  "settings.drawingTemplate": "Plantilla",
+  "settings.drawingTemplate.description": "Un dibujo cuyo contenido, fondo y estilos predeterminados inician cada dibujo nuevo. Una carpeta ofrece elegir entre sus dibujos. Vacío: un dibujo en blanco.",
+  "settings.compressMarkdown": "Comprimir los datos del dibujo",
+  "settings.compressMarkdown.description": "Guardar la escena de los dibujos Markdown comprimida (archivos más pequeños). Desactivado: JSON legible, más fácil de comparar en el control de versiones.",
+  "excalidraw.template.blank": "Dibujo en blanco",
+  "excalidraw.template.empty": "La carpeta de plantillas {{folder}} no contiene dibujos.",
+  "excalidraw.template.missing": "No se encontró la plantilla: {{path}}",
+  "excalidraw.template.cancelled": "No se eligió ninguna plantilla; no se creó ningún dibujo."
 }

@@ -5,6 +5,10 @@ import { normalizeRelPathOpt } from '@valley/plugin-sdk/paths'
 import { drawingDraft, drawingSession, orphanedDrawingDraftOwners } from './session'
 import type { RawScene } from './island'
 import { isDrawingPath, parseScene, readScene, writeScene } from './formats'
+import { EMPTY_MARKDOWN_DRAWING, isMarkdownDrawingPath } from './markdownDrawing'
+import { drawingSettings } from './settings'
+import { listRealmFiles } from './realmIndex'
+import { uiText } from './localization'
 
 const resultText = { type: 'string', maxLength: 16777216 }
 const resultNumber = { type: 'number' }
@@ -33,6 +37,11 @@ const sceneResult = resultObject({ type: { const: 'excalidraw' }, version: { typ
 const viewResult = resultObject({ selectedIds: resultArray(resultText, 512), scrollX: resultNumber, scrollY: resultNumber, zoom: resultNumber, readOnly: resultFlag }, ['selectedIds', 'scrollX', 'scrollY', 'zoom', 'readOnly'])
 const drawingOutput = (view: boolean) => resultObject({ path: resultText, scene: sceneResult, revision: resultText, ...(view ? { view: nullable(viewResult) } : {}) }, ['path', 'scene', 'revision', ...(view ? ['view'] : [])])
 
+/** Where new drawings go: the configured drawing folder, else next to the active file. */
+function defaultFolder(api: ValleyPluginApi): string {
+  return drawingSettings(api).drawingFolder || activeFolder(api)
+}
+
 /** Parent folder of the active file (or realm root when nothing is open). */
 function activeFolder(api: ValleyPluginApi): string {
   const active = api.getState().activePath
@@ -41,17 +50,62 @@ function activeFolder(api: ValleyPluginApi): string {
   return slash > 0 ? active.slice(0, slash) : ''
 }
 
-/** Atomically create the first free `Untitled[.n].excalidraw` in `folder`. */
+const extensionOf = (path: string): string => ['.excalidraw.md', '.excalidraw.json', '.excalidraw.svg', '.excalidraw'].find((extension) => path.toLowerCase().endsWith(extension)) ?? ''
+
+/** Let the user choose one of a template folder's drawings; null when dismissed. */
+async function chooseTemplate(api: ValleyPluginApi, folder: string, templates: string[]): Promise<string | null> {
+  const view = document.defaultView
+  const target = { x: Math.round((view?.innerWidth ?? 800) / 2), y: Math.round((view?.innerHeight ?? 600) / 3) }
+  const items = [{ id: '', label: uiText('excalidraw.template.blank') }, { type: 'separator' as const }, ...templates.map((path) => {
+    const name = path.slice(path.lastIndexOf('/') + 1)
+    return { id: path, label: name.slice(0, name.length - extensionOf(name).length), description: path.slice(folder.length + 1, path.length - name.length - 1) || undefined }
+  })]
+  return api.ui.openMenu(items, target)
+}
+
+/** The content a new drawing at `relPath` starts with: the configured template converted to its format, else an empty drawing. */
+async function newDrawingContent(api: ValleyPluginApi, relPath: string, templateOverride?: string): Promise<string> {
+  const empty = isMarkdownDrawingPath(relPath) ? EMPTY_MARKDOWN_DRAWING : EMPTY_SCENE_JSON
+  let template = templateOverride ?? drawingSettings(api).drawingTemplate
+  if (!template) return empty
+  if (!isDrawingPath(template)) {
+    const templates = await listRealmFiles(api, template, isDrawingPath)
+    if (!templates.length) throw refused(uiText('excalidraw.template.empty', { folder: template }), 'NOT_FOUND')
+    const chosen = templates.length === 1 ? templates[0] : await chooseTemplate(api, template, templates)
+    if (chosen === null) throw refused(uiText('excalidraw.template.cancelled'), 'CANCELLED')
+    if (!chosen) return empty
+    template = chosen
+  }
+  const file = await api.realm.readFileBaseline(template)
+  if (!file?.baseline) throw refused(uiText('excalidraw.template.missing', { path: template }), 'NOT_FOUND')
+  // A Markdown template keeps its notes and properties when the new drawing is Markdown too.
+  if (isMarkdownDrawingPath(template) && isMarkdownDrawingPath(relPath)) { await readScene(template, file.content, document, api); return file.content }
+  const scene = await readScene(template, file.content, document, api)
+  return writeScene(relPath, JSON.stringify({ ...scene, source: 'valley' }, null, 2), document, api, null)
+}
+
+/** Atomically create the first free `Untitled[ n]<extension>` in `folder` (created when missing). */
 async function createDrawingFile(
   api: ValleyPluginApi,
-  folder: string
-): Promise<{ relPath: string; baseline: FileBaseline }> {
+  folder: string,
+  options: { extension?: string; template?: string } = {}
+): Promise<{ relPath: string; baseline: FileBaseline; content: string }> {
+  const extension = options.extension ?? drawingSettings(api).newDrawingFormat
   const prefix = folder ? `${folder}/` : ''
+  let content: string | null = null
+  let ensured = !folder
   for (let n = 0; n < 1000; n++) {
-    const name = n === 0 ? 'Untitled.excalidraw' : `Untitled ${n + 1}.excalidraw`
+    const name = n === 0 ? `Untitled${extension}` : `Untitled ${n + 1}${extension}`
     const relPath = `${prefix}${name}`
-    const written = await api.realm.writeFileGuarded(relPath, EMPTY_SCENE_JSON, null)
-    if (written.ok) return { relPath, baseline: written.baseline }
+    content ??= await newDrawingContent(api, relPath, options.template)
+    let written = await api.realm.writeFileGuarded(relPath, content, null)
+    // A missing drawing folder is created on first use, then the write is tried once more.
+    if (!written.ok && written.reason === 'error' && !ensured) {
+      ensured = true
+      await api.backend.call('realm.ensureFolder', { path: folder })
+      written = await api.realm.writeFileGuarded(relPath, content, null)
+    }
+    if (written.ok) return { relPath, baseline: written.baseline, content }
     if (written.reason === 'error') throw new Error(`Could not create ${relPath}`)
   }
   throw new Error(`Could not find a free drawing name in ${folder || 'the realm root'}`)
@@ -69,18 +123,18 @@ export function registerExcalidrawCommands(api: ValleyPluginApi): () => void {
     menu: { group: 'create', order: 10, label: 'New Drawing', labelKey: 'menu.newDrawing' },
     label: 'Excalidraw: New drawing', labelKey: 'auto.78a7802d9bd6',
     sideEffect: 'write',
-    revision: ({ folder }) => ({ folder: folder ?? activeFolder(api) }),
-    preview: ({ folder }) => ({ action: 'create-drawing', folder: folder ?? activeFolder(api) }),
+    revision: ({ folder }) => ({ folder: folder ?? defaultFolder(api) }),
+    preview: ({ folder }) => ({ action: 'create-drawing', folder: folder ?? defaultFolder(api) }),
     input: { schema: { type: 'object', properties: { folder: { type: 'string' } }, additionalProperties: false }, parse: (raw) => { const folder = (raw as { folder?: unknown } | undefined)?.folder; if (folder !== undefined && (typeof folder !== 'string' || (folder && normalizeRelPathOpt(folder) !== folder))) throw invalid('Expected a realm folder.'); if (typeof folder === 'string' && /^\.valley(?:\/|$)/.test(folder)) throw invalid('Drawings cannot be created in the Valley configuration folder.'); return { folder: folder as string | undefined } } },
     run: async ({ folder }) => {
-      const { relPath, baseline } = await createDrawingFile(api, folder ?? activeFolder(api))
+      const { relPath, baseline, content } = await createDrawingFile(api, folder ?? defaultFolder(api))
       await api.workspace.openFile(relPath)
       return {
         value: { relPath },
         revert: guardedCreatedFileRevert(
           api.realm,
           relPath,
-          EMPTY_SCENE_JSON,
+          content,
           baseline,
           'Create Excalidraw drawing'
         )
@@ -158,7 +212,7 @@ export async function updateDrawing(api: ValleyPluginApi, path: string, scene: R
   }
   const next = { ...current.scene, ...scene, appState: { ...current.scene.appState, ...scene.appState } }
   const json = JSON.stringify(next, null, 2)
-  const content = await writeScene(path, json, document, api)
+  const content = await writeScene(path, json, document, api, current.revision)
   const result = await api.realm.writeFileGuarded(path, content, current.baseline)
   if (!result.ok) throw result.reason === 'conflict' ? refused('The drawing changed. The edit was not applied.', 'REVISION_CONFLICT') : Object.assign(new Error('The drawing could not be saved.'), { code: 'OUTCOME_UNKNOWN', outcome: 'unknown' as const })
   const restore = async (content: string, expected: string): Promise<void> => {

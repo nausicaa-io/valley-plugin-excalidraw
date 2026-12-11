@@ -20,7 +20,7 @@ afterEach(() => { document.head.querySelectorAll('style[id]').forEach((style) =>
 
 describe('package host contracts', () => {
   it('declares all drawing formats as editable and exposes matching Properties', () => {
-    expect(config.fileViews).toEqual(Object.fromEntries(['.excalidraw', '.excalidraw.json', '.excalidraw.svg'].map(extension => [extension, { view: 'excalidraw.editor', editable: true }])))
+    expect(config.fileViews).toEqual(Object.fromEntries(['.excalidraw.md', '.excalidraw', '.excalidraw.json', '.excalidraw.svg'].map(extension => [extension, { view: 'excalidraw.editor', editable: true }])))
     const mock = createMockValleyApi({ manifest: declared })
     const dispose = plugin.register(mock.api)
     try {

@@ -138,7 +138,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         } catch { return false }
       }
       try {
-        content = await writeScene(path, json, hostRef.current?.ownerDocument ?? document, sessionApi)
+        content = await writeScene(path, json, hostRef.current?.ownerDocument ?? document, sessionApi, lastContent.current)
         await beforeWrite?.()
         beforeApply?.()
         if (!live.current || mountedView && editorSnapshot().revision !== revision) throw Object.assign(new Error(uiText('excalidraw.error.changed')), { outcome: 'not-applied' })

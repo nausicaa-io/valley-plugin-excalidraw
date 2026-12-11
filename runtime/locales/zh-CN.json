@@ -35,5 +35,22 @@
   "markdown.examples.drawing": "绘图",
   "bookmark.view": "绘图视图",
   "bookmark.item": "所选项目",
-  "menu.newDrawing": "新建绘图"
+  "menu.newDrawing": "新建绘图",
+  "excalidraw.error.markdown": "此 Markdown 文件不包含可读取的绘图数据。",
+  "settings.section.files": "文件",
+  "settings.section.files.description": "新绘图的格式、文件夹和模板。",
+  "settings.newDrawingFormat": "新绘图格式",
+  "settings.newDrawingFormat.description": "Markdown 绘图（.excalidraw.md）保持文本和链接可读，因此绘图中的链接会显示为反向链接。Excalidraw 文件（.excalidraw）是纯场景 JSON。",
+  "settings.format.markdown": "Markdown 绘图",
+  "settings.format.json": "Excalidraw 文件",
+  "settings.drawingFolder": "绘图文件夹",
+  "settings.drawingFolder.description": "新绘图的创建位置。留空：在当前打开的文件旁边。文件夹会在需要时创建。",
+  "settings.drawingTemplate": "模板",
+  "settings.drawingTemplate.description": "一个绘图，其内容、背景和默认样式将用于每个新绘图。若为文件夹，则可从其中的绘图中选择。留空：空白绘图。",
+  "settings.compressMarkdown": "压缩绘图数据",
+  "settings.compressMarkdown.description": "以压缩形式保存 Markdown 绘图的场景（文件更小）。关闭：可读的 JSON，便于在版本控制中比较。",
+  "excalidraw.template.blank": "空白绘图",
+  "excalidraw.template.empty": "模板文件夹 {{folder}} 中没有绘图。",
+  "excalidraw.template.missing": "未找到模板：{{path}}",
+  "excalidraw.template.cancelled": "未选择模板；未创建绘图。"
 }

@@ -1,5 +1,6 @@
 import { registerWorkflowCommands, type PluginBackendApi, type WorkflowCommandBinding, type WorkflowContributionContract } from '@valley/plugin-sdk'
 import config from '../../config.json'
+import { registerRealmFiles } from './realmFiles'
 
 export const bindings: WorkflowCommandBinding[] = [
   {
@@ -25,5 +26,6 @@ export const bindings: WorkflowCommandBinding[] = [
 export function register(api: PluginBackendApi): () => void {
   const contribution = config.runtime.services.find(service => service.id === 'workflow.provider')!
   const registration = registerWorkflowCommands(api, contribution.metadata!.workflow as unknown as WorkflowContributionContract, bindings)
-  return () => registration.dispose()
+  const offRealmFiles = registerRealmFiles(api)
+  return () => { offRealmFiles(); registration.dispose() }
 }

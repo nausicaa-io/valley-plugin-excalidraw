@@ -35,5 +35,22 @@
   "markdown.examples.drawing": "Dessin",
   "bookmark.view": "Vue du dessin",
   "bookmark.item": "Élément sélectionné",
-  "menu.newDrawing": "Nouveau dessin"
+  "menu.newDrawing": "Nouveau dessin",
+  "excalidraw.error.markdown": "Ce fichier Markdown ne contient aucune donnée de dessin lisible.",
+  "settings.section.files": "Fichiers",
+  "settings.section.files.description": "Format, dossier et modèle des nouveaux dessins.",
+  "settings.newDrawingFormat": "Format des nouveaux dessins",
+  "settings.newDrawingFormat.description": "Les dessins Markdown (.excalidraw.md) gardent le texte et les liens lisibles : les liens d’un dessin apparaissent comme rétroliens. Les fichiers Excalidraw (.excalidraw) sont du JSON de scène brut.",
+  "settings.format.markdown": "Dessin Markdown",
+  "settings.format.json": "Fichier Excalidraw",
+  "settings.drawingFolder": "Dossier des dessins",
+  "settings.drawingFolder.description": "Où les nouveaux dessins sont créés. Vide : à côté du fichier ouvert. Le dossier est créé si nécessaire.",
+  "settings.drawingTemplate": "Modèle",
+  "settings.drawingTemplate.description": "Un dessin dont le contenu, l’arrière-plan et les styles par défaut démarrent chaque nouveau dessin. Un dossier propose le choix parmi ses dessins. Vide : un dessin vierge.",
+  "settings.compressMarkdown": "Compresser les données du dessin",
+  "settings.compressMarkdown.description": "Enregistrer la scène des dessins Markdown compressée (fichiers plus petits). Désactivé : JSON lisible, plus facile à comparer dans un gestionnaire de versions.",
+  "excalidraw.template.blank": "Dessin vierge",
+  "excalidraw.template.empty": "Le dossier de modèles {{folder}} ne contient aucun dessin.",
+  "excalidraw.template.missing": "Modèle introuvable : {{path}}",
+  "excalidraw.template.cancelled": "Aucun modèle choisi ; aucun dessin n’a été créé."
 }
