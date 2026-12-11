@@ -70,5 +70,11 @@
   "excalidraw.picker.cancelled": "No drawing chosen.",
   "excalidraw.link.invalidName": "\"{{name}}\" is not a valid note name.",
   "excalidraw.link.createFailed": "Could not create {{path}}.",
-  "excalidraw.link.notRealm": "This link does not point into the realm."
+  "excalidraw.link.notRealm": "This link does not point into the realm.",
+  "excalidraw.notice.dropped": "Elements that could not be read were left out ({{count}}). The file stays unchanged until you edit the drawing; saving then writes it without them.",
+  "excalidraw.error.line": "The file stops being valid JSON at line {{line}}.",
+  "excalidraw.action.showText": "Show the file's text",
+  "excalidraw.action.hideText": "Hide the text",
+  "excalidraw.action.openDefault": "Open in the default app",
+  "excalidraw.action.dismiss": "OK"
 }

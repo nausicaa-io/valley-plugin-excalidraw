@@ -70,5 +70,11 @@
   "excalidraw.picker.cancelled": "未选择绘图。",
   "excalidraw.link.invalidName": "“{{name}}”不是有效的笔记名称。",
   "excalidraw.link.createFailed": "无法创建 {{path}}。",
-  "excalidraw.link.notRealm": "此链接未指向 Realm。"
+  "excalidraw.link.notRealm": "此链接未指向 Realm。",
+  "excalidraw.notice.dropped": "无法读取的元素已被省略（{{count}} 个）。在你编辑绘图之前文件保持不变；保存时将不再包含这些元素。",
+  "excalidraw.error.line": "文件从第 {{line}} 行起不再是有效的 JSON。",
+  "excalidraw.action.showText": "显示文件文本",
+  "excalidraw.action.hideText": "隐藏文本",
+  "excalidraw.action.openDefault": "用默认应用打开",
+  "excalidraw.action.dismiss": "好"
 }

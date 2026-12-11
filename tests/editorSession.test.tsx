@@ -110,6 +110,47 @@ function setup() {
   return mock
 }
 
+describe('drawings that do not load cleanly', () => {
+  it('opens the readable elements, says how many were left out and leaves the file alone until an edit', async () => {
+    const broken = JSON.stringify({ type: 'excalidraw', elements: [...original.elements, { id: 'hex', type: 'hexagon', x: 0, y: 0 }, { type: 'text', x: 1, y: 1 }] })
+    const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, files: { 'Broken.excalidraw': broken } })
+    initRuntime(mock.api)
+    render(<ExcalidrawEditor relPath="Broken.excalidraw" />)
+    await waitFor(() => expect(island.mount).toHaveBeenCalled())
+    expect(options.initialData).toMatchObject({ elements: [{ id: 'shape' }] })
+    expect(options.initialData.elements).toHaveLength(1)
+    const notice = await screen.findByRole('status')
+    expect(notice.textContent).toContain('left out (2)')
+    expect(screen.queryByText('Retry save')).toBeNull()
+    fireEvent.click(screen.getByText('OK'))
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(await mock.api.realm.readFile('Broken.excalidraw')).toBe(broken)
+  })
+
+  it('shows a file that is not a drawing with its text, the default app and another read, never a save', async () => {
+    const truncated = '{\n  "type": "excalidraw",\n  "elements": [\n    { "id": "a", "type": "text", "x"'
+    const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, files: { 'Cut.excalidraw': truncated } })
+    initRuntime(mock.api)
+    island.mount.mockClear()
+    render(<ExcalidrawEditor relPath="Cut.excalidraw" />)
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('Invalid Excalidraw drawing')
+    expect(alert.textContent).toContain('line 4')
+    expect(screen.queryByText('Retry save')).toBeNull()
+    expect(island.mount).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText("Show the file's text"))
+    expect(alert.querySelector('pre')?.textContent).toContain('"type": "excalidraw"')
+    expect(alert.querySelector('.excalidraw-load-error-mark')?.textContent).toContain('"x"')
+    fireEvent.click(screen.getByText('Open in the default app'))
+    expect(mock.osFileActions).toEqual([{ action: 'openWithDefaultApp', relPath: 'Cut.excalidraw' }])
+    await mock.api.realm.writeFile('Cut.excalidraw', JSON.stringify(original))
+    fireEvent.click(screen.getByText('Reload from disk'))
+    await waitFor(() => expect(island.mount).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(await mock.api.realm.readFile('Cut.excalidraw')).toBe(JSON.stringify(original))
+  })
+})
+
 describe('where a drawing opens', () => {
   it('fits a drawing it has never shown, then reopens it where the user left it, without touching the file', async () => {
     const mock = setup()

@@ -11,7 +11,7 @@
 import { React, api } from './runtime'
 import type { FC } from 'react'
 import { mountEditor, type EditorHandle, type RawScene } from './island'
-import { parseScene, readScene, writeScene } from './formats'
+import { InvalidDrawingError, parseScene, readScene, readSceneReport, writeScene } from './formats'
 import { DrawingEmbed } from './DrawingEmbed'
 import { noteDrawingEdited } from './recentDrawings'
 import { flushViews, rememberView, rememberedView } from './viewMemory'
@@ -70,6 +70,12 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
   const draftRevision = React.useRef({ source: '', revision: 0 })
   const [error, setError] = React.useState('')
   const errorRef = React.useRef('')
+  // A drawing that never loaded offers no save: only its text, the default app and another read.
+  const [loadFailure, setLoadFailure] = React.useState<{ message: string; line?: number; text: string } | null>(null)
+  const [showText, setShowText] = React.useState(false)
+  const [loadAttempt, setLoadAttempt] = React.useState(0)
+  const [notice, setNotice] = React.useState('')
+  const loadedText = React.useRef('')
   const editorSnapshot = React.useCallback((): PluginEditorSnapshot => {
     if (!live.current && terminalSnapshot.current) return terminalSnapshot.current
     const source = pendingJson.current ?? handleRef.current?.serialize() ?? ''
@@ -233,6 +239,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
     if (!host) return
     const releaseDraftOwner = claimDrawingDraftOwner(relPath, draftOwner)
     let offSession: (() => void) | undefined, offJump: (() => void) | undefined
+    setLoadFailure(null); setShowText(false); setNotice(''); loadedText.current = ''
     let initialRevision = fileRevisionRef.current
     const readLatest = async () => {
       while (!disposed) {
@@ -253,9 +260,11 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
     void readLatest().then(async (file) => {
       if (disposed) return
       if (!file) throw new Error(uiText('excalidraw.error.missing'))
+      loadedText.current = file.content
       const retained = adoptDrawingDraft(relPath, draftOwner)
-      const scene = retained ? parseScene(retained.json) : await readScene(relPath, file.content, host.ownerDocument, sessionApi)
+      const { scene, dropped } = retained ? { scene: parseScene(retained.json), dropped: 0 } : await readSceneReport(relPath, file.content, host.ownerDocument, sessionApi)
       if (disposed) return
+      if (dropped) setNotice(uiText('excalidraw.notice.dropped', { count: dropped }))
       baseline.current = retained?.baseline ?? file.baseline
       lastContent.current = file.content
       lastScene.current = retained ? '' : JSON.stringify(scene)
@@ -392,7 +401,11 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         const json = handle.serialize(), part = json ? sceneForView(parseScene(json), parseSceneView(anchor.heading)) : null
         return !!part?.found && part.focusIds.length > 0 && (handle.revealElements?.(part.focusIds) ?? false)
       })
-    }).catch((reason) => { if (!disposed) { errorRef.current = String(reason); setError(String(reason)) } })
+    }).catch((reason) => {
+      if (disposed) return
+      if (!handleRef.current) { setLoadFailure({ message: reason instanceof Error ? reason.message : String(reason), line: reason instanceof InvalidDrawingError ? reason.line : undefined, text: loadedText.current }); return }
+      errorRef.current = String(reason); setError(String(reason))
+    })
     return () => {
       disposed = true
       if (live.current) {
@@ -410,7 +423,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       h?.unmount()
       handleRef.current = null
     }
-  }, [draftOwner, relPath, flush, observe, sessionApi, editorSnapshot])
+  }, [draftOwner, relPath, flush, observe, sessionApi, editorSnapshot, loadAttempt])
 
   // Reload after an external edit — never while we hold unsaved changes.
   React.useEffect(() => {
@@ -490,7 +503,18 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
     } catch (reason) { errorRef.current = String(reason); setError(String(reason)) }
   }
 
-  return <><div ref={hostRef} className="excalidraw-editor" data-native-history />{error && <div className="excalidraw-save-error" role="alert">{error}<button onClick={() => { if (mountedView) void executeDrawingViewCallback(sessionApi, mountedView, 'retry-save').catch(() => {}); else { const json = handleRef.current?.serialize(); if (json) void flush(json).catch(() => {}) } }}>{uiText('excalidraw.action.retry')}</button><button onClick={() => void reloadDisk()}>{uiText('excalidraw.action.reload')}</button></div>}</>
+  const failureCard = loadFailure && <div className="excalidraw-load-error" role="alert">
+    <p>{loadFailure.message}</p>
+    {loadFailure.line !== undefined && <p>{uiText('excalidraw.error.line', { line: loadFailure.line })}</p>}
+    <div className="excalidraw-load-error-actions">
+      <button onClick={() => setLoadAttempt((attempt) => attempt + 1)}>{uiText('excalidraw.action.reload')}</button>
+      {loadFailure.text && <button aria-expanded={showText} onClick={() => setShowText((shown) => !shown)}>{uiText(showText ? 'excalidraw.action.hideText' : 'excalidraw.action.showText')}</button>}
+      <button onClick={() => api.files.openWithDefaultApp(relPath)}>{uiText('excalidraw.action.openDefault')}</button>
+    </div>
+    {showText && <pre className="excalidraw-load-error-text" tabIndex={0}>{loadFailure.text.split('\n').map((line, index) => <span key={index} className={index + 1 === loadFailure.line ? 'excalidraw-load-error-mark' : undefined}>{`${String(index + 1).padStart(4)}  ${line}\n`}</span>)}</pre>}
+  </div>
+  const noticeCard = notice && !error && !loadFailure && <div className="excalidraw-notice" role="status">{notice}<button onClick={() => setNotice('')}>{uiText('excalidraw.action.dismiss')}</button></div>
+  return <><div ref={hostRef} className="excalidraw-editor" data-native-history />{failureCard}{noticeCard}{error && !loadFailure && <div className="excalidraw-save-error" role="alert">{error}<button onClick={() => { if (mountedView) void executeDrawingViewCallback(sessionApi, mountedView, 'retry-save').catch(() => {}); else { const json = handleRef.current?.serialize(); if (json) void flush(json).catch(() => {}) } }}>{uiText('excalidraw.action.retry')}</button><button onClick={() => void reloadDisk()}>{uiText('excalidraw.action.reload')}</button></div>}</>
 }
 
 /** The file view: a live editor in a tab, a static preview where a note embeds the drawing (`embedded`). */

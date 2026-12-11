@@ -70,5 +70,11 @@
   "excalidraw.picker.cancelled": "Keine Zeichnung gewählt.",
   "excalidraw.link.invalidName": "„{{name}}“ ist kein gültiger Notizname.",
   "excalidraw.link.createFailed": "{{path}} konnte nicht erstellt werden.",
-  "excalidraw.link.notRealm": "Dieser Link führt nicht in den Realm."
+  "excalidraw.link.notRealm": "Dieser Link führt nicht in den Realm.",
+  "excalidraw.notice.dropped": "Elemente, die nicht gelesen werden konnten, wurden weggelassen ({{count}}). Die Datei bleibt unverändert, bis du die Zeichnung bearbeitest; beim Speichern wird sie dann ohne sie geschrieben.",
+  "excalidraw.error.line": "Ab Zeile {{line}} ist die Datei kein gültiges JSON mehr.",
+  "excalidraw.action.showText": "Text der Datei anzeigen",
+  "excalidraw.action.hideText": "Text ausblenden",
+  "excalidraw.action.openDefault": "In der Standard-App öffnen",
+  "excalidraw.action.dismiss": "OK"
 }

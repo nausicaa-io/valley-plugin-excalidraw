@@ -26,6 +26,8 @@ Because text and links are ordinary Markdown, `[[links]]` written in a drawing s
 
 A drawing opens where it was last looked at (scroll and zoom). The plugin keeps that in its own data folder (`views.json`, the 500 most recent drawings), so panning and zooming never change the drawing file. A drawing opened for the first time is fitted to its content: a small one centred at 100 %, a large one zoomed out down to 10 %.
 
+A drawing with some unreadable elements (an unknown shape type, a missing id, a coordinate that is not a number) opens with all the others, and a notice says how many were left out. The file stays as it is until you edit the drawing; the next save then writes it without them. A file that is not a drawing at all (broken or truncated JSON) does not open an editor: the tab says why and on which line the JSON breaks, shows the file's text on request with that line marked, opens it in the default app, or reads it again once fixed. It never offers to save a drawing that never loaded.
+
 ### Creating and embedding drawings
 
 | Command | Does |

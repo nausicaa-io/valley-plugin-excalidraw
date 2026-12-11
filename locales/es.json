@@ -70,5 +70,11 @@
   "excalidraw.picker.cancelled": "No se eligió ningún dibujo.",
   "excalidraw.link.invalidName": "«{{name}}» no es un nombre de nota válido.",
   "excalidraw.link.createFailed": "No se pudo crear {{path}}.",
-  "excalidraw.link.notRealm": "Este enlace no apunta al realm."
+  "excalidraw.link.notRealm": "Este enlace no apunta al realm.",
+  "excalidraw.notice.dropped": "Se omitieron los elementos que no se pudieron leer ({{count}}). El archivo no cambia hasta que edites el dibujo; al guardar se escribe sin ellos.",
+  "excalidraw.error.line": "El archivo deja de ser JSON válido en la línea {{line}}.",
+  "excalidraw.action.showText": "Mostrar el texto del archivo",
+  "excalidraw.action.hideText": "Ocultar el texto",
+  "excalidraw.action.openDefault": "Abrir en la app predeterminada",
+  "excalidraw.action.dismiss": "Aceptar"
 }

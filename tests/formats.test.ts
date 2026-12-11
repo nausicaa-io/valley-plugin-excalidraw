@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest'
-import { isDrawingPath, parseScene, readScene, writeScene } from '../src/formats'
+import { InvalidDrawingError, isDrawingPath, parseScene, readScene, readSceneReport, salvageScene, writeScene } from '../src/formats'
 import { createMockValleyApi } from '@valley/plugin-testkit'
 import { initRuntime } from '../src/runtime'
 import { readDrawing, updateDrawing } from '../src/commands'
@@ -83,6 +83,38 @@ describe('drawing file formats with the pinned Excalidraw codec', () => {
 
   it.each(['', '{}', 'null', '{"elements":false}', '{"elements":[null]}', '{"elements":[{}]}', '{"elements":[{"id":"broken","type":"unknown"}]}', '{"elements":[{"id":"broken","type":"rectangle","x":"bad"}]}', '{"elements":[],"files":[]}'])('rejects invalid JSON %j', (content) => {
     expect(() => parseScene(content)).toThrow('Invalid Excalidraw')
+  })
+
+  it('opens a drawing with some unreadable elements with the rest, counts what it left out and clears references to it', async () => {
+    const content = JSON.stringify({ type: 'excalidraw', elements: [
+      { id: 'box', type: 'rectangle', x: 0, y: 0, width: 10, height: 10, boundElements: [{ id: 'label', type: 'text' }, { id: 'gone', type: 'arrow' }] },
+      { id: 'label', type: 'text', x: 1, y: 1, width: 5, height: 5, containerId: 'box', frameId: 'lost-frame' },
+      { id: 'gone', type: 'arrow', x: 'wide', y: 0 },
+      { id: 'hex', type: 'hexagon', x: 0, y: 0 },
+      { type: 'text', x: 0, y: 0 },
+      null,
+      { id: 'link', type: 'arrow', x: 0, y: 0, startBinding: { elementId: 'box' }, endBinding: { elementId: 'hex' } }
+    ] })
+    const { scene: salvaged, dropped } = salvageScene(content)
+    const scene = salvaged as { elements: Array<Record<string, unknown>> }
+    expect(dropped).toBe(4)
+    expect(scene.elements.map((element) => element.id)).toEqual(['box', 'label', 'link'])
+    expect(scene.elements[0]).toMatchObject({ boundElements: [{ id: 'label', type: 'text' }] })
+    expect(scene.elements[1]).toMatchObject({ containerId: 'box', frameId: null })
+    expect(scene.elements[2]).toMatchObject({ startBinding: { elementId: 'box' }, endBinding: null })
+    expect(() => parseScene(content)).toThrow('Invalid Excalidraw')
+    await expect(readSceneReport('Broken.excalidraw', content)).resolves.toMatchObject({ dropped: 4 })
+    await expect(readScene('Broken.excalidraw', content)).resolves.toMatchObject({ elements: [{ id: 'box' }, { id: 'label' }, { id: 'link' }] })
+    expect(salvageScene('{"type":"excalidraw","elements":[]}').dropped).toBe(0)
+  })
+
+  it('names the line where a truncated drawing stops being JSON', () => {
+    const content = '{\n  "type": "excalidraw",\n  "elements": [\n    { "id": "a", "type": "text", "x"'
+    let caught: unknown
+    try { salvageScene(content) } catch (reason) { caught = reason }
+    expect(caught).toBeInstanceOf(InvalidDrawingError)
+    expect((caught as InvalidDrawingError).line).toBe(4)
+    expect(() => salvageScene('{"elements":false}')).toThrow('Invalid Excalidraw')
   })
 
   it.each(['<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h10"/></svg>', '<svg><metadata>broken</metadata>'])('rejects SVGs without a valid scene', async (svg) => {
