@@ -176,7 +176,9 @@ describe('where a drawing opens', () => {
     const scene = { elements: [
       { id: 'shape', type: 'rectangle', x: 0, y: 0, width: 100, height: 50 },
       { id: 'title', type: 'text', x: 0, y: -40, width: 80, height: 20, text: '# Pond plan', originalText: '# Pond plan' },
-      { id: 'intro', type: 'frame', name: 'Intro', x: 200, y: 0, width: 300, height: 200 }
+      { id: 'intro', type: 'frame', name: 'Intro', x: 200, y: 0, width: 300, height: 200 },
+      { id: 'linked', type: 'rectangle', x: 0, y: 300, width: 60, height: 60, link: '[[Fern#Leaves|the fern]]' },
+      { id: 'note', type: 'text', x: 100, y: 300, width: 80, height: 20, text: 'See\n[[Fern]]', originalText: 'See [[Fern]]' }
     ], appState: {}, files: {} }
     await mock.api.realm.writeFile('Board.excalidraw', JSON.stringify(scene))
     const handlers: ((anchor: unknown, target: { tabId?: string }) => boolean | Promise<boolean>)[] = []
@@ -193,6 +195,13 @@ describe('where a drawing opens', () => {
     expect(await jump('^frame=Intro')).toBe(true)
     expect(handle.revealElements).toHaveBeenLastCalledWith(['intro'])
     expect(await jump('^missing')).toBe(false)
+    // A backlink from this drawing shows the elements holding the link; one it no longer holds still opens the drawing.
+    expect(await handlers[0]({ type: 'markdown-line', line: 12, snippet: '[[Fern]]' }, {})).toBe(true)
+    expect(handle.revealElements).toHaveBeenLastCalledWith(['linked', 'note'])
+    vi.mocked(handle.revealElements).mockClear()
+    expect(await handlers[0]({ type: 'markdown-line', line: 1, snippet: '[[Moss]]' }, {})).toBe(true)
+    expect(await handlers[0]({ type: 'markdown-line', line: 1 }, {})).toBe(true)
+    expect(handle.revealElements).not.toHaveBeenCalled()
     expect(await handlers[0]({ type: 'none' }, {})).toBe(true)
     expect(await handlers[0]({ type: 'pdf-page', page: 2 }, {})).toBe(false)
     view.unmount()

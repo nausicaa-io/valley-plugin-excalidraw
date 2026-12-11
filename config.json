@@ -11,7 +11,15 @@
     },
     ".excalidraw": {
       "view": "excalidraw.editor",
-      "editable": true
+      "editable": true,
+      "links": {
+        "values": [
+          "elements[].link"
+        ],
+        "text": [
+          "elements[].originalText"
+        ]
+      }
     },
     ".excalidraw.json": {
       "view": "excalidraw.editor",

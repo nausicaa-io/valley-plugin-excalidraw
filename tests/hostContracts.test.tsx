@@ -19,8 +19,10 @@ const declared = { ...manifest, ...config } as unknown as ValleyPluginManifest
 afterEach(() => { document.head.querySelectorAll('style[id]').forEach((style) => style.remove()); delete document.documentElement.dataset.theme })
 
 describe('package host contracts', () => {
-  it('declares all drawing formats as editable and exposes matching Properties', () => {
-    expect(config.fileViews).toEqual(Object.fromEntries(['.excalidraw.md', '.excalidraw', '.excalidraw.json', '.excalidraw.svg'].map(extension => [extension, { view: 'excalidraw.editor', editable: true }])))
+  it('declares all drawing formats as editable, the JSON drawing\'s link fields, and matching Properties', () => {
+    // A JSON drawing's element links and text links enter the realm link index; a Markdown drawing links through its text.
+    const links = { '.excalidraw': { links: { values: ['elements[].link'], text: ['elements[].originalText'] } } } as Record<string, object>
+    expect(config.fileViews).toEqual(Object.fromEntries(['.excalidraw.md', '.excalidraw', '.excalidraw.json', '.excalidraw.svg'].map(extension => [extension, { view: 'excalidraw.editor', editable: true, ...links[extension] }])))
     const mock = createMockValleyApi({ manifest: declared })
     const dispose = plugin.register(mock.api)
     try {

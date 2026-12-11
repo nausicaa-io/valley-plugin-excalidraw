@@ -23,6 +23,20 @@ export function parseRealmLink(href: string): RealmLink | null {
   return target || fragment ? { target, fragment } : null
 }
 
+const WIKILINKS = /\[\[([^[\]\n]+)\]\]/g
+
+/** The elements linking `target` (a backlink names it as `[[Fern]]`): through their link, or a `[[…]]` in their text. */
+export function elementsLinking(elements: readonly { id: string; isDeleted?: boolean; link?: string | null; text?: string; originalText?: string }[], target: string): string[] {
+  const wanted = parseRealmLink(target)?.target.toLowerCase()
+  if (!wanted) return []
+  const links = (text: string): string[] => [...text.matchAll(WIKILINKS)].map((match) => `[[${match[1]}]]`)
+  const linksWanted = (href: string): boolean => parseRealmLink(href)?.target.toLowerCase() === wanted
+  return elements.filter((element) => !element.isDeleted && (
+    !!element.link && (element.link.includes('[[') ? links(element.link) : [element.link]).some(linksWanted)
+    || links(element.originalText ?? element.text ?? '').some(linksWanted)
+  )).map((element) => element.id)
+}
+
 /** How a link fragment travels to the file view: the same anchor a note link sends (`#^id` as heading `^id`). */
 export const fragmentAnchor = (fragment: string | null): JumpAnchor | undefined => fragment ? { type: 'markdown-heading', heading: fragment } : undefined
 

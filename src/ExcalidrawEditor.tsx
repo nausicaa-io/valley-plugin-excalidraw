@@ -18,7 +18,7 @@ import { DrawingEmbed } from './DrawingEmbed'
 import { realmEmbedView } from './RealmEmbed'
 import { noteDrawingEdited } from './recentDrawings'
 import { flushViews, rememberView, rememberedView } from './viewMemory'
-import { createLinkedNote, parseRealmLink, realmLinkDestination } from './links'
+import { createLinkedNote, elementsLinking, parseRealmLink, realmLinkDestination } from './links'
 import { parseSceneView, sceneForView } from './sceneView'
 import type { FileBaseline } from '@valley/plugin-sdk/types'
 import type { MountedPluginView, PluginEditorSnapshot } from '@valley/plugin-sdk'
@@ -464,6 +464,12 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       offJump = onFileJump?.call(sessionApi.workspace, relPath, (anchor, target) => {
         if (disposed || target.tabId && mountedView?.tabId && target.tabId !== mountedView.tabId) return false
         if (anchor.type === 'none') return true
+        // A backlink from this drawing names the link it holds: show the elements holding it, or just the drawing.
+        if (anchor.type === 'markdown-line') {
+          const json = anchor.snippet ? handle.serialize() : null, ids = json ? elementsLinking(parseScene(json).elements as Parameters<typeof elementsLinking>[0], anchor.snippet!) : []
+          if (ids.length) handle.revealElements?.(ids)
+          return true
+        }
         if (anchor.type !== 'markdown-heading') return false
         const json = handle.serialize(), part = json ? sceneForView(parseScene(json), parseSceneView(anchor.heading)) : null
         return !!part?.found && part.focusIds.length > 0 && (handle.revealElements?.(part.focusIds) ?? false)

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createMockValleyApi } from '@valley/plugin-testkit'
 import { initRuntime } from '../src/runtime'
-import { createLinkedNote, fragmentAnchor, parseRealmLink, realmLinkDestination } from '../src/links'
+import { createLinkedNote, elementsLinking, fragmentAnchor, parseRealmLink, realmLinkDestination } from '../src/links'
 
 describe('realm links on drawing elements', () => {
   it('reads wikilinks with anchors and aliases, bare paths, and leaves external addresses alone', () => {
@@ -14,6 +14,22 @@ describe('realm links on drawing elements', () => {
     for (const external of ['https://example.test/#x', 'mailto:someone@example.test', 'valley://open', '', '[[#]]']) expect(parseRealmLink(external)).toBeNull()
     expect(fragmentAnchor('^id')).toEqual({ type: 'markdown-heading', heading: '^id' })
     expect(fragmentAnchor(null)).toBeUndefined()
+  })
+
+  it('finds the elements linking a target through their link or the links in their text', () => {
+    const elements = [
+      { id: 'a', link: '[[Fern#Leaves|the fern]]' },
+      { id: 'b', link: 'Survey/Fern.md' },
+      { id: 'c', link: 'https://example.test/Fern' },
+      { id: 'd', text: 'See\n[[Fern]]', originalText: 'See [[fern]] and [[Moss]]' },
+      { id: 'e', link: '[[Fern]]', isDeleted: true },
+      { id: 'f', link: null, text: 'Fern' }
+    ]
+    expect(elementsLinking(elements, '[[Fern]]')).toEqual(['a', 'd'])
+    expect(elementsLinking(elements, '[[Survey/Fern.md]]')).toEqual(['b'])
+    expect(elementsLinking(elements, 'Moss')).toEqual(['d'])
+    expect(elementsLinking(elements, '')).toEqual([])
+    expect(elementsLinking(elements, 'https://example.test/Fern')).toEqual([])
   })
 
   it('resolves a target, keeps a fragment for this drawing, and names what is missing', () => {
