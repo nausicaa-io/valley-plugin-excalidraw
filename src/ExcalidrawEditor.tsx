@@ -351,7 +351,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       observe()
       if (!retained && initialRevision !== fileRevisionRef.current) await refreshExternalRef.current()
       if (disposed) return
-      let viewSource = '', viewSequence = 0
+      let viewSource = '', viewScene = '', viewSequence = 0
       const active = (): void => { if (!live.current || disposed || fenced.current || sessionApi !== api) throw new Error(uiText('excalidraw.error.changed')) }
       const persistence = async () => {
         active()
@@ -364,9 +364,11 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         get: () => {
           active()
           const revision = handle.serialize(); if (!revision) throw new Error(uiText('excalidraw.error.loading'))
-          const view = handle.getView(), source = JSON.stringify([revision, view, errorRef.current, uncertain.current])
-          if (source !== viewSource) { viewSource = source; viewSequence++ }
-          return { revision, scene: JSON.parse(revision) as RawScene, view, error: errorRef.current, sceneRevision: editorSnapshot().revision, viewRevision: `excalidraw-view:${mountedView?.mountId ?? relPath}:${mountedView?.generation ?? 0}:${viewSequence}`, ready: !saving.current && !uncertain.current, uncertain: uncertain.current, blocked: Boolean(fenced.current || controlling.current) }
+          // The scene is parsed only when a caller reads it: view and selection snapshots of a large drawing never pay for it.
+          const view = handle.getView(), source = JSON.stringify([view, errorRef.current, uncertain.current])
+          if (source !== viewSource || revision !== viewScene) { viewSource = source; viewScene = revision; viewSequence++ }
+          let scene: RawScene | undefined
+          return { revision, get scene() { return scene ??= JSON.parse(revision) as RawScene }, view, error: errorRef.current, sceneRevision: editorSnapshot().revision, viewRevision: `excalidraw-view:${mountedView?.mountId ?? relPath}:${mountedView?.generation ?? 0}:${viewSequence}`, ready: !saving.current && !uncertain.current, uncertain: uncertain.current, blocked: Boolean(fenced.current || controlling.current) }
         },
         restore: (view) => { if (!live.current || disposed || fenced.current) throw new Error(uiText('excalidraw.error.changed')); handle.restoreView(view) },
         controls: handle.controls ? () => { active(); return handle.controls!() } : undefined,

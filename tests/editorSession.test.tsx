@@ -389,6 +389,28 @@ describe('guarded drawing editor session', () => {
     expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
   })
 
+  it('reads the view without parsing the scene and moves its revisions only on a view or scene change', async () => {
+    setup()
+    render(<ExcalidrawEditor relPath="Board.excalidraw" />)
+    await waitFor(() => expect(drawingSession('Board.excalidraw')).toBeDefined())
+    const session = drawingSession('Board.excalidraw')!
+    const parse = vi.spyOn(JSON, 'parse')
+    const first = session.get(), again = session.get()
+    expect(first.view).toEqual(view)
+    expect(parse).not.toHaveBeenCalled()
+    expect(again.viewRevision).toBe(first.viewRevision)
+    expect(first.scene).toEqual(live)
+    expect(first.scene).toBe(first.scene)
+    expect(parse).toHaveBeenCalledTimes(1)
+    parse.mockRestore()
+    act(() => { live = { ...live, appState: { viewBackgroundColor: '#123456' } } })
+    const edited = session.get()
+    expect(edited.viewRevision).not.toBe(first.viewRevision)
+    expect(edited.scene).toEqual(live)
+    view = { ...view, zoom: 2 }
+    expect(session.get().viewRevision).not.toBe(edited.viewRevision)
+  })
+
   it('scopes external reloads and coalesces a revision burst before updating the scene', async () => {
     const mock = setup()
     render(<ExcalidrawEditor relPath="Board.excalidraw" />)
