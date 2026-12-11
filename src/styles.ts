@@ -166,6 +166,14 @@ body .excalidraw-tooltip--visible { animation: excalidraw-tooltip-in 140ms ease-
   cursor: pointer;
   outline: none;
 }
+.excalidraw-embed { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: var(--space-2, 8px); box-sizing: border-box; cursor: pointer; outline: none; }
+.excalidraw-embed[data-align="left"] { justify-content: flex-start; }
+.excalidraw-embed[data-align="right"] { justify-content: flex-end; }
+.excalidraw-embed:hover, .excalidraw-embed:focus-visible { background: var(--hover-bg, rgba(128,128,128,.06)); }
+.excalidraw-embed .excalidraw-fence-preview { width: 100%; height: 100%; }
+.excalidraw-embed[data-align="left"] .excalidraw-fence-preview { justify-content: flex-start; }
+.excalidraw-embed[data-align="right"] .excalidraw-fence-preview { justify-content: flex-end; }
+.excalidraw-embed svg { display: block; max-width: 100%; height: 100%; }
 .excalidraw-fence-inner:hover { background: var(--hover-bg, rgba(128,128,128,.06)); }
 .excalidraw-fence-preview { width: 100%; height: 100%; align-items: center; justify-content: center; }
 .excalidraw-fence-preview:not([hidden]) { display: flex; }

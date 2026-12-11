@@ -12,6 +12,7 @@ import { React, api } from './runtime'
 import type { FC } from 'react'
 import { mountEditor, type EditorHandle, type RawScene } from './island'
 import { parseScene, readScene, writeScene } from './formats'
+import { DrawingEmbed } from './DrawingEmbed'
 import type { FileBaseline } from '@valley/plugin-sdk/types'
 import type { MountedPluginView, PluginEditorSnapshot } from '@valley/plugin-sdk'
 import { acceptsNativeDrawingRequest, executeNativeDrawingRequest, executeDrawingViewCallback } from './actions'
@@ -465,6 +466,9 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
   return <><div ref={hostRef} className="excalidraw-editor" data-native-history />{error && <div className="excalidraw-save-error" role="alert">{error}<button onClick={() => { if (mountedView) void executeDrawingViewCallback(sessionApi, mountedView, 'retry-save').catch(() => {}); else { const json = handleRef.current?.serialize(); if (json) void flush(json).catch(() => {}) } }}>{uiText('excalidraw.action.retry')}</button><button onClick={() => void reloadDisk()}>{uiText('excalidraw.action.reload')}</button></div>}</>
 }
 
-const ExcalidrawEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = ({ relPath, mountedView }) => <DrawingEditor key={relPath} relPath={relPath} mountedView={mountedView} />
+/** The file view: a live editor in a tab, a static preview where a note embeds the drawing (`embedded`). */
+const ExcalidrawEditor: FC<{ relPath: string; mountedView?: MountedPluginView; embedded?: boolean; viewName?: string; embedOptions?: readonly string[] }> = ({ relPath, mountedView, embedded, viewName, embedOptions }) => embedded
+  ? <DrawingEmbed key={relPath} relPath={relPath} viewName={viewName} embedOptions={embedOptions} />
+  : <DrawingEditor key={relPath} relPath={relPath} mountedView={mountedView} />
 
 export default ExcalidrawEditor

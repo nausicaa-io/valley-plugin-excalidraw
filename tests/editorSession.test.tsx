@@ -108,6 +108,57 @@ function setup() {
   return mock
 }
 
+describe('drawing embedded in a note', () => {
+  async function mountEmbed(props: { viewName?: string; embedOptions?: readonly string[] }, content?: string) {
+    const mock = setup()
+    if (content) await mock.api.realm.writeFile('Board.excalidraw', content)
+    let reveal = () => {}
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) { reveal = () => callback([{ isIntersecting: true }]) }
+      observe() {}
+      disconnect() {}
+    })
+    const unregister = registerExcalidrawFence()
+    const mounted = render(<ExcalidrawEditor relPath="Board.excalidraw" embedded {...props} />)
+    await act(async () => { reveal() })
+    return { mock, mounted, dispose: () => { mounted.unmount(); unregister(); vi.unstubAllGlobals() } }
+  }
+
+  it('shows a static preview instead of a live editor and opens the drawing on click', async () => {
+    island.mount.mockClear()
+    island.preview.mockReset().mockImplementation(async () => document.createElementNS('http://www.w3.org/2000/svg', 'svg'))
+    const { mock, mounted, dispose } = await mountEmbed({})
+    try {
+      await waitFor(() => expect(mounted.container.querySelector('.excalidraw-embed svg')).not.toBeNull())
+      expect(island.mount).not.toHaveBeenCalled()
+      expect(island.preview).toHaveBeenCalledTimes(1)
+      expect(island.preview.mock.calls[0][5]).toBeUndefined()
+      fireEvent.keyDown(mounted.container.querySelector('.excalidraw-embed')!, { key: 'Enter' })
+      expect(mock.api.workspace.openFile).toHaveBeenCalledWith('Board.excalidraw', undefined, { newTab: false })
+    } finally { dispose() }
+  })
+
+  it('renders only the named part and honours the size and alignment options', async () => {
+    const scene = { elements: [
+      { id: 'frame', type: 'frame', name: 'Intro', x: 0, y: 0, width: 200, height: 200 },
+      { id: 'inside', type: 'rectangle', frameId: 'frame', x: 10, y: 10, width: 20, height: 20 },
+      { id: 'outside', type: 'ellipse', x: 900, y: 900, width: 20, height: 20 }
+    ], appState: {}, files: {} }
+    island.preview.mockReset().mockImplementation(async () => document.createElementNS('http://www.w3.org/2000/svg', 'svg'))
+    const { mounted, dispose } = await mountEmbed({ viewName: '^clippedframe=Intro,padding=0', embedOptions: ['320', 'left'] }, JSON.stringify(scene))
+    try {
+      await waitFor(() => expect(mounted.container.querySelector('.excalidraw-embed svg')).not.toBeNull())
+      const [rendered, , , , , options] = island.preview.mock.calls[0]
+      expect((rendered as RawScene).elements!.map((element) => (element as { id: string }).id)).toEqual(['frame', 'inside'])
+      expect(options).toEqual({ padding: 0, exportingFrameId: 'frame' })
+      const embed = mounted.container.querySelector('.excalidraw-embed') as HTMLElement
+      expect(embed.dataset.align).toBe('left')
+      expect((embed.querySelector('.excalidraw-fence-preview') as HTMLElement).style.maxWidth).toBe('320px')
+      expect(embed.querySelector('svg')!.getAttribute('preserveAspectRatio')).toBe('xMinYMid meet')
+    } finally { dispose() }
+  })
+})
+
 describe('guarded drawing editor session', () => {
   it.each(['.excalidraw', '.excalidraw.json', '.excalidraw.svg'])('preserves %s on open and saves edits in its original format', async (extension) => {
     const path = `Board${extension}`

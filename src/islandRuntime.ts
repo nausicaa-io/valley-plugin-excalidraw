@@ -247,16 +247,26 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
  * Render a scene to a static, read-only SVG (for the ```excalidraw``` embed) — no
  * React root, so note embeds stay cheap. Returns null on an empty/invalid scene.
  */
-export async function renderPreviewSvg(scene: RawScene, darkMode = false, active = () => true): Promise<SVGSVGElement | null> {
+export interface PreviewOptions {
+  /** Scene padding around the exported elements (Excalidraw's default is 10). */
+  padding?: number
+  /** Clip the export to this frame. */
+  exportingFrameId?: string | null
+}
+
+export async function renderPreviewSvg(scene: RawScene, darkMode = false, active = () => true, options: PreviewOptions = {}): Promise<SVGSVGElement | null> {
   ensureAssetPath()
   const elements = scene.elements ?? []
   if (!Array.isArray(elements) || elements.length === 0) return null
   const { exportToSvg } = await loadLib()
   if (!active()) throw new Error('Drawing preview is no longer active')
+  const exportingFrame = options.exportingFrameId ? (elements as { id?: unknown }[]).find((element) => element?.id === options.exportingFrameId) ?? null : null
   const svg = await exportToSvg({
     elements,
     appState: { ...(scene.appState ?? {}), exportBackground: false, exportWithDarkMode: darkMode },
-    files: scene.files ?? null
+    files: scene.files ?? null,
+    ...(options.padding !== undefined ? { exportPadding: options.padding } : {}),
+    ...(exportingFrame ? { exportingFrame } : {})
   } as Parameters<typeof exportToSvg>[0])
   return svg
 }

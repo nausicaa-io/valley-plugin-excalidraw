@@ -1,6 +1,6 @@
 # Excalidraw
 
-Excalidraw whiteboard for Markdown drawings (.excalidraw.md), .excalidraw, .excalidraw.json and editable .excalidraw.svg files: freehand drawing, shapes, arrows and text on an infinite canvas. Embed drawings in notes with an excalidraw code block, and link elements to notes with [[wikilinks]].
+Excalidraw whiteboard for Markdown drawings (.excalidraw.md), .excalidraw, .excalidraw.json and editable .excalidraw.svg files: freehand drawing, shapes, arrows and text on an infinite canvas. Embed drawings, or one frame, group or area of a drawing, in notes as images (`![[Sketch.excalidraw#^frame=Intro|400]]` or an excalidraw code block), and link elements to notes with [[wikilinks]].
 
 This repository owns the plugin’s interface, behavior, dependencies, schemas, tests, translations, and compiled releases. It uses Valley manifest API 5 and the injected SDK 6.
 
@@ -21,6 +21,25 @@ A Markdown drawing is a note that carries a drawing, in the common Markdown draw
 - the scene itself in a hidden `%%` block under `## Drawing`, as `compressed-json` (LZ-string Base64 in lines of 256 characters) or readable `json`.
 
 Because text and links are ordinary Markdown, `[[links]]` written in a drawing show up as backlinks, in the graph and in search. Edits made to the Text Elements section in a Markdown editor win over the scene data the next time the drawing opens (an `## Element Links` section with `id: link` lines is read too). Images listed under Embedded Files are loaded from the realm through the plugin's backend (`realm.readDataUrl`; realm-relative image paths only, at most 32 MB); a missing image keeps its place as a placeholder and its reference. Pasted images stay inside the scene data. An empty file, or one with only frontmatter, opens as an empty drawing; any other note without drawing data is refused rather than overwritten.
+
+### Embedding drawings in notes
+
+`![[Sketch.excalidraw]]` (any of the four formats) shows the drawing as a static image inside the note: no second editor, no autosave, and it follows the drawing as it changes. A click, or Enter on the focused image, opens the drawing (Cmd/Ctrl-click in a new tab). The ```` ```excalidraw ```` code block renders the same image (`file: [[Sketch]]`, `height: 400`).
+
+Options after `|` size and place the image: a number (`|400`) or `WxH` (`|600x300`) caps the width, the height comes from the note's embed size; `left`, `center` (default) and `right` align it (`left-wrap` and `right-wrap` are read as `left` and `right`).
+
+The part after `#` shows only part of a drawing, in embeds, the code block's `file:` and links:
+
+| Anchor | Shows |
+| --- | --- |
+| `#^elementId` | the element with its label |
+| `#^group=elementId` | the element's outermost group |
+| `#^area=elementId` | everything overlapping the element's box |
+| `#^frame=frameId` or `#^frame=Frame name` | the frame and its contents |
+| `#^clippedframe=…` | the frame, its contents clipped to it |
+| `#Heading` | a text element that starts with `# Heading` |
+
+Each may end in `,padding=N` (pixels around the part, default 10). An anchor that names nothing shows the whole drawing.
 
 ### Settings
 

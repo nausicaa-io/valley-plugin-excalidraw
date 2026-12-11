@@ -2,7 +2,7 @@
  * ```excalidraw``` code block — embed a drawing inside a note.
  *
  *   ```excalidraw
- *   file: [[My Sketch]]     → the drawing to show (wikilink or realm path)
+ *   file: [[My Sketch]]     → the drawing to show (wikilink or realm path; `#^frame=…` shows a part)
  *   height: 400             → optional embed height (px)
  *   ```
  *
@@ -19,25 +19,41 @@ import { createDrawingPreviews, type DrawingPreviews } from './previews'
 import { uiText } from './localization'
 import { isDrawingPath } from './formats'
 
-/** Resolve the `file:` ref (wikilink or path) to a realm-relative `.excalidraw` path. */
-function resolveTarget(ref: string, sessionApi: ValleyPluginApi): string | null {
-  const bare = ref.replace(/^\[\[/, '').replace(/\]\]$/, '').trim()
-  if (!bare) return null
+/** Resolve the `file:` ref (wikilink or path, optionally `#^frame=…` and a `|alias`) to a realm drawing path and view. */
+export function resolveTarget(ref: string, sessionApi: ValleyPluginApi): { target: string | null; view: string } {
+  const inner = ref.replace(/^!?\[\[/, '').replace(/\]\]$/, '').split('|')[0].trim()
+  const hash = inner.indexOf('#')
+  const bare = (hash < 0 ? inner : inner.slice(0, hash)).trim()
+  const view = hash < 0 ? '' : inner.slice(hash + 1).trim()
+  if (!bare) return { target: null, view }
   const path = sessionApi.workspace.resolveWikilink(bare) ?? bare
-  return isDrawingPath(path) ? path : null
+  return { target: isDrawingPath(path) ? path : null, view }
 }
 
-const ExcalidrawFence: FC<{ code: string; previews: DrawingPreviews; sessionApi: ValleyPluginApi }> = ({ code, previews, sessionApi }) => {
+export interface DrawingPreviewProps {
+  /** Realm path of the drawing; null when the reference resolves to nothing. */
+  target: string | null
+  /** The reference as written, for the "not found" hint. */
+  reference: string
+  /** Part of the drawing to show (`^frame=…`, see sceneView.ts). */
+  view?: string
+  previews: DrawingPreviews
+  sessionApi: ValleyPluginApi
+  className: string
+  /** `left`, `center` (default) or `right`. */
+  align?: 'left' | 'center' | 'right'
+  /** Largest width of the image in pixels. */
+  maxWidth?: number
+}
+
+/** A static SVG of a drawing (or part of one), rendered once visible; click or Enter opens the drawing. */
+export const DrawingPreview: FC<DrawingPreviewProps> = ({ target, reference, view = '', previews, sessionApi, className, align = 'center', maxWidth }) => {
   const hostRef = React.useRef<HTMLDivElement>(null)
   const previewRef = React.useRef<HTMLDivElement>(null)
   const [visible, setVisible] = React.useState(false)
   const [darkMode, setDarkMode] = React.useState(false)
   const [state, setState] = React.useState<'loading' | 'ready' | 'empty' | 'missing' | 'error'>('loading')
   const [revision, invalidate] = React.useReducer((value: number) => value + 1, 0)
-
-  const params = parseFenceParams(code)
-  const ref = fenceValue(params, 'file', 'of', 'drawing') ?? ''
-  const target = resolveTarget(ref, sessionApi)
 
   React.useEffect(() => {
     const host = hostRef.current
@@ -78,12 +94,13 @@ const ExcalidrawFence: FC<{ code: string; previews: DrawingPreviews; sessionApi:
       setState('missing')
       return
     }
-    const request = previews.acquire(target, darkMode, preview.ownerDocument, invalidate)
+    const request = previews.acquire(target, darkMode, preview.ownerDocument, invalidate, view)
     void request.load().then((svg) => {
       if (cancelled) return
       if (svg) {
         svg.style.maxWidth = '100%'
         svg.style.height = '100%'
+        if (align !== 'center') svg.setAttribute('preserveAspectRatio', `${align === 'left' ? 'xMin' : 'xMax'}YMid meet`)
         preview.appendChild(svg)
         setState('ready')
       } else {
@@ -95,7 +112,7 @@ const ExcalidrawFence: FC<{ code: string; previews: DrawingPreviews; sessionApi:
       request.release()
       preview.replaceChildren()
     }
-  }, [visible, target, darkMode, revision, previews])
+  }, [visible, target, view, darkMode, revision, previews, align])
 
   const onOpen = React.useCallback((e?: React.MouseEvent | React.KeyboardEvent) => {
     if (target) sessionApi.workspace.openFile(target, undefined, { newTab: e ? sessionApi.ui.hasModKey(e) : false })
@@ -103,7 +120,7 @@ const ExcalidrawFence: FC<{ code: string; previews: DrawingPreviews; sessionApi:
 
   const hint =
     state === 'missing'
-      ? uiText('auto.ec4a540b3f68', { p0: ref || uiText('auto.3c6b183d348f') })
+      ? uiText('auto.ec4a540b3f68', { p0: reference || uiText('auto.3c6b183d348f') })
       : state === 'error'
         ? uiText('excalidraw.error.preview')
         : state === 'empty'
@@ -115,7 +132,8 @@ const ExcalidrawFence: FC<{ code: string; previews: DrawingPreviews; sessionApi:
   return (
     <div
       ref={hostRef}
-      className="excalidraw-fence-inner"
+      className={className}
+      data-align={align}
       role="button"
       tabIndex={0}
       title={target ? uiText('auto.19295522fe5c', { p0: target }) : undefined}
@@ -124,16 +142,28 @@ const ExcalidrawFence: FC<{ code: string; previews: DrawingPreviews; sessionApi:
         if (e.key === 'Enter' || e.key === ' ') onOpen(e)
       }}
     >
-      <div ref={previewRef} className="excalidraw-fence-preview" hidden={state !== 'ready'} />
+      <div ref={previewRef} className="excalidraw-fence-preview" hidden={state !== 'ready'} style={maxWidth ? { maxWidth: `${maxWidth}px` } : undefined} />
       {state !== 'ready' ? <div className="excalidraw-fence-hint">{hint}</div> : null}
     </div>
   )
 }
 
+const ExcalidrawFence: FC<{ code: string; previews: DrawingPreviews; sessionApi: ValleyPluginApi }> = ({ code, previews, sessionApi }) => {
+  const params = parseFenceParams(code)
+  const ref = fenceValue(params, 'file', 'of', 'drawing') ?? ''
+  const { target, view } = resolveTarget(ref, sessionApi)
+  return <DrawingPreview target={target} reference={ref} view={view} previews={previews} sessionApi={sessionApi} className="excalidraw-fence-inner" />
+}
+
+let shared: DrawingPreviews | null = null
+/** The preview cache the fence registered, shared with drawing embeds. */
+export function drawingPreviews(): DrawingPreviews | null { return shared }
+
 /** Register the ```excalidraw``` fence; returns the unregister fn. */
 export function registerExcalidrawFence(): () => void {
   const sessionApi = api
-  const previews = createDrawingPreviews(sessionApi, (scene, dark, owner, active) => renderPreviewSvg(scene, dark, owner, active, sessionApi))
+  const previews = createDrawingPreviews(sessionApi, (scene, dark, owner, active, options) => renderPreviewSvg(scene, dark, owner, active, sessionApi, options))
+  shared = previews
   const unregister = sessionApi.markdown.registerCodeBlockRenderer('excalidraw', (code, el, ctx) => {
     void ctx
     el.classList.add('excalidraw-fence')
@@ -142,5 +172,5 @@ export function registerExcalidrawFence(): () => void {
     el.style.height = `${height}px`
     return sessionApi.ui.renderReact(el, <ExcalidrawFence code={code} previews={previews} sessionApi={sessionApi} />)
   }, { examples: codeBlockExamples.excalidraw })
-  return () => { unregister(); previews.dispose() }
+  return () => { unregister(); if (shared === previews) shared = null; previews.dispose() }
 }

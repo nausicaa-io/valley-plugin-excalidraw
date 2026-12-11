@@ -1,6 +1,8 @@
 import type { ValleyPluginApi } from '@valley/plugin-sdk'
 import type { RawScene } from './sceneSerialization'
 import { readScene } from './formats'
+import { parseSceneView, sceneForView } from './sceneView'
+import type { PreviewOptions } from './islandRuntime'
 
 const RETAINED_BYTES = 16 * 1024 * 1024
 const RETAINED_ENTRIES = 32
@@ -49,10 +51,10 @@ function createQueue() {
 }
 
 export function createDrawingPreviews(api: ValleyPluginApi,
-  render: (scene: RawScene, dark: boolean, owner: Document, active: () => boolean) => Promise<SVGSVGElement | null>) {
+  render: (scene: RawScene, dark: boolean, owner: Document, active: () => boolean, options?: PreviewOptions) => Promise<SVGSVGElement | null>) {
   type FileState = { revision: number; listeners: Set<() => void>; pending?: Promise<string | null>; content?: string | null; bytes: number }
-  type Preview = { content: string; svgFormat: boolean; dark: boolean; bytes: number; svg: SVGSVGElement | null }
-  type Export = { content: string; svgFormat: boolean; dark: boolean; owner: Document; clients: Set<() => boolean>; pending: Promise<SVGSVGElement | null> }
+  type Preview = { content: string; svgFormat: boolean; dark: boolean; view: string; bytes: number; svg: SVGSVGElement | null }
+  type Export = { content: string; svgFormat: boolean; dark: boolean; view: string; owner: Document; clients: Set<() => boolean>; pending: Promise<SVGSVGElement | null> }
   const files = new Map<string, FileState>()
   const retained = new Map<string, FileState>()
   const previews: Preview[] = []
@@ -105,14 +107,14 @@ export function createDrawingPreviews(api: ValleyPluginApi,
     void pending.then(settled, settled)
     return pending
   }
-  const renderContent = (path: string, content: string, dark: boolean, owner: Document, active: () => boolean): Promise<SVGSVGElement | null> => {
+  const renderContent = (path: string, content: string, dark: boolean, owner: Document, active: () => boolean, view: string): Promise<SVGSVGElement | null> => {
     const svgFormat = path.toLowerCase().endsWith('.excalidraw.svg')
-    const cachedIndex = previews.findIndex((entry) => entry.content === content && entry.svgFormat === svgFormat && entry.dark === dark)
+    const cachedIndex = previews.findIndex((entry) => entry.content === content && entry.svgFormat === svgFormat && entry.dark === dark && entry.view === view)
     if (cachedIndex >= 0) {
       const [cached] = previews.splice(cachedIndex, 1); previews.push(cached)
       return Promise.resolve(cached.svg)
     }
-    let task = exports.find((entry) => entry.content === content && entry.svgFormat === svgFormat && entry.dark === dark && entry.owner === owner)
+    let task = exports.find((entry) => entry.content === content && entry.svgFormat === svgFormat && entry.dark === dark && entry.view === view && entry.owner === owner)
     if (!task) {
       const clients = new Set<() => boolean>()
       const valid = () => !disposed && [...clients].some((check) => check())
@@ -120,17 +122,19 @@ export function createDrawingPreviews(api: ValleyPluginApi,
       const pending = renders.run(content.length * 2, valid, async () => {
         const scene = await readScene(path, content, owner, api)
         if (!valid()) throw new Error(RETIRED)
-        const svg = await render(scene, dark, owner, valid)
+        const spec = parseSceneView(view)
+        const part = spec ? sceneForView(scene, spec) : null
+        const svg = part ? await render(part.scene, dark, owner, valid, { padding: part.padding, exportingFrameId: part.exportingFrameId }) : await render(scene, dark, owner, valid)
         if (!valid()) throw new Error(RETIRED)
         const size = content.length * 2 + (svg?.outerHTML.length ?? 0) * 2
         if (size <= RETAINED_BYTES) {
           cacheDocument ??= owner.implementation.createDocument('http://www.w3.org/2000/svg', 'svg', null)
           const template = svg ? cacheDocument.importNode(svg, true) : null
-          previews.push({ content, svgFormat, dark, svg: template, bytes: size }); retainedBytes += size; trim()
+          previews.push({ content, svgFormat, dark, view, svg: template, bytes: size }); retainedBytes += size; trim()
         }
         return svg
       })
-      task = { content, svgFormat, dark, owner, clients, pending }
+      task = { content, svgFormat, dark, view, owner, clients, pending }
       exports.push(task)
       const settled = () => { const index = exports.indexOf(task!); if (index >= 0) exports.splice(index, 1); clients.clear() }
       void pending.then(settled, settled)
@@ -148,7 +152,8 @@ export function createDrawingPreviews(api: ValleyPluginApi,
     }
   })
   return {
-    acquire(path: string, dark: boolean, owner: Document, changed: () => void) {
+    /** `view` names a part of the drawing (`^frame=…`, see sceneView.ts); '' renders all of it. */
+    acquire(path: string, dark: boolean, owner: Document, changed: () => void, view = '') {
       if (disposed) throw new Error(RETIRED)
       const file = files.get(path) ?? { revision: 0, listeners: new Set(), bytes: 0 }
       files.set(path, file)
@@ -163,7 +168,7 @@ export function createDrawingPreviews(api: ValleyPluginApi,
           const content = await readFile(path, file)
           if (!active()) throw new Error(RETIRED)
           if (content === null) throw new Error('Drawing file no longer exists')
-          const svg = await renderContent(path, content, dark, owner, active)
+          const svg = await renderContent(path, content, dark, owner, active, view)
           if (!active()) throw new Error(RETIRED)
           return svg ? owner.importNode(svg, true) : null
         },
