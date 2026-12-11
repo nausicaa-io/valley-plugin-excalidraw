@@ -94,6 +94,40 @@ describe('drawing island serialization lifecycle', () => {
     handle.unmount()
     host.remove()
   })
+  it('settles `loaded` once the scene has loaded, and holds a view asked for earlier until then so the load does not undo it', async () => {
+    const elements = [{ id: 'far', type: 'rectangle', x: 4000, y: 3000, width: 100, height: 50 }]
+    let state: Record<string, unknown> = { isLoading: true, width: 800, height: 600, scrollX: 0, scrollY: 0, zoom: { value: 1 }, selectedElementIds: {}, viewModeEnabled: false }
+    library.api = {
+      getSceneElements: () => elements, getAppState: () => state, getFiles: () => ({}),
+      updateScene: vi.fn((scene) => { state = { ...state, ...scene.appState } }),
+      scrollToContent: vi.fn(() => { state = { ...state, scrollX: -3650, scrollY: -2725 } })
+    }
+    library.serialize.mockReset().mockReturnValue('{}')
+    const host = document.createElement('div')
+    document.body.append(host)
+    let handle!: Awaited<ReturnType<typeof mountEditor>>
+    await act(async () => { handle = await mountEditor(host, { initialData: { elements }, onChange: vi.fn(), onLinkOpen: vi.fn() }) })
+    let loaded = false
+    void handle.loaded!.then(() => { loaded = true })
+    handle.restoreView({ zoom: 0.5 })
+    handle.fitToContent()
+    expect(library.api.updateScene).not.toHaveBeenCalled()
+    expect(library.api.scrollToContent).not.toHaveBeenCalled()
+    // Excalidraw finishes loading its initial data and reports the change.
+    state = { ...state, isLoading: false }
+    await act(async () => { library.props.onChange(elements, state, {}); await handle.loaded })
+    expect(loaded).toBe(true)
+    expect(handle.getView().zoom).toBe(0.5)
+    expect(library.api.scrollToContent).toHaveBeenCalledOnce()
+    expect(handle.revealElements(['far'])).toBe(true)
+    expect(handle.getView().selectedIds).toEqual(['far'])
+    expect(library.api.scrollToContent).toHaveBeenCalledTimes(2)
+    expect(handle.revealElements(['gone'])).toBe(false)
+    handle.unmount()
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1)) })
+    host.remove()
+  })
+
   it('reports the native stats and grid toggles through control values and revisions', async () => {
     let state = { activeTool: { type: 'selection', locked: false }, penMode: false, openMenu: null, openDialog: null, openSidebar: null, selectedElementIds: {}, scrollX: 0, scrollY: 0, zoom: { value: 1 }, viewModeEnabled: false, gridSize: 20, gridModeEnabled: true, stats: { open: true, panels: 3 } }
     const native = { state: () => state, history: () => ({ undo: false, redo: false }), actions: () => [], receipt: () => null, forms: () => ({}) }

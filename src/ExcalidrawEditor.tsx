@@ -25,6 +25,8 @@ import { uiText } from './localization'
 import { adoptDrawingDraft, claimDrawingDraftOwner, drawingDraft, saveDrawingDraft, registerDrawingSession, pendingDrawingView, notifyDrawing, subscribeDrawing } from './session'
 
 const AUTOSAVE_MS = 600
+/** A scene that never reports its load (a broken frame) still gets its view and jumps after this long. */
+const SCENE_LOAD_WAIT_MS = 10_000
 /** `api.workspace.onFileJump` (SDK 8.19); an older host has none and links open the drawing without its part. */
 type FileJumpRegistration = (relPath: string, handler: (anchor: JumpAnchor, target: { tabId?: string }) => boolean | Promise<boolean>) => () => void
 let editorInstances = 0
@@ -365,6 +367,13 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
           } finally { pendingJson.current = null; if (beforeWrite) host.inert = inert; else handle.restoreView({ readOnly: false }); notifyDrawing() }
         }
       }, mountedView, sessionApi)
+      // The view, a fit and jumps act on the loaded scene; before that Excalidraw's own load would undo them.
+      if (handle.loaded) {
+        let timer: number | undefined
+        await Promise.race([handle.loaded, new Promise<void>((resolve) => { timer = window.setTimeout(resolve, SCENE_LOAD_WAIT_MS) })])
+        window.clearTimeout(timer)
+      }
+      if (disposed) return
       const pending = pendingDrawingView(relPath)
       if (pending) handle.restoreView(pending)
       // Where the drawing was last looked at, else fitted to its content; a view requested before mount wins.

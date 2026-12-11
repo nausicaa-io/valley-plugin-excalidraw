@@ -29,6 +29,8 @@ export interface EditorHandle {
   getView(): { selectedIds: string[]; scrollX: number; scrollY: number; zoom: number; readOnly: boolean }
   restoreView(view: { selectedIds?: string[]; scrollX?: number; scrollY?: number; zoom?: number; readOnly?: boolean }): void
   /** Zoom and scroll so every element fits the canvas (nothing for an empty drawing); waits for the first layout. */
+  /** Settles once Excalidraw has loaded the initial scene (its API exists before that, and the load replaces the view). */
+  loaded?: Promise<void>
   fitToContent(): void
   /** Select the elements and bring them into view (zoomed to fit, never past 100 %); false when none of them exists. */
   revealElements(ids: string[]): boolean
@@ -144,9 +146,20 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   const historyObserver = new MutationObserver(labelControls)
   historyObserver.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label', 'title'] })
   let pendingView: Parameters<EditorHandle['restoreView']>[0] | null = null
+  // Excalidraw hands out its API from the constructor and loads `initialData` afterwards, replacing the view;
+  // views and fits asked for earlier wait for that load, and `loaded` tells callers when the scene is in place.
+  let loaded = false, markLoaded!: () => void
+  const whenLoaded = new Promise<void>((resolve) => { markLoaded = resolve })
+  const noteLoaded = (): void => {
+    if (loaded || disposed || !imp || imp.getAppState().isLoading) return
+    loaded = true
+    if (pendingView) { const view = pendingView; pendingView = null; restoreView(view) }
+    if (pendingFit) fitToContent()
+    markLoaded()
+  }
   const restoreView: EditorHandle['restoreView'] = (view) => {
     if (disposed) return
-    if (!imp) { pendingView = { ...pendingView, ...view }; return }
+    if (!imp || !loaded) { pendingView = { ...pendingView, ...view }; return }
     const before = imp.getAppState()
     const selected = view.selectedIds ? Object.fromEntries(view.selectedIds.map((id) => [id, true])) : view.readOnly !== undefined && view.readOnly !== before.viewModeEnabled ? { ...before.selectedElementIds } : undefined
     // Commit synchronously so a receipt read right after sees this view, as updateScene does.
@@ -159,7 +172,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   const fitToContent = (): void => {
     if (disposed) return
     const state = imp?.getAppState()
-    if (!imp || !state?.width || !state.height) { pendingFit = true; return }
+    if (!imp || !loaded || !state?.width || !state.height) { pendingFit = true; return }
     pendingFit = false
     const elements = imp.getSceneElements()
     if (!elements.length) return
@@ -175,13 +188,14 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       imp = a
       if (opts.onNativeRequest) { offRouting?.(); offRouting = bridge().routing(opts.onNativeRequest, opts.acceptsNativeRequest) }
       if (opts.writeClipboardText) { offClipboard?.(); offClipboard = bridge().clipboard(opts.writeClipboardText) }
-      if (pendingView) { restoreView(pendingView); pendingView = null }
+      noteLoaded()
       opts.onChange()
     },
     onScrollChange: (scrollX, scrollY, zoom) => { if (!disposed && !pendingFit) opts.onViewport?.({ scrollX, scrollY, zoom: zoom.value }) },
     onChange: (elements, appState, files) => {
       if (disposed) return
-      if (pendingFit && (appState as { width?: number }).width) fitToContent()
+      noteLoaded()
+      if (pendingFit && loaded && (appState as { width?: number }).width) fitToContent()
       serialization.observe({ elements, appState: appState as unknown as Record<string, unknown>, files })
       opts.onChange()
     },
@@ -195,6 +209,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   render()
 
   return {
+    loaded: whenLoaded,
     serialize(): string {
       // Excalidraw hands out its API from the constructor, before `initialData` is loaded.
       if (!imp || imp.getAppState().isLoading) return ''
