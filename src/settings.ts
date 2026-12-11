@@ -14,7 +14,7 @@ export interface DrawingSettings {
 }
 
 export const DEFAULT_DRAWING_SETTINGS: DrawingSettings = {
-  newDrawingFormat: '.excalidraw',
+  newDrawingFormat: '.excalidraw.md',
   drawingFolder: '',
   drawingTemplate: '',
   compressMarkdown: true

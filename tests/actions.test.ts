@@ -161,9 +161,9 @@ describe('exact mounted drawing commands', () => {
   })
   it('opens only the exact observed element link and rejects unsafe external targets', async () => {
     vi.spyOn(mock.api.workspace, 'resolveWikilink').mockReturnValue('Note.md')
-    expect((await mock.api.commands.execute('excalidraw:element-link-realm-open', args({ elementId: 'shape', link: '[[Note.md]]' }))).ok).toBe(true)
-    expect(mock.api.workspace.openFile).toHaveBeenCalledWith('Note.md')
-    expect((await mock.api.commands.execute('excalidraw:element-link-realm-open', args({ elementId: 'shape', link: '[[Other.md]]' }))).ok).toBe(false)
+    expect((await mock.api.commands.execute('excalidraw:element-link-realm-open', args({ elementId: 'shape', link: '[[Note.md]]', newTab: false }))).ok).toBe(true)
+    expect(mock.api.workspace.openFile).toHaveBeenCalledWith('Note.md', undefined, { newTab: false })
+    expect((await mock.api.commands.execute('excalidraw:element-link-realm-open', args({ elementId: 'shape', link: '[[Other.md]]', newTab: false }))).ok).toBe(false)
     scene = { ...scene, elements: [{ ...scene.elements[0], link: 'javascript:alert(1)' }] }
     expect((await mock.api.commands.execute('excalidraw:element-link-external-open', args({ elementId: 'shape', link: 'javascript:alert(1)' }))).ok).toBe(false)
     expect(mock.api.files.openExternalUrl).not.toHaveBeenCalled()
@@ -171,6 +171,21 @@ describe('exact mounted drawing commands', () => {
     vi.mocked(mock.api.files.openExternalUrl).mockResolvedValueOnce(true)
     expect((await mock.api.commands.execute('excalidraw:element-link-external-open', args({ elementId: 'shape', link: 'https://example.test/' }))).ok).toBe(true)
     expect(mock.api.files.openExternalUrl).toHaveBeenCalledWith('https://example.test/')
+  })
+  it('opens a realm element link at its heading or block in the tab asked for, and makes the note an unresolved link names', async () => {
+    const resolve = vi.spyOn(mock.api.workspace, 'resolveWikilink').mockImplementation((target: string) => target === 'Readme' ? 'Docs/Readme.md' : null)
+    scene = { ...scene, elements: [{ ...scene.elements[0], link: '[[Readme#Layout|the layout]]' }] }
+    expect((await mock.api.commands.execute('excalidraw:element-link-realm-open', args({ elementId: 'shape', link: '[[Readme#Layout|the layout]]', newTab: true }))).ok).toBe(true)
+    expect(mock.api.workspace.openFile).toHaveBeenLastCalledWith('Docs/Readme.md', { type: 'markdown-heading', heading: 'Layout' }, { newTab: true })
+    scene = { ...scene, elements: [{ ...scene.elements[0], link: '[[#^shape]]' }] }
+    expect((await mock.api.commands.execute('excalidraw:element-link-realm-open', args({ elementId: 'shape', link: '[[#^shape]]', newTab: false }))).ok).toBe(true)
+    expect(mock.api.workspace.openFile).toHaveBeenLastCalledWith(mounted.filePath, { type: 'markdown-heading', heading: '^shape' }, { newTab: false })
+    scene = { ...scene, elements: [{ ...scene.elements[0], link: '[[Pond ideas#Lilies]]' }] }
+    expect((await mock.api.commands.execute('excalidraw:element-link-realm-open', args({ elementId: 'shape', link: '[[Pond ideas#Lilies]]', newTab: false }))).ok).toBe(true)
+    const folder = mounted.filePath.includes('/') ? mounted.filePath.slice(0, mounted.filePath.lastIndexOf('/') + 1) : ''
+    expect(mock.api.workspace.openFile).toHaveBeenLastCalledWith(`${folder}Pond ideas.md`, undefined, { newTab: false })
+    expect(await mock.api.realm.readFile(`${folder}Pond ideas.md`)).toBe('')
+    resolve.mockRestore()
   })
   it.each(['library-item-select', 'library-items-insert', 'library-selected-remove', 'library-reset', 'library-import', 'library-export', 'library-publish-dialog'])('requires current library and exact native form before %s', async id => {
     session.library = vi.fn(async () => [] as any)

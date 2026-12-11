@@ -14,7 +14,7 @@ const shape = { id: 'base', type: 'rectangle', x: 0, y: 0, width: 40, height: 30
 const templateScene = { type: 'excalidraw', version: 2, source: 'test', elements: [shape], appState: { viewBackgroundColor: '#fff9db', currentItemStrokeColor: '#1971c2' }, files: {} } as RawScene
 
 function setup(settings: Record<string, unknown>, files: Record<string, string> = {}, activePath = 'Notes/Today.md') {
-  const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, settings, files, activePath })
+  const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, settings: { newDrawingFormat: '.excalidraw', ...settings }, files, activePath })
   const api = mock.api as ValleyPluginApi
   const call = vi.fn(async () => ({ path: 'ok' }))
   Object.assign(api.backend, { call })

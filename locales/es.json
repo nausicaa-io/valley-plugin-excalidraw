@@ -67,5 +67,8 @@
   "excalidraw.picker.placeholder": "Buscar un dibujo…",
   "excalidraw.picker.empty": "No hay dibujos en este realm.",
   "excalidraw.picker.title": "Elegir un dibujo",
-  "excalidraw.picker.cancelled": "No se eligió ningún dibujo."
+  "excalidraw.picker.cancelled": "No se eligió ningún dibujo.",
+  "excalidraw.link.invalidName": "«{{name}}» no es un nombre de nota válido.",
+  "excalidraw.link.createFailed": "No se pudo crear {{path}}.",
+  "excalidraw.link.notRealm": "Este enlace no apunta al realm."
 }

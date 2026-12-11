@@ -28,7 +28,7 @@ beforeEach(() => {
   island.encode.mockReset().mockImplementation(async (scene: RawScene) => svgContent(scene))
   live = original
   view = { selectedIds: [], scrollX: 0, scrollY: 0, zoom: 1, readOnly: false }
-  handle = { serialize: () => JSON.stringify(live), getView: () => view, restoreView: vi.fn((next) => { view = { ...view, ...next } }), fitToContent: vi.fn(), updateScene: vi.fn((scene) => { live = { ...live, ...scene }; options.onChange() }), setLanguage: vi.fn(), unmount: vi.fn() }
+  handle = { serialize: () => JSON.stringify(live), getView: () => view, restoreView: vi.fn((next) => { view = { ...view, ...next } }), fitToContent: vi.fn(), revealElements: vi.fn(() => true), updateScene: vi.fn((scene) => { live = { ...live, ...scene }; options.onChange() }), setLanguage: vi.fn(), unmount: vi.fn() }
   island.mount.mockImplementation(async (_host, next: MountOptions) => { options = next; live = next.initialData; return handle })
 })
 
@@ -127,6 +127,35 @@ describe('where a drawing opens', () => {
     render(<ExcalidrawEditor relPath="Board.excalidraw" />)
     await waitFor(() => expect(handle.restoreView).toHaveBeenCalledWith({ scrollX: -120, scrollY: 40, zoom: 0.5 }))
     expect(handle.fitToContent).not.toHaveBeenCalled()
+  })
+
+  it('takes jumps into the drawing once its view is placed: element, heading and frame parts', async () => {
+    const mock = setup()
+    forgetViewMemory(mock.api)
+    const scene = { elements: [
+      { id: 'shape', type: 'rectangle', x: 0, y: 0, width: 100, height: 50 },
+      { id: 'title', type: 'text', x: 0, y: -40, width: 80, height: 20, text: '# Pond plan', originalText: '# Pond plan' },
+      { id: 'intro', type: 'frame', name: 'Intro', x: 200, y: 0, width: 300, height: 200 }
+    ], appState: {}, files: {} }
+    await mock.api.realm.writeFile('Board.excalidraw', JSON.stringify(scene))
+    const handlers: ((anchor: unknown, target: { tabId?: string }) => boolean | Promise<boolean>)[] = []
+    const off = vi.fn()
+    Object.assign(mock.api.workspace, { onFileJump: vi.fn((path: string, handler: (anchor: unknown, target: { tabId?: string }) => boolean) => { expect(path).toBe('Board.excalidraw'); handlers.push(handler); return off }) })
+    const view = render(<ExcalidrawEditor relPath="Board.excalidraw" />)
+    await waitFor(() => expect(handlers).toHaveLength(1))
+    expect(handle.fitToContent).toHaveBeenCalled()
+    const jump = (heading: string) => handlers[0]({ type: 'markdown-heading', heading }, {})
+    expect(await jump('^shape')).toBe(true)
+    expect(handle.revealElements).toHaveBeenLastCalledWith(['shape'])
+    expect(await jump('Pond plan')).toBe(true)
+    expect(handle.revealElements).toHaveBeenLastCalledWith(['title'])
+    expect(await jump('^frame=Intro')).toBe(true)
+    expect(handle.revealElements).toHaveBeenLastCalledWith(['intro'])
+    expect(await jump('^missing')).toBe(false)
+    expect(await handlers[0]({ type: 'none' }, {})).toBe(true)
+    expect(await handlers[0]({ type: 'pdf-page', page: 2 }, {})).toBe(false)
+    view.unmount()
+    expect(off).toHaveBeenCalledOnce()
   })
 
   it('keeps a view requested before the drawing mounted', async () => {

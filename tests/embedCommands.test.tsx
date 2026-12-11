@@ -58,12 +58,12 @@ describe('embed links', () => {
 describe('creating drawings in a chosen place', () => {
   it('opens a new drawing in a new tab or to the right, undoably', async () => {
     const { mock } = setup()
-    expect(await mock.api.commands.execute('excalidraw:create-new-tab')).toEqual({ ok: true, value: { relPath: 'Notes/Untitled.excalidraw' } })
-    expect(mock.api.workspace.openFile).toHaveBeenLastCalledWith('Notes/Untitled.excalidraw', undefined, { newTab: true })
-    expect(await mock.api.commands.execute('excalidraw:create-right')).toEqual({ ok: true, value: { relPath: 'Notes/Untitled 2.excalidraw' } })
-    expect(mock.api.workspace.openFile).toHaveBeenLastCalledWith('Notes/Untitled 2.excalidraw', undefined, { split: 'right' })
+    expect(await mock.api.commands.execute('excalidraw:create-new-tab')).toEqual({ ok: true, value: { relPath: 'Notes/Untitled.excalidraw.md' } })
+    expect(mock.api.workspace.openFile).toHaveBeenLastCalledWith('Notes/Untitled.excalidraw.md', undefined, { newTab: true })
+    expect(await mock.api.commands.execute('excalidraw:create-right')).toEqual({ ok: true, value: { relPath: 'Notes/Untitled 2.excalidraw.md' } })
+    expect(mock.api.workspace.openFile).toHaveBeenLastCalledWith('Notes/Untitled 2.excalidraw.md', undefined, { split: 'right' })
     await mock.busUndo.at(-1)!.undo()
-    expect(await mock.api.realm.stat('Notes/Untitled 2.excalidraw')).toBeNull()
+    expect(await mock.api.realm.stat('Notes/Untitled 2.excalidraw.md')).toBeNull()
   })
 
   it('creates a drawing, embeds it at the caret and opens it to the right', async () => {
@@ -80,7 +80,7 @@ describe('creating drawings in a chosen place', () => {
     const result = await mock.api.commands.execute('excalidraw:create-embed')
     expect(result).toMatchObject({ ok: false })
     expect(JSON.stringify(result)).toContain('read-only')
-    expect(await mock.api.realm.stat('Notes/Untitled.excalidraw')).toBeNull()
+    expect(await mock.api.realm.stat('Notes/Untitled.excalidraw.md')).toBeNull()
     expect(mock.api.workspace.openFile).not.toHaveBeenCalled()
   })
 
@@ -144,13 +144,13 @@ describe('New Tab and Files entries', () => {
     const [tab] = mock.api.interop.extensions.providers(NEW_TAB_ENTRY_V1)
     expect(tab.extension).toMatchObject({ id: 'excalidraw:create', labelKey: 'excalidraw.newTab.create', hotkeyCommand: 'create' })
     await tab.extension.run({ newTab: true })
-    expect(mock.api.workspace.openFile).toHaveBeenLastCalledWith('Notes/Untitled.excalidraw', undefined, { newTab: true })
+    expect(mock.api.workspace.openFile).toHaveBeenLastCalledWith('Notes/Untitled.excalidraw.md', undefined, { newTab: true })
     const [item] = mock.api.interop.extensions.providers(FILE_TREE_CONTEXT_ITEM_V1)
     expect(item.extension).toMatchObject({ directories: true })
     await item.extension.run('Projects/Plan.md')
-    expect(await mock.api.realm.stat('Projects/Untitled.excalidraw')).not.toBeNull()
+    expect(await mock.api.realm.stat('Projects/Untitled.excalidraw.md')).not.toBeNull()
     await item.extension.run('Projects/Sub')
-    expect(await mock.api.realm.stat('Projects/Sub/Untitled.excalidraw')).not.toBeNull()
+    expect(await mock.api.realm.stat('Projects/Sub/Untitled.excalidraw.md')).not.toBeNull()
     off()
     expect(mock.api.interop.extensions.providers(NEW_TAB_ENTRY_V1)).toEqual([])
   })

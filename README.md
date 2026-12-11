@@ -61,13 +61,19 @@ The part after `#` shows only part of a drawing, in embeds, the code block's `fi
 
 Each may end in `,padding=N` (pixels around the part, default 10). An anchor that names nothing shows the whole drawing.
 
+### Links
+
+An element's link opens in Valley when it points into the realm: `[[Note]]`, `[[Note#Heading]]` and `[[Note#^block]]` open the note at that heading or block, `[[Note|text]]` shows its own text, `[[#^elementId]]` stays in this drawing, and a bare realm path works too. Cmd/Ctrl-click opens it in a new tab; web and mail addresses open outside. A link to a note that does not exist yet creates it (empty, next to the drawing unless the link names a folder) and opens it, as an unresolved link in a note does.
+
+A link or a search hit into a drawing (`[[Sketch.excalidraw#^frame=Intro]]`, `#^elementId`, `#Heading`, any anchor from the table above) opens the drawing with that part selected and zoomed into view; an anchor that names nothing leaves the drawing where it was and reports the link as not found. `[[Sketch.excalidraw]]` also finds the Markdown drawing `Sketch.excalidraw.md`. This needs Valley with plugin SDK 8.19; an older Valley opens the drawing without moving to the part.
+
 ### Settings
 
 Settings → Excalidraw → Files:
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| New drawing format | Excalidraw file | `.excalidraw.md` (Markdown drawing) or `.excalidraw` (scene JSON) for new drawings |
+| New drawing format | Markdown drawing | `.excalidraw.md` (Markdown drawing) or `.excalidraw` (scene JSON) for new drawings |
 | Drawing folder | empty | realm folder for new drawings; empty: next to the open file |
 | Template | empty | drawing (or folder of drawings) that starts every new drawing |
 | Compress drawing data | on | compressed (smaller) or readable JSON in Markdown drawings |

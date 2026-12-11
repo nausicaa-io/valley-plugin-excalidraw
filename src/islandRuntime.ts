@@ -30,6 +30,8 @@ export interface EditorHandle {
   restoreView(view: { selectedIds?: string[]; scrollX?: number; scrollY?: number; zoom?: number; readOnly?: boolean }): void
   /** Zoom and scroll so every element fits the canvas (nothing for an empty drawing); waits for the first layout. */
   fitToContent(): void
+  /** Select the elements and bring them into view (zoomed to fit, never past 100 %); false when none of them exists. */
+  revealElements(ids: string[]): boolean
   setLanguage(language: string): void
   controls?(): DrawingControls
   nativeAction?(name: string, value: unknown, beforePerform: () => void, beforeApply: () => void, beforeEffect?: () => Promise<void>): Promise<void>
@@ -214,6 +216,16 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     },
     restoreView,
     fitToContent,
+    revealElements(ids) {
+      if (disposed || !imp) return false
+      const wanted = new Set(ids), elements = imp.getSceneElements().filter((element) => wanted.has(element.id))
+      if (!elements.length) return false
+      flushSync(() => imp?.updateScene({ appState: { selectedElementIds: Object.fromEntries(elements.map((element) => [element.id, true])) }, captureUpdate: CaptureUpdateAction.NEVER } as Parameters<ImperativeApi['updateScene']>[0]))
+      if (!imp.getAppState().width) return true
+      flushSync(() => imp?.scrollToContent(elements, { fitToViewport: true, viewportZoomFactor: 0.6, animate: false, minZoom: 0.1, maxZoom: 1 }))
+      opts.onChange()
+      return true
+    },
     controls() {
       const native = bridge(), state = native.state()
       const values = { ...Object.fromEntries(['viewBackgroundColor', 'currentItemStrokeColor', 'currentItemBackgroundColor', 'currentItemFillStyle', 'currentItemStrokeWidth', 'currentItemStrokeStyle', 'currentItemRoughness', 'currentItemOpacity', 'currentItemFontFamily', 'currentItemFontSize', 'currentItemTextAlign', 'currentItemRoundness', 'name', 'theme', 'gridSize', 'gridModeEnabled', 'objectsSnapModeEnabled', 'zenModeEnabled', 'exportBackground', 'exportEmbedScene', 'exportScale', 'exportWithDarkMode', 'showHyperlinkPopup', 'croppingElementId'].map(key => {

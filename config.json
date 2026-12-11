@@ -45,7 +45,7 @@
         "labelKey": "settings.newDrawingFormat",
         "type": "segmented",
         "section": "files",
-        "default": ".excalidraw",
+        "default": ".excalidraw.md",
         "description": "Markdown drawings (.excalidraw.md) keep their text and links readable, so links from a drawing show up as backlinks. Excalidraw files (.excalidraw) are plain scene JSON.",
         "descriptionKey": "settings.newDrawingFormat.description",
         "options": [

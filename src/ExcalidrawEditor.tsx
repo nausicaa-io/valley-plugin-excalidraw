@@ -15,35 +15,29 @@ import { parseScene, readScene, writeScene } from './formats'
 import { DrawingEmbed } from './DrawingEmbed'
 import { noteDrawingEdited } from './recentDrawings'
 import { flushViews, rememberView, rememberedView } from './viewMemory'
+import { createLinkedNote, parseRealmLink, realmLinkDestination } from './links'
+import { parseSceneView, sceneForView } from './sceneView'
 import type { FileBaseline } from '@valley/plugin-sdk/types'
 import type { MountedPluginView, PluginEditorSnapshot } from '@valley/plugin-sdk'
+import type { JumpAnchor } from '@valley/plugin-sdk/types'
 import { acceptsNativeDrawingRequest, executeNativeDrawingRequest, executeDrawingViewCallback } from './actions'
 import { uiText } from './localization'
 import { adoptDrawingDraft, claimDrawingDraftOwner, drawingDraft, saveDrawingDraft, registerDrawingSession, pendingDrawingView, notifyDrawing, subscribeDrawing } from './session'
 
 const AUTOSAVE_MS = 600
+/** `api.workspace.onFileJump` (SDK 8.19); an older host has none and links open the drawing without its part. */
+type FileJumpRegistration = (relPath: string, handler: (anchor: JumpAnchor, target: { tabId?: string }) => boolean | Promise<boolean>) => () => void
 let editorInstances = 0
 
-/** Resolve a link on a drawing element; `[[wikilinks]]` navigate inside the realm. */
-function openLink(href: string, preventDefault: () => void, nativeEvent?: { metaKey?: boolean; ctrlKey?: boolean }): void {
+/** Open a realm link on a drawing element (with its `#heading` or `#^id`); an external address stays with Excalidraw. */
+function openLink(href: string, fromPath: string, preventDefault: () => void, nativeEvent?: { metaKey?: boolean; ctrlKey?: boolean }): void {
+  const link = parseRealmLink(href)
+  if (!link) return
+  preventDefault()
   const newTab = nativeEvent ? api.ui.hasModKey(nativeEvent as { metaKey: boolean; ctrlKey: boolean }) : false
-  const trimmed = href.trim()
-  const wikilink = /^\[\[(.+?)\]\]$/.exec(trimmed)
-  if (wikilink) {
-    preventDefault()
-    const target = api.workspace.resolveWikilink(wikilink[1])
-    if (target) api.workspace.openFile(target, undefined, { newTab })
-    return
-  }
-  // A bare realm-relative path (no scheme) also opens in-app.
-  if (!/^[a-z][\w+.-]*:\/\//i.test(trimmed) && trimmed) {
-    const target = api.workspace.resolveWikilink(trimmed)
-    if (target) {
-      preventDefault()
-      api.workspace.openFile(target, undefined, { newTab })
-    }
-  }
-  // Otherwise (http/https/mailto…) let Excalidraw open it normally.
+  const destination = realmLinkDestination(api, link, fromPath)
+  if ('missing' in destination) void createLinkedNote(api, destination.missing, fromPath).then(path => api.workspace.openFile(path, undefined, { newTab }))
+  else api.workspace.openFile(destination.path, destination.anchor, { newTab })
 }
 
 const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = ({ relPath, mountedView: incomingView }) => {
@@ -236,7 +230,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
     const host = hostRef.current
     if (!host) return
     const releaseDraftOwner = claimDrawingDraftOwner(relPath, draftOwner)
-    let offSession: (() => void) | undefined
+    let offSession: (() => void) | undefined, offJump: (() => void) | undefined
     let initialRevision = fileRevisionRef.current
     const readLatest = async () => {
       while (!disposed) {
@@ -277,7 +271,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         },
         acceptsNativeRequest: acceptsNativeDrawingRequest,
         onNativeRequest: mountedView ? request => executeNativeDrawingRequest(sessionApi, mountedView, request) : undefined,
-        onLinkOpen: (href, preventDefault, elementId, nativeEvent) => { if (!mountedView) { openLink(href, preventDefault, nativeEvent); return }; preventDefault(); void executeDrawingViewCallback(sessionApi, mountedView, /^[a-z][\w+.-]*:/i.test(href) ? 'element-link-external-open' : 'element-link-realm-open', { elementId, link: href }).catch(reason => { errorRef.current = String(reason); setError(errorRef.current) }) }
+        onLinkOpen: (href, preventDefault, elementId, nativeEvent) => { if (!mountedView) { openLink(href, relPath, preventDefault, nativeEvent); return }; preventDefault(); const external = !parseRealmLink(href); void executeDrawingViewCallback(sessionApi, mountedView, external ? 'element-link-external-open' : 'element-link-realm-open', { elementId, link: href, ...(external ? {} : { newTab: nativeEvent ? sessionApi.ui.hasModKey(nativeEvent as { metaKey: boolean; ctrlKey: boolean }) : false }) }).catch(reason => { errorRef.current = String(reason); setError(errorRef.current) }) }
       })
       // The tab may have been torn down while the library lazy-loaded.
       if (disposed) {
@@ -380,6 +374,15 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         if (view) handle.restoreView(view); else handle.fitToContent?.()
       }
       viewReady = true
+      // Links and search hits into this drawing (`#^elementId`, `#^frame=…`, `#Heading`) select and show their part.
+      const onFileJump = (sessionApi.workspace as { onFileJump?: FileJumpRegistration }).onFileJump
+      offJump = onFileJump?.call(sessionApi.workspace, relPath, (anchor, target) => {
+        if (disposed || target.tabId && mountedView?.tabId && target.tabId !== mountedView.tabId) return false
+        if (anchor.type === 'none') return true
+        if (anchor.type !== 'markdown-heading') return false
+        const json = handle.serialize(), part = json ? sceneForView(parseScene(json), parseSceneView(anchor.heading)) : null
+        return !!part?.found && part.focusIds.length > 0 && (handle.revealElements?.(part.focusIds) ?? false)
+      })
     }).catch((reason) => { if (!disposed) { errorRef.current = String(reason); setError(String(reason)) } })
     return () => {
       disposed = true
@@ -392,6 +395,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       const h = handleRef.current
       if (h && dirty.current) saveDrawingDraft(relPath, draftOwner, { json: pendingJson.current ?? h.serialize(), baseline: baseline.current, error: errorRef.current, uncertain: uncertain.current })
       releaseDraftOwner()
+      offJump?.()
       void flushViews(sessionApi)
       offSession?.()
       h?.unmount()

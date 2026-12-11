@@ -144,10 +144,10 @@ describe('Markdown drawings through the plugin formats', () => {
 
 describe('drawing settings', () => {
   it('fills defaults and ignores invalid values', () => {
-    expect(drawingSettings(undefined)).toEqual({ newDrawingFormat: '.excalidraw', drawingFolder: '', drawingTemplate: '', compressMarkdown: true })
+    expect(drawingSettings(undefined)).toEqual({ newDrawingFormat: '.excalidraw.md', drawingFolder: '', drawingTemplate: '', compressMarkdown: true })
     expect(drawingSettings({ settings: { get: () => ({ newDrawingFormat: '.excalidraw.md', drawingFolder: '/Sketches/', drawingTemplate: ' Templates/Base.excalidraw.md ', compressMarkdown: false }) } } as unknown as ValleyPluginApi))
       .toEqual({ newDrawingFormat: '.excalidraw.md', drawingFolder: 'Sketches', drawingTemplate: 'Templates/Base.excalidraw.md', compressMarkdown: false })
-    expect(drawingSettings({ settings: { get: () => ({ newDrawingFormat: '.svg', compressMarkdown: 'yes' }) } } as unknown as ValleyPluginApi)).toMatchObject({ newDrawingFormat: '.excalidraw', compressMarkdown: true })
+    expect(drawingSettings({ settings: { get: () => ({ newDrawingFormat: '.svg', compressMarkdown: 'yes' }) } } as unknown as ValleyPluginApi)).toMatchObject({ newDrawingFormat: '.excalidraw.md', compressMarkdown: true })
   })
 })
 

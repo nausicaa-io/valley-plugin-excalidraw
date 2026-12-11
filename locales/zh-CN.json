@@ -67,5 +67,8 @@
   "excalidraw.picker.placeholder": "查找绘图…",
   "excalidraw.picker.empty": "此 realm 中没有绘图。",
   "excalidraw.picker.title": "选择绘图",
-  "excalidraw.picker.cancelled": "未选择绘图。"
+  "excalidraw.picker.cancelled": "未选择绘图。",
+  "excalidraw.link.invalidName": "“{{name}}”不是有效的笔记名称。",
+  "excalidraw.link.createFailed": "无法创建 {{path}}。",
+  "excalidraw.link.notRealm": "此链接未指向 Realm。"
 }

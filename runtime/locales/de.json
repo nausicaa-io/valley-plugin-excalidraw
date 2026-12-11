@@ -67,5 +67,8 @@
   "excalidraw.picker.placeholder": "Zeichnung suchen …",
   "excalidraw.picker.empty": "Keine Zeichnungen in diesem Realm.",
   "excalidraw.picker.title": "Zeichnung wählen",
-  "excalidraw.picker.cancelled": "Keine Zeichnung gewählt."
+  "excalidraw.picker.cancelled": "Keine Zeichnung gewählt.",
+  "excalidraw.link.invalidName": "„{{name}}“ ist kein gültiger Notizname.",
+  "excalidraw.link.createFailed": "{{path}} konnte nicht erstellt werden.",
+  "excalidraw.link.notRealm": "Dieser Link führt nicht in den Realm."
 }

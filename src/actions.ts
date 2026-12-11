@@ -1,5 +1,7 @@
 import type { MountedPluginView, ValleyPluginApi } from '@valley/plugin-sdk'
 import { normalizeRelPathOpt, isAllowedExternalUrl } from '@valley/plugin-sdk/paths'
+import { uiText } from './localization'
+import { createLinkedNote, parseRealmLink, realmLinkDestination } from './links'
 import { api as currentApi } from './runtime'
 import { mountedDrawingSession, type DrawingSession } from './session'
 import { drawingSceneSchema, parseDrawingScene } from './commands'
@@ -228,11 +230,19 @@ export function registerDrawingActions(source: ValleyPluginApi): () => void {
   const diskOutput = object({ diskRevision: revision, draftRevision: revision, dirty: boolean, uncertain: boolean, error: { type: 'string', maxLength: 4096 } })
   off.push(source.commands.register({ id: 'disk-inspect', label: 'Excalidraw: Inspect disk and retained draft', paletteSafe: false, sideEffect: 'read', recovery: 'observational', idempotent: true, input: { schema: object({ mountedView: mountedSchema }), parse: parseMount }, outputSchema: diskOutput, run: async ({ mountedView }) => { active(); const session = mountedDrawingSession(mountedView, source); if (!session.persistence) throw new Error('The drawing persistence owner is unavailable.'); const result = await session.persistence(); active(); if (mountedDrawingSession(mountedView, source) !== session) throw new Error('The drawing owner changed.'); return result } }))
   for (const action of ['retry-save', 'reload-disk'] as const) register(action, { expectedDiskRevision: revision, expectedDraftRevision: revision, ...(action === 'reload-disk' ? { discardDraft: { enum: [true] } } : {}) }, async (session, input, authorize, accept) => { if (!session.lifecycle) throw new Error('The drawing persistence owner is unavailable.'); await session.lifecycle(action, string(input.expectedDiskRevision), string(input.expectedDraftRevision), authorize, accept) }, { persistence: true, allowReadOnly: true })
-  for (const external of [false, true]) register(external ? 'element-link-external-open' : 'element-link-realm-open', { elementId: text, link: { type: 'string', minLength: 1, maxLength: 4096 } }, async (session, input, authorize, accept) => {
+  for (const external of [false, true]) register(external ? 'element-link-external-open' : 'element-link-realm-open', { elementId: text, link: { type: 'string', minLength: 1, maxLength: 4096 }, ...(external ? {} : { newTab: boolean }) }, async (session, input, authorize, accept) => {
     const element = session.get().scene.elements?.find(element => (element as { id: string }).id === input.elementId) as { link?: string } | undefined
     if (!element || element.link !== input.link) throw new Error('The exact drawing element link changed.')
     if (external) { if (!isAllowedExternalUrl(String(input.link))) throw new Error('Unsupported external drawing link.'); await authorize(); accept(); if (!await source.files.openExternalUrl(String(input.link))) throw new Error('The external drawing link outcome is unknown.') }
-    else { const link = String(input.link).replace(/^\[\[(.*?)\]\]$/, '$1'), target = source.workspace.resolveWikilink(link); if (!target || normalizeRelPathOpt(target) !== target) throw new Error('The drawing link no longer resolves to a realm file.'); await authorize(); accept(); await source.workspace.openFile(target) }
+    else {
+      const link = parseRealmLink(String(input.link)), from = input.mountedView.filePath
+      if (!link) throw new Error(uiText('excalidraw.link.notRealm'))
+      const destination = realmLinkDestination(source, link, from)
+      await authorize(); accept()
+      // An unresolved link makes its note, as a note's unresolved link does.
+      const path = 'missing' in destination ? await createLinkedNote(source, destination.missing, from) : destination.path
+      await source.workspace.openFile(path, 'missing' in destination ? undefined : destination.anchor, { newTab: input.newTab === true })
+    }
   }, { external: true, allowReadOnly: true })
   return () => { live = false; for (const unregister of off) unregister() }
 }

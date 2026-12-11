@@ -67,5 +67,8 @@
   "excalidraw.picker.placeholder": "Rechercher un dessin…",
   "excalidraw.picker.empty": "Aucun dessin dans ce realm.",
   "excalidraw.picker.title": "Choisir un dessin",
-  "excalidraw.picker.cancelled": "Aucun dessin choisi."
+  "excalidraw.picker.cancelled": "Aucun dessin choisi.",
+  "excalidraw.link.invalidName": "« {{name}} » n’est pas un nom de note valide.",
+  "excalidraw.link.createFailed": "Impossible de créer {{path}}.",
+  "excalidraw.link.notRealm": "Ce lien ne pointe pas vers le realm."
 }
