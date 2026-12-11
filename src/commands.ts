@@ -6,7 +6,7 @@ import { drawingDraft, drawingSession, orphanedDrawingDraftOwners } from './sess
 import type { RawScene } from './island'
 import { isDrawingPath, parseScene, readScene, writeScene } from './formats'
 import { EMPTY_MARKDOWN_DRAWING, isMarkdownDrawingPath } from './markdownDrawing'
-import { drawingSettings } from './settings'
+import { drawingSettings, newDrawingName } from './settings'
 import { listRealmFiles } from './realmIndex'
 import { uiText } from './localization'
 
@@ -84,7 +84,7 @@ async function newDrawingContent(api: ValleyPluginApi, relPath: string, template
   return writeScene(relPath, JSON.stringify({ ...scene, source: 'valley' }, null, 2), document, api, null)
 }
 
-/** Atomically create the first free `Untitled[ n]<extension>` in `folder` (created when missing). */
+/** Atomically create the first free `<name>[ n]<extension>` in `folder` (created when missing); the name comes from the naming settings. */
 export async function createDrawingFile(
   api: ValleyPluginApi,
   folder: string,
@@ -94,8 +94,9 @@ export async function createDrawingFile(
   const prefix = folder ? `${folder}/` : ''
   let content: string | null = null
   let ensured = !folder
+  const base = newDrawingName(drawingSettings(api))
   for (let n = 0; n < 1000; n++) {
-    const name = n === 0 ? `Untitled${extension}` : `Untitled ${n + 1}${extension}`
+    const name = n === 0 ? `${base}${extension}` : `${base} ${n + 1}${extension}`
     const relPath = `${prefix}${name}`
     content ??= await newDrawingContent(api, relPath, options.template)
     let written = await api.realm.writeFileGuarded(relPath, content, null)

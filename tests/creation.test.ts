@@ -14,7 +14,7 @@ const shape = { id: 'base', type: 'rectangle', x: 0, y: 0, width: 40, height: 30
 const templateScene = { type: 'excalidraw', version: 2, source: 'test', elements: [shape], appState: { viewBackgroundColor: '#fff9db', currentItemStrokeColor: '#1971c2' }, files: {} } as RawScene
 
 function setup(settings: Record<string, unknown>, files: Record<string, string> = {}, activePath = 'Notes/Today.md') {
-  const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, settings: { newDrawingFormat: '.excalidraw', ...settings }, files, activePath })
+  const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, settings: { namePrefix: 'Untitled', nameDate: '', newDrawingFormat: '.excalidraw', ...settings }, files, activePath })
   const api = mock.api as ValleyPluginApi
   const call = vi.fn(async () => ({ path: 'ok' }))
   Object.assign(api.backend, { call })
@@ -124,5 +124,27 @@ describe('realm file listing', () => {
     expect(observe.mock.calls[0][0]).toEqual({ pathPrefix: 'B/', fields: [] })
     expect(read).toHaveBeenLastCalledWith({ offset: 2, limit: 128, version: { revision: 1 } })
     expect(dispose).toHaveBeenCalled()
+  })
+})
+
+describe('new drawing names', () => {
+  it('formats the date in the name, keeps bracketed text and makes the name safe for a file', async () => {
+    const { formatDate, newDrawingName } = await import('../src/settings')
+    const date = new Date(2026, 0, 5, 7, 3, 9)
+    expect(formatDate('YYYY-MM-DD HH.mm.ss', date)).toBe('2026-01-05 07.03.09')
+    expect(formatDate('D.M.YY h:mm a [at] [YYYY]', date)).toBe('5.1.26 7:03 am at YYYY')
+    expect(formatDate('hh A', new Date(2026, 0, 5, 15))).toBe('03 PM')
+    expect(newDrawingName({ namePrefix: 'Drawing ', nameDate: 'YYYY-MM-DD HH.mm.ss' }, date)).toBe('Drawing 2026-01-05 07.03.09')
+    expect(newDrawingName({ namePrefix: 'Sketch ', nameDate: 'HH:mm' }, date)).toBe('Sketch 07-03')
+    expect(newDrawingName({ namePrefix: 'a/b ', nameDate: '' }, date)).toBe('a-b')
+    expect(newDrawingName({ namePrefix: '', nameDate: '' }, date)).toBe('Drawing')
+    expect(newDrawingName({ namePrefix: ' .. ', nameDate: '' }, date)).toBe('Drawing')
+  })
+
+  it('names new drawings from the naming settings', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 11, 21, 5, 9) })
+    const { mock } = setup({ namePrefix: 'Board ', nameDate: 'YYYYMMDD' })
+    expect(await mock.api.commands.execute('excalidraw:create')).toEqual({ ok: true, value: { relPath: 'Notes/Board 20261211.excalidraw' } })
+    vi.useRealTimers()
   })
 })

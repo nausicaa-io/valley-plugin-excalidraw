@@ -12,7 +12,7 @@ describe('excalidraw:create', () => {
   it('creates with guarded undo and redo', async () => {
     const mock = createMockValleyApi({
       manifest: { id: 'excalidraw' },
-      settings: { newDrawingFormat: '.excalidraw' },
+      settings: { namePrefix: 'Untitled', nameDate: '', newDrawingFormat: '.excalidraw' },
       activePath: 'Drawings/Index.md',
       files: { 'Drawings/Untitled.excalidraw': 'occupied' }
     })
@@ -55,16 +55,19 @@ describe('excalidraw:create', () => {
   })
 
   it('makes a Markdown drawing unless the settings ask for scene JSON', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 11, 21, 5, 9) })
     const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, activePath: 'Drawings/Index.md' })
     initRuntime(mock.api)
     registerExcalidrawCommands(mock.api)
-    expect(await mock.api.commands.execute('excalidraw:create')).toEqual({ ok: true, value: { relPath: 'Drawings/Untitled.excalidraw.md' } })
-    const content = await mock.api.realm.readFile('Drawings/Untitled.excalidraw.md')
+    expect(await mock.api.commands.execute('excalidraw:create')).toEqual({ ok: true, value: { relPath: 'Drawings/Drawing 2026-12-11 21.05.09.excalidraw.md' } })
+    expect(await mock.api.commands.execute('excalidraw:create')).toEqual({ ok: true, value: { relPath: 'Drawings/Drawing 2026-12-11 21.05.09 2.excalidraw.md' } })
+    vi.useRealTimers()
+    const content = await mock.api.realm.readFile('Drawings/Drawing 2026-12-11 21.05.09.excalidraw.md')
     expect(content).toMatch(/^---\n[\s\S]*excalidraw-plugin: parsed[\s\S]*# Excalidraw Data/)
   })
 
   it('refuses undo after the created file was edited', async () => {
-    const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, settings: { newDrawingFormat: '.excalidraw' } })
+    const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, settings: { namePrefix: 'Untitled', nameDate: '', newDrawingFormat: '.excalidraw' } })
     registerExcalidrawCommands(mock.api)
     await mock.api.commands.execute('excalidraw:create')
     await mock.api.realm.writeFile('Untitled.excalidraw', 'edited')
@@ -77,7 +80,7 @@ describe('excalidraw:create', () => {
 
 describe('explicit drawing updates', () => {
   it('validates every semantic result and observes the selected file and exact restoration', async () => {
-    const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, settings: { newDrawingFormat: '.excalidraw' }, files: { 'Board.excalidraw': EMPTY_SCENE_JSON } })
+    const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, settings: { namePrefix: 'Untitled', nameDate: '', newDrawingFormat: '.excalidraw' }, files: { 'Board.excalidraw': EMPTY_SCENE_JSON } })
     initRuntime(mock.api)
     const registrations = vi.spyOn(mock.api.commands, 'register')
     const off = registerExcalidrawCommands(mock.api)

@@ -17,7 +17,7 @@ type Entry = { relPath: string; title: string; mtimeMs?: number }
 function setup(options: { files?: Record<string, string>; activePath?: string; editor?: { path: string; text: string; readOnly?: boolean } | null; entries?: Entry[]; settings?: Record<string, unknown> } = {}) {
   const entries = options.entries ?? []
   const mock = createMockValleyApi({
-    manifest: { id: 'excalidraw' }, settings: options.settings ?? {}, files: options.files ?? {}, activePath: options.activePath ?? 'Notes/Today.md',
+    manifest: { id: 'excalidraw' }, settings: { namePrefix: 'Untitled', nameDate: '', ...(options.settings ?? {}) }, files: options.files ?? {}, activePath: options.activePath ?? 'Notes/Today.md',
     indexEntries: entries as never,
     ...(options.editor === null ? {} : { markdownEditor: options.editor ?? { path: 'Notes/Today.md', text: 'Intro\n' } })
   })

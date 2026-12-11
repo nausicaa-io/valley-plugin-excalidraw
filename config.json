@@ -33,7 +33,7 @@
       "label": "Files",
       "labelKey": "settings.section.files",
       "icon": "folder",
-      "description": "Format, folder and template of new drawings.",
+      "description": "Format, folder, name and template of new drawings.",
       "descriptionKey": "settings.section.files.description"
     }
   ],
@@ -81,6 +81,26 @@
         "default": "",
         "description": "A drawing whose content, background and default styles start every new drawing. A folder offers a choice of its drawings. Empty: a blank drawing.",
         "descriptionKey": "settings.drawingTemplate.description"
+      },
+      {
+        "key": "namePrefix",
+        "label": "Name",
+        "labelKey": "settings.namePrefix",
+        "type": "text",
+        "section": "files",
+        "default": "Drawing ",
+        "description": "How the name of a new drawing starts. The date below follows it; a taken name gets a number.",
+        "descriptionKey": "settings.namePrefix.description"
+      },
+      {
+        "key": "nameDate",
+        "label": "Date in the name",
+        "labelKey": "settings.nameDate",
+        "type": "text",
+        "section": "files",
+        "default": "YYYY-MM-DD HH.mm.ss",
+        "description": "Date and time after the name: YYYY year, MM month, DD day, HH hour, mm minute, ss second; [text] stays as written. Empty: no date.",
+        "descriptionKey": "settings.nameDate.description"
       },
       {
         "key": "compressMarkdown",

@@ -92,6 +92,8 @@ Settings → Excalidraw → Files:
 | New drawing format | Markdown drawing | `.excalidraw.md` (Markdown drawing) or `.excalidraw` (scene JSON) for new drawings |
 | Drawing folder | empty | realm folder for new drawings; empty: next to the open file |
 | Template | empty | drawing (or folder of drawings) that starts every new drawing |
+| Name | `Drawing ` | how a new drawing's name starts; a taken name gets ` 2`, ` 3`, … |
+| Date in the name | `YYYY-MM-DD HH.mm.ss` | date and time after the name (`YYYY` `YY` `MM` `M` `DD` `D` `HH` `H` `hh` `h` `mm` `ss` `A` `a`; `[text]` stays as written); empty: no date. Characters a file name cannot hold become `-` |
 | Compress drawing data | on | compressed (smaller) or readable JSON in Markdown drawings |
 
 ## Mounted drawing commands
