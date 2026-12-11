@@ -226,11 +226,27 @@ export function disposeExcalidrawStyles(): void {
 }
 
 /** Mount a full, editable Excalidraw canvas into `host`, on its own React root. */
+/** The canvas rectangle, in canvas pixels, that the toolbar, the style panel, an open sidebar and the footer leave clear,
+ *  with a small margin; the whole canvas when nothing is drawn over it or the result would be too small to use. */
+export function clearArea(host: ParentNode, width: number, height: number): { x: number; y: number; width: number; height: number } {
+  const root = host.querySelector('.excalidraw')
+  if (!root) return { x: 0, y: 0, width, height }
+  const base = root.getBoundingClientRect(), margin = 16
+  const rects = (selector: string) => [...root.querySelectorAll(selector)].map((element) => element.getBoundingClientRect()).filter((rect) => rect.width > 0 && rect.height > 0)
+  let top = 0, left = 0, right = width, bottom = height
+  for (const rect of rects('.App-toolbar, .layer-ui__wrapper__top-right, .App-menu_top__left')) top = Math.max(top, rect.bottom - base.top)
+  for (const rect of rects('.App-menu__left')) left = Math.max(left, rect.right - base.left)
+  for (const rect of rects('.sidebar, .default-sidebar')) if (rect.left - base.left > width / 2) right = Math.min(right, rect.left - base.left)
+  for (const rect of rects('.layer-ui__wrapper__footer-left, .layer-ui__wrapper__footer-right, .App-bottom-bar')) bottom = Math.min(bottom, rect.top - base.top)
+  const area = { x: left + margin, y: top + margin, width: right - left - 2 * margin, height: bottom - top - 2 * margin }
+  return area.width < width / 4 || area.height < height / 4 ? { x: 0, y: 0, width, height } : area
+}
+
 export async function mountEditor(host: HTMLElement, opts: MountOptions): Promise<EditorHandle> {
   ensureAssetPath()
   ensureExcalidrawStyles()
   const lib = await loadLib()
-  const { Excalidraw, serializeAsJSON, restoreElements, CaptureUpdateAction } = lib
+  const { Excalidraw, serializeAsJSON, restoreElements, CaptureUpdateAction, getCommonBounds } = lib
 
   let imp: ImperativeApi | null = null
   let disposed = false
@@ -299,7 +315,18 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     const elements = imp.getSceneElements()
     if (!elements.length) return
     // A small drawing is centred at 100 %, never magnified; a large one shrinks down to the stock 10 % floor.
-    flushSync(() => imp?.scrollToContent(elements, { fitToViewport: true, viewportZoomFactor: 0.9, animate: false, minZoom: 0.1, maxZoom: 1 }))
+    frameElements(elements, 1)
+  }
+  // Fit elements into the part of the canvas no toolbar, style panel, sidebar or footer covers, so a fitted drawing
+  // or a jump target is wholly visible rather than tucked behind the controls drawn over the canvas.
+  const frameElements = (elements: readonly unknown[], maxZoom: number): void => {
+    const state = imp?.getAppState()
+    if (!imp || !state?.width || !state.height) return
+    const [minX, minY, maxX, maxY] = getCommonBounds(elements as Parameters<typeof getCommonBounds>[0])
+    const area = clearArea(host, state.width, state.height)
+    const zoom = Math.min(maxZoom, Math.max(0.1, Math.min(area.width / Math.max(1, maxX - minX), area.height / Math.max(1, maxY - minY)) * 0.9))
+    const scrollX = (area.x + area.width / 2) / zoom - (minX + maxX) / 2, scrollY = (area.y + area.height / 2) / zoom - (minY + maxY) / 2
+    flushSync(() => imp?.updateScene({ appState: { zoom: { value: zoom }, scrollX, scrollY }, captureUpdate: CaptureUpdateAction.NEVER } as Parameters<ImperativeApi['updateScene']>[0]))
   }
   let offRouting: (() => void) | undefined, offClipboard: (() => void) | undefined
   let tools: DrawingTools | undefined, lastTool: string | undefined
@@ -394,7 +421,8 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       if (!elements.length) return false
       flushSync(() => imp?.updateScene({ appState: { selectedElementIds: Object.fromEntries(elements.map((element) => [element.id, true])) }, captureUpdate: CaptureUpdateAction.NEVER } as Parameters<ImperativeApi['updateScene']>[0]))
       if (!imp.getAppState().width) return true
-      flushSync(() => imp?.scrollToContent(elements, { fitToViewport: true, viewportZoomFactor: 0.6, animate: false, minZoom: 0.1, maxZoom: 1 }))
+      // A jump fills the clear area with its target, magnifying a small one up to 200 %.
+      frameElements(elements, 2)
       opts.onChange()
       return true
     },

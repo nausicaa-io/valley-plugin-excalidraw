@@ -24,7 +24,7 @@ Because text and links are ordinary Markdown, `[[links]]` written in a drawing s
 
 ### Opening drawings
 
-A drawing opens where it was last looked at (scroll and zoom). The plugin keeps that in its own data folder (`views.json`, the 500 most recent drawings), so panning and zooming never change the drawing file. A drawing opened for the first time is fitted to its content: a small one centred at 100 %, a large one zoomed out down to 10 %.
+A drawing opens where it was last looked at (scroll and zoom). The plugin keeps that in its own data folder (`views.json`, the 500 most recent drawings), so panning and zooming never change the drawing file. A drawing opened for the first time is fitted to its content: a small one centred at 100 %, a large one zoomed out down to 10 %. The fit uses only the part of the canvas the toolbar, the style panel, an open sidebar and the zoom controls leave clear, so nothing is hidden behind them.
 
 A drawing with some unreadable elements (an unknown shape type, a missing id, a coordinate that is not a number) opens with all the others, and a notice says how many were left out. The file stays as it is until you edit the drawing; the next save then writes it without them. A file that is not a drawing at all (broken or truncated JSON) does not open an editor: the tab says why and on which line the JSON breaks, shows the file's text on request with that line marked, opens it in the default app, or reads it again once fixed. It never offers to save a drawing that never loaded.
 
@@ -81,7 +81,7 @@ An element's link opens in Valley when it points into the realm: `[[Note]]`, `[[
 
 Links written inside text work too: `[[Note]]` (with headings, blocks and aliases as above), `[label](Folder/Note.md)` and plain `https://…` addresses. In the editor Cmd/Ctrl-click one to open it (add Shift for a new tab); in view mode a plain click opens it (Cmd/Ctrl for a new tab). Holding Cmd/Ctrl over linked text shows a pointer and the link as a tooltip. In a text with several links the one under the pointer opens.
 
-A link or a search hit into a drawing (`[[Sketch.excalidraw#^frame=Intro]]`, `#^elementId`, `#Heading`, any anchor from the table above) opens the drawing with that part selected and zoomed into view; an anchor that names nothing leaves the drawing where it was and reports the link as not found. `[[Sketch.excalidraw]]` also finds the Markdown drawing `Sketch.excalidraw.md`. This needs Valley with plugin SDK 8.19; an older Valley opens the drawing without moving to the part.
+A link or a search hit into a drawing (`[[Sketch.excalidraw#^frame=Intro]]`, `#^elementId`, `#Heading`, any anchor from the table above) opens the drawing with that part selected and zoomed to fill the clear part of the canvas (up to 200 %, never behind the toolbar or the style panel); an anchor that names nothing leaves the drawing where it was and reports the link as not found. `[[Sketch.excalidraw]]` also finds the Markdown drawing `Sketch.excalidraw.md`. This needs Valley with plugin SDK 8.19; an older Valley opens the drawing without moving to the part.
 
 ### Inserting realm files
 

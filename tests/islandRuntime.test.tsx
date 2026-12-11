@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { act } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { mountEditor } from '../src/islandRuntime'
+import { clearArea, mountEditor } from '../src/islandRuntime'
 
 const library = vi.hoisted(() => ({ props: null as any, api: null as any, serialize: vi.fn() }))
 vi.mock('@excalidraw/excalidraw/index.css', () => ({ default: '' }))
@@ -15,6 +15,7 @@ vi.mock('@excalidraw/excalidraw', () => ({
   },
   serializeAsJSON: library.serialize,
   restoreElements: (elements: unknown[]) => elements,
+  getCommonBounds: (elements: { x: number; y: number; width: number; height: number }[]) => [Math.min(...elements.map((e) => e.x)), Math.min(...elements.map((e) => e.y)), Math.max(...elements.map((e) => e.x + e.width)), Math.max(...elements.map((e) => e.y + e.height))],
   CaptureUpdateAction: { NEVER: 'never', IMMEDIATELY: 'immediately' }
 }))
 
@@ -99,8 +100,7 @@ describe('drawing island serialization lifecycle', () => {
     let state: Record<string, unknown> = { isLoading: true, width: 800, height: 600, scrollX: 0, scrollY: 0, zoom: { value: 1 }, selectedElementIds: {}, viewModeEnabled: false }
     library.api = {
       getSceneElements: () => elements, getAppState: () => state, getFiles: () => ({}),
-      updateScene: vi.fn((scene) => { state = { ...state, ...scene.appState } }),
-      scrollToContent: vi.fn(() => { state = { ...state, scrollX: -3650, scrollY: -2725 } })
+      updateScene: vi.fn((scene) => { state = { ...state, ...scene.appState } })
     }
     library.serialize.mockReset().mockReturnValue('{}')
     const host = document.createElement('div')
@@ -112,20 +112,45 @@ describe('drawing island serialization lifecycle', () => {
     handle.restoreView({ zoom: 0.5 })
     handle.fitToContent()
     expect(library.api.updateScene).not.toHaveBeenCalled()
-    expect(library.api.scrollToContent).not.toHaveBeenCalled()
     // Excalidraw finishes loading its initial data and reports the change.
     state = { ...state, isLoading: false }
     await act(async () => { library.props.onChange(elements, state, {}); await handle.loaded })
     expect(loaded).toBe(true)
-    expect(handle.getView().zoom).toBe(0.5)
-    expect(library.api.scrollToContent).toHaveBeenCalledOnce()
+    // The fit asked for before the load centres the far element at 100 % once the scene is there.
+    expect(handle.getView()).toMatchObject({ zoom: 1, scrollX: -3650, scrollY: -2725 })
+    handle.restoreView({ zoom: 0.5, scrollX: 0, scrollY: 0 })
     expect(handle.revealElements(['far'])).toBe(true)
-    expect(handle.getView().selectedIds).toEqual(['far'])
-    expect(library.api.scrollToContent).toHaveBeenCalledTimes(2)
+    // A jump magnifies its small target to fill the canvas, up to 200 %.
+    expect(handle.getView()).toMatchObject({ selectedIds: ['far'], zoom: 2, scrollX: -3850, scrollY: -2875 })
     expect(handle.revealElements(['gone'])).toBe(false)
     handle.unmount()
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1)) })
     host.remove()
+  })
+
+  it('frames fits and jumps in the part of the canvas the toolbar, style panel, sidebar and footer leave clear', () => {
+    const root = document.createElement('div'), host = document.createElement('div')
+    root.className = 'excalidraw'
+    host.append(root)
+    const box = (className: string, left: number, top: number, width: number, height: number) => {
+      const element = document.createElement('div')
+      element.className = className
+      element.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) })
+      root.append(element)
+    }
+    root.getBoundingClientRect = () => ({ left: 100, top: 50, width: 1000, height: 700, right: 1100, bottom: 750, x: 100, y: 50, toJSON: () => ({}) })
+    expect(clearArea(host, 1000, 700)).toEqual({ x: 16, y: 16, width: 968, height: 668 })
+    box('App-toolbar', 300, 66, 500, 44)
+    box('App-menu__left', 116, 90, 200, 512)
+    box('default-sidebar', 800, 50, 300, 700)
+    box('layer-ui__wrapper__footer-left', 116, 704, 132, 36)
+    box('App-bottom-bar', 0, 0, 0, 0)
+    // Toolbar ends 60 px down, the style panel 216 px in, the sidebar starts at 700 and the footer at 654.
+    expect(clearArea(host, 1000, 700)).toEqual({ x: 232, y: 76, width: 452, height: 562 })
+    // Controls that would leave too little room fall back to the whole canvas.
+    box('App-menu__left', 116, 90, 600, 512)
+    expect(clearArea(host, 1000, 700)).toEqual({ x: 0, y: 0, width: 1000, height: 700 })
+    expect(clearArea(document.createElement('div'), 640, 480)).toEqual({ x: 0, y: 0, width: 640, height: 480 })
   })
 
   it('reports the native stats and grid toggles through control values and revisions', async () => {
