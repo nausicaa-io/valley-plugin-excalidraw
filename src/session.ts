@@ -57,6 +57,8 @@ interface DrawingState {
 }
 function state(source = api): DrawingState { return source.runtime.getOrCreate('excalidraw.sessions', () => ({ sessions: new Map(), drafts: new Map(), views: new Map(), listeners: new Set() })) }
 export function drawingSession(path: string, source = api): DrawingSession | undefined { return state(source).sessions.get(path) }
+/** How many drawings are open in an editor now. */
+export function openDrawingCount(source = api): number { return state(source).sessions.size }
 export function drawingSessionCount(path: string, source = api): number { return state(source).panes?.get(path)?.length ?? 0 }
 export function mountedDrawingSession(view: MountedPluginView, source: ValleyPluginApi = api): DrawingSession {
   if (source !== api || view.pluginId !== source.pluginId) throw new Error('The Excalidraw owner is unavailable.')

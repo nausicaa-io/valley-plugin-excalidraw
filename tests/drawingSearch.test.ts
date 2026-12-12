@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMockValleyApi } from '@valley/plugin-testkit'
 import type { ValleyPluginApi } from '@valley/plugin-sdk'
 import config from '../config.json'
-import { DRAWING_FILES_DATASET, DRAWING_TEXT_DATASET, createDrawingSearchAction, drawingTextRecords, startDrawingSearch } from '../src/drawingSearch'
+import { DRAWING_FILES_DATASET, DRAWING_TEXT_DATASET, createDrawingSearchAction, drawingTextRecords, indexedDrawingCount, startDrawingSearch } from '../src/drawingSearch'
 import { initRuntime } from '../src/runtime'
 import { pendingDrawingView, registerDrawingSession, type DrawingSession } from '../src/session'
 
@@ -61,7 +61,9 @@ describe('drawing text search', () => {
     await vi.waitFor(async () => expect(await texts()).toEqual(['Board.excalidraw:text:Alpha idea', 'Sketches/Map.excalidraw.json:frame:Route', 'Sketches/Map.excalidraw.json:text:Bridge']))
     expect((await rows(DRAWING_TEXT_DATASET)).find((row) => row.text === 'Bridge')!.frame).toBe('Route')
     expect((await rows(DRAWING_FILES_DATASET)).map((row) => row.path).sort()).toEqual(['Board.excalidraw', 'Sketches/Map.excalidraw.json'])
+    expect(indexedDrawingCount()).toBe(2)
     stop(); reads.mockClear()
+    expect(indexedDrawingCount()).toBeNull()
 
     stop = startDrawingSearch(api, { startDelay: 0, changeDelay: 0 })
     await new Promise((resolve) => setTimeout(resolve, 30))
@@ -78,11 +80,13 @@ describe('drawing text search', () => {
     mock.emitRealmChanged({ full: false, changes: [{ kind: 'unlink', relPath: 'Board.excalidraw' }] } as never)
     await vi.waitFor(async () => expect(await texts()).toEqual(['Sketches/Map.excalidraw.json:frame:Route', 'Sketches/Map.excalidraw.json:text:Bridge']))
     expect((await rows(DRAWING_FILES_DATASET)).map((row) => row.path)).toEqual(['Sketches/Map.excalidraw.json'])
+    expect(indexedDrawingCount()).toBe(1)
 
     times.delete('Sketches/Map.excalidraw.json')
     mock.emitRealmChanged({ full: false, changes: [{ kind: 'unlinkDir', relPath: 'Sketches' }] } as never)
     await vi.waitFor(async () => expect(await rows(DRAWING_FILES_DATASET)).toEqual([]))
     expect(await texts()).toEqual([])
+    expect(indexedDrawingCount()).toBe(0)
   })
 
   it('stops reading once disposed', async () => {

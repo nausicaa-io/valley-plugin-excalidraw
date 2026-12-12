@@ -486,6 +486,11 @@
       "id": "search.resultAction",
       "kind": "extension",
       "version": "1.0.0"
+    },
+    {
+      "id": "metadata.plugin",
+      "kind": "extension",
+      "version": "1.0.0"
     }
   ],
   "assets": "runtime/assets",

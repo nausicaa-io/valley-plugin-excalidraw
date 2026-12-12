@@ -10,7 +10,8 @@
  * navigate to realm notes. The Excalidraw React library renders on its own bundled
  * React root inside `island.ts` (never the host instance).
  */
-import { SEARCH_RESULT_ACTION_V1, type ValleyPluginApi, type ValleyPluginModule } from '@valley/plugin-sdk'
+import { PLUGIN_METADATA_V1, SEARCH_RESULT_ACTION_V1, type ValleyPluginApi, type ValleyPluginModule } from '@valley/plugin-sdk'
+import { drawingMetadataProvider } from './metadata'
 import { createDrawingSearchAction, startDrawingSearch } from './drawingSearch'
 import { initRuntime } from './runtime'
 import { injectStyles } from './styles'
@@ -47,6 +48,7 @@ export function register(api: ValleyPluginApi): () => void {
   const offDetails = registerDrawingDetails(api)
   const offSearchAction = api.interop.extensions.provide(SEARCH_RESULT_ACTION_V1, createDrawingSearchAction(api))
   const offSearch = startDrawingSearch(api)
+  const offMetadata = api.interop.extensions.provide(PLUGIN_METADATA_V1, drawingMetadataProvider(api))
   const offActions = registerDrawingActions(api)
   const offFence = registerExcalidrawFence()
 
@@ -62,6 +64,7 @@ export function register(api: ValleyPluginApi): () => void {
     offDetails()
     offSearchAction()
     offSearch()
+    offMetadata()
     offActions()
     offFence()
     disposeExcalidrawStyles()

@@ -60,6 +60,10 @@ export function createDrawingSearchAction(pluginApi: ValleyPluginApi): SearchRes
  * it was last read (and forgets drawings that are gone), then re-reads the drawings a realm change names. Work runs one step
  * at a time, so a burst of saves costs one read per drawing.
  */
+// The drawings the search index holds, for Settings → Metadata; null until the first full read.
+let indexedPaths: Set<string> | null = null
+export function indexedDrawingCount(): number | null { return indexedPaths?.size ?? null }
+
 export function startDrawingSearch(pluginApi: ValleyPluginApi, options: { startDelay?: number; changeDelay?: number } = {}): () => void {
   const files = pluginApi.data.dataset(DRAWING_FILES_DATASET), texts = pluginApi.data.dataset(DRAWING_TEXT_DATASET)
   let disposed = false, chain: Promise<void> = Promise.resolve(), full = false
@@ -77,6 +81,7 @@ export function startDrawingSearch(pluginApi: ValleyPluginApi, options: { startD
     await pluginApi.data.transaction([
       ...(keys.length ? [{ dataset: DRAWING_TEXT_DATASET, operation: 'delete-many' as const, keys }] : []),
       { dataset: DRAWING_FILES_DATASET, operation: 'delete-many', keys: [{ path }] }])
+    indexedPaths?.delete(path)
   }
   const index = async (path: string, mtimeMs: number): Promise<void> => {
     const file = await pluginApi.realm.readFileBaseline(path)
@@ -90,10 +95,12 @@ export function startDrawingSearch(pluginApi: ValleyPluginApi, options: { startD
       ...(previous.length ? [{ dataset: DRAWING_TEXT_DATASET, operation: 'delete-many' as const, keys: previous }] : []),
       { dataset: DRAWING_FILES_DATASET, operation: 'upsert', values: { path, mtimeMs } },
       ...(records.length ? [{ dataset: DRAWING_TEXT_DATASET, operation: 'insert' as const, values: records as unknown as DataRecord[] }] : [])])
+    indexedPaths?.add(path)
   }
   const syncAll = async (): Promise<void> => {
     const [entries, known] = await Promise.all([listRealmEntries(pluginApi, '', isDrawingPath, 20_000, true), readAll(files)])
     const seen = new Map(known.map((row) => [row.path as string, Number(row.mtimeMs)]))
+    indexedPaths = new Set(seen.keys())
     for (const entry of entries) {
       if (disposed) return
       if (seen.get(entry.relPath) !== entry.mtimeMs) await index(entry.relPath, entry.mtimeMs)
@@ -126,5 +133,5 @@ export function startDrawingSearch(pluginApi: ValleyPluginApi, options: { startD
   })
   full = true
   timer = setTimeout(flush, options.startDelay ?? 4_000)
-  return () => { disposed = true; clearTimeout(timer); off() }
+  return () => { disposed = true; indexedPaths = null; clearTimeout(timer); off() }
 }
