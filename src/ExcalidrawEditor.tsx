@@ -488,7 +488,14 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         popoverAnchor: (width) => hostRef.current ? popoverAnchor(hostRef.current, pointerAt.current, width) : null,
         insertPictures: async (pictures, layout) => { active(); if (!handle.insertPictures) throw new Error(uiText('excalidraw.insert.noDrawing')); return handle.insertPictures(pictures, layout) },
         replacePicture: async (id, picture) => { active(); if (!handle.replacePicture) throw new Error(uiText('excalidraw.insert.noDrawing')); handle.replacePicture(id, picture) },
-        editElements: async (edit) => { active(); if (!handle.editElements) throw new Error(uiText('excalidraw.insert.noDrawing')); return handle.editElements(edit) },
+        editElements: async (edit) => {
+          active()
+          if (!handle.editElements) throw new Error(uiText('excalidraw.insert.noDrawing'))
+          // Saved at once: the command may move on to another tab, where a hidden drawing's autosave waits.
+          const ids = handle.editElements(edit)
+          if (ids.length) { window.clearTimeout(saveTimer.current); await flush(handle.serialize()) }
+          return ids
+        },
         insertShapes: async (shapes, size) => { active(); if (!handle.insertShapes) throw new Error(uiText('excalidraw.insert.noDrawing')); return handle.insertShapes(shapes, size) },
         persistence,
         lifecycle: async (action, diskRevision, draftRevision, beforeEffect, beforeApply) => {

@@ -442,6 +442,16 @@ describe('guarded drawing editor session', () => {
     expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
   })
 
+  it('saves a command\'s element edit at once, without waiting for the autosave', async () => {
+    const mock = setup()
+    handle = { ...handle, editElements: vi.fn(() => { live = { ...live, appState: { viewBackgroundColor: '#010203' } }; options.onChange(); return ['changed'] }) }
+    render(<ExcalidrawEditor relPath="Board.excalidraw" />)
+    await waitFor(() => expect(drawingSession('Board.excalidraw')).toBeDefined())
+    expect(await drawingSession('Board.excalidraw')!.editElements!(() => ({ elements: [] }))).toEqual(['changed'])
+    expect(mock.api.realm.writeFileGuarded).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(String(vi.mocked(mock.api.realm.writeFileGuarded).mock.calls[0][1])).appState.viewBackgroundColor).toBe('#010203')
+  })
+
   it('reads the view without parsing the scene and moves its revisions only on a view or scene change', async () => {
     setup()
     render(<ExcalidrawEditor relPath="Board.excalidraw" />)
