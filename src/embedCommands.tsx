@@ -11,25 +11,18 @@ import type { FC } from 'react'
 import { React } from './runtime'
 import { createDrawingFile, defaultFolder, refused } from './commands'
 import { isDrawingPath } from './formats'
-import { isMarkdownDrawingPath } from './markdownDrawing'
 import { drawingSettings } from './settings'
 import { listRealmEntries } from './realmIndex'
 import { recentlyEditedDrawings } from './recentDrawings'
 import { uiText } from './localization'
+import { linkTarget } from './links'
+
+export { linkTarget }
 
 export type Placement = 'current' | 'tab' | 'right'
 
 const folderOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
-
-/** The shortest link text the realm resolves back to `path`: the file name when that is unique, else the realm path. */
-export function linkTarget(api: Pick<ValleyPluginApi, 'workspace'>, path: string): string {
-  const candidates = isMarkdownDrawingPath(path) ? [baseName(path).replace(/\.md$/i, ''), baseName(path), path] : [baseName(path), path]
-  for (const candidate of candidates) {
-    try { if (api.workspace.resolveWikilink(candidate) === path) return candidate } catch { /* an unresolvable candidate is skipped */ }
-  }
-  return path
-}
 
 export const embedLink = (api: Pick<ValleyPluginApi, 'workspace'>, path: string): string => `![[${linkTarget(api, path)}]]`
 
@@ -47,7 +40,9 @@ function activeNote(api: ValleyPluginApi): string {
 
 async function insertEmbed(api: ValleyPluginApi, path: string): Promise<string> {
   const text = embedLink(api, path)
-  const result = await api.workspace.insertMarkdown(text)
+  // An embed gets lines of its own, so successive embeds never run together (a host before SDK 8.19 ignores the option).
+  const insert = api.workspace.insertMarkdown.bind(api.workspace) as (text: string, options?: { block?: boolean }) => ReturnType<ValleyPluginApi['workspace']['insertMarkdown']>
+  const result = await insert(text, { block: true })
   if (!result.inserted) throw refused(result.reason === 'read-only' ? uiText('excalidraw.embed.readOnly') : result.reason === 'no-markdown-editor' ? uiText('excalidraw.embed.noNote') : result.message, result.reason === 'refused' ? 'REFUSED' : 'NO_MARKDOWN_EDITOR')
   return text
 }

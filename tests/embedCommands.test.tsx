@@ -47,11 +47,14 @@ const entry = (relPath: string, mtimeMs = 0): Entry => ({ relPath, title: relPat
 beforeEach(() => forgetRecentDrawings())
 
 describe('embed links', () => {
-  it('use the shortest text the realm resolves back to the drawing', () => {
+  it('use one form: the file name with its whole extension, the realm path only when another file answers to the name', () => {
     const { api } = setup({ entries: [entry('Art/Sketch.excalidraw.md'), entry('A/Map.excalidraw'), entry('B/Map.excalidraw')] })
     expect(linkTarget(api, 'Art/Sketch.excalidraw.md')).toBe('Sketch.excalidraw.md')
+    expect(linkTarget(api, 'A/Map.excalidraw')).toBe('Map.excalidraw')
     expect(linkTarget(api, 'B/Map.excalidraw')).toBe('B/Map.excalidraw')
-    expect(linkTarget(api, 'Unindexed/New.excalidraw.md')).toBe('Unindexed/New.excalidraw.md')
+    expect(linkTarget(api, 'Unindexed/New.excalidraw.md')).toBe('New.excalidraw.md')
+    Object.assign(api.workspace, { resolveWikilink: () => { throw new Error('index closed') } })
+    expect(linkTarget(api, 'Art/Sketch.excalidraw.md')).toBe('Art/Sketch.excalidraw.md')
   })
 })
 
@@ -69,8 +72,9 @@ describe('creating drawings in a chosen place', () => {
   it('creates a drawing, embeds it at the caret and opens it to the right', async () => {
     const { mock } = setup({ settings: { newDrawingFormat: '.excalidraw.md' } })
     const result = await mock.api.commands.execute('excalidraw:create-embed')
-    expect(result).toEqual({ ok: true, value: { path: 'Notes/Untitled.excalidraw.md', text: '![[Notes/Untitled.excalidraw.md]]' } })
-    expect(mock.markdownEditor?.text).toBe('Intro\n![[Notes/Untitled.excalidraw.md]]')
+    expect(result).toEqual({ ok: true, value: { path: 'Notes/Untitled.excalidraw.md', text: '![[Untitled.excalidraw.md]]' } })
+    expect(mock.markdownEditor?.text).toBe('Intro\n![[Untitled.excalidraw.md]]')
+    expect(mock.api.workspace.insertMarkdown).toHaveBeenLastCalledWith('![[Untitled.excalidraw.md]]', { block: true })
     expect(mock.api.workspace.openFile).toHaveBeenLastCalledWith('Notes/Untitled.excalidraw.md', undefined, { split: 'right' })
     expect(await mock.api.realm.stat('Notes/Untitled.excalidraw.md')).not.toBeNull()
   })
@@ -97,6 +101,15 @@ describe('embedding existing drawings', () => {
     const { mock } = setup({ entries: [entry('Art/Sketch.excalidraw', 5)] })
     expect(await mock.api.commands.execute('excalidraw:embed', { path: 'Art/Sketch.excalidraw' })).toEqual({ ok: true, value: { path: 'Art/Sketch.excalidraw', text: '![[Sketch.excalidraw]]' } })
     expect(mock.markdownInsertions).toEqual([{ path: 'Notes/Today.md', text: '![[Sketch.excalidraw]]' }])
+    expect(mock.api.workspace.insertMarkdown).toHaveBeenLastCalledWith('![[Sketch.excalidraw]]', { block: true })
+  })
+
+  it('writes the same link form from every embed command', async () => {
+    const { mock } = setup({ activePath: 'Notes/Today.md', entries: [entry('Art/Sketch.excalidraw.md', 9)] })
+    const embed = await mock.api.commands.execute('excalidraw:embed', { path: 'Art/Sketch.excalidraw.md' })
+    const last = await mock.api.commands.execute('excalidraw:embed-last')
+    const copy = await mock.api.commands.execute('excalidraw:copy-embed-link', { path: 'Art/Sketch.excalidraw.md' })
+    expect([embed, last, copy].map((result) => (result as { value: { text: string } }).value.text)).toEqual(Array(3).fill('![[Sketch.excalidraw.md]]'))
   })
 
   it('lets the user pick a drawing, newest first, filtered by typing', async () => {

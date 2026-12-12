@@ -18,7 +18,8 @@ import { DrawingEmbed } from './DrawingEmbed'
 import { realmEmbedView } from './RealmEmbed'
 import { noteDrawingEdited } from './recentDrawings'
 import { flushViews, rememberView, rememberedView } from './viewMemory'
-import { createLinkedNote, elementsLinking, parseRealmLink, realmLinkDestination } from './links'
+import { createLinkedNote, elementsLinking, linkTarget, parseRealmLink, realmLinkDestination } from './links'
+import { holdInput } from './inputHold'
 import { parseSceneView, sceneForView } from './sceneView'
 import type { FileBaseline } from '@valley/plugin-sdk/types'
 import type { MountedPluginView, PluginEditorSnapshot } from '@valley/plugin-sdk'
@@ -28,6 +29,17 @@ import { uiText } from './localization'
 import { adoptDrawingDraft, claimDrawingDraftOwner, drawingDraft, saveDrawingDraft, registerDrawingSession, pendingDrawingView, notifyDrawing, subscribeDrawing } from './session'
 
 const AUTOSAVE_MS = 600
+
+/** Autosave once no gesture or text edit is under way: a save fences the editor, which would cut the edit off. */
+function scheduleSave(timer: { current: number | undefined }, handle: { current: EditorHandle | null }, save: (handle: EditorHandle) => void): void {
+  window.clearTimeout(timer.current)
+  timer.current = window.setTimeout(function due() {
+    const current = handle.current
+    if (!current) return
+    if (current.busy?.()) { timer.current = window.setTimeout(due, AUTOSAVE_MS); return }
+    save(current)
+  }, AUTOSAVE_MS)
+}
 /** A scene that never reports its load (a broken frame) still gets its view and jumps after this long. */
 const SCENE_LOAD_WAIT_MS = 10_000
 /** `api.workspace.onFileJump` (SDK 8.19); an older host has none and links open the drawing without its part. */
@@ -125,16 +137,16 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         if (!live.current || fenced.current || editorSnapshot().revision !== revision) throw new Error(uiText('excalidraw.error.changed'))
         const handle = handleRef.current, host = hostRef.current
         if (!handle || !host) throw new Error(uiText('excalidraw.error.loading'))
-        const readOnly = handle.getView().readOnly, inert = host.inert
+        const readOnly = handle.getView().readOnly
         fenced.current = request.fenceId
         window.clearTimeout(saveTimer.current)
-        host.inert = true
+        const thaw = holdInput(host)
         handle.restoreView({ readOnly: true })
         return { validate: editorSnapshot, release: () => {
           if (fenced.current !== request.fenceId) return
           fenced.current = null
-          host.inert = inert
           handle.restoreView({ readOnly })
+          thaw()
           if (!request.ownSave) void refreshExternalRef.current()
         } }
       }
@@ -213,10 +225,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       errorRef.current = ''; setError('')
       notifyDrawing()
       window.clearTimeout(saveTimer.current)
-      if (dirty.current) saveTimer.current = window.setTimeout(() => {
-        const next = handleRef.current?.serialize()
-        if (next) void flush(next).catch(() => {})
-      }, AUTOSAVE_MS)
+      if (dirty.current) scheduleSave(saveTimer, handleRef, h => { void flush(h.serialize()).catch(() => {}) })
     }
     const pending = queue.current.then(write, write)
     queue.current = pending.catch(() => {})
@@ -241,10 +250,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
     saveDrawingDraft(relPath, draftOwner, { json, baseline: baseline.current, error: errorRef.current, uncertain: uncertain.current })
     notifyDrawing()
     window.clearTimeout(saveTimer.current)
-    if (!errorRef.current && !fenced.current) saveTimer.current = window.setTimeout(() => {
-      const h = handleRef.current
-      if (h) void flush(h.serialize()).catch(() => {})
-    }, AUTOSAVE_MS)
+    if (!errorRef.current && !fenced.current) scheduleSave(saveTimer, handleRef, h => { void flush(h.serialize()).catch(() => {}) })
   }, [draftOwner, relPath, flush])
 
   React.useEffect(() => api.runtime.onBeforeUnload(async () => {
@@ -376,28 +382,28 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
           active()
           if (controlling.current) throw new Error('The drawing controls are busy.')
           window.clearTimeout(saveTimer.current)
-          const inert = host.inert; host.inert = true
+          const thaw = holdInput(host)
           try { await handle.nativeAction!(name, value, () => { beforePerform(); controlling.current = true }, beforeApply, beforeEffect); active(); await flush(handle.serialize()); notifyDrawing() }
           catch (reason) {
             const failure = reason as { outcomeUnknown?: boolean }
             if (failure.outcomeUnknown) { uncertain.current = true; errorRef.current = String(reason); setError(errorRef.current); saveDrawingDraft(relPath, draftOwner, { json: handle.serialize(), baseline: baseline.current, error: errorRef.current, uncertain: true }); window.clearTimeout(saveTimer.current) }
             throw reason
-          } finally { controlling.current = false; host.inert = inert; notifyDrawing() }
+          } finally { controlling.current = false; thaw(); notifyDrawing() }
         } : undefined,
-        tool: handle.tool ? async (type, beforeEffect = async () => {}) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); const inert = host.inert; host.inert = true; try { const before = handle.serialize(); await handle.tool!(type, async () => { await beforeEffect(); controlling.current = true }); active(); const after = handle.serialize(); if (after !== before) await flush(after) } finally { controlling.current = false; host.inert = inert; notifyDrawing() } } : undefined,
+        tool: handle.tool ? async (type, beforeEffect = async () => {}) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); const thaw = holdInput(host); try { const before = handle.serialize(); await handle.tool!(type, async () => { await beforeEffect(); controlling.current = true }); active(); const after = handle.serialize(); if (after !== before) await flush(after) } finally { controlling.current = false; thaw(); notifyDrawing() } } : undefined,
         pen: handle.pen ? enabled => { active(); handle.pen!(enabled) } : undefined,
         toolLock: handle.toolLock ? () => { active(); handle.toolLock!() } : undefined,
         library: handle.library ? () => { active(); return handle.library!() } : undefined,
         updateLibrary: handle.updateLibrary ? async (items, merge) => { active(); await handle.updateLibrary!(items, merge); active() } : undefined,
         sidebar: handle.sidebar ? open => { active(); handle.sidebar!(open) } : undefined,
-        nativeControl: handle.nativeControl ? async (form, action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); const inert = host.inert; host.inert = true; try { await handle.nativeControl!(form, action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(handle.serialize()); notifyDrawing() } finally { controlling.current = false; host.inert = inert; notifyDrawing() } } : undefined,
-        nativeEdit: handle.nativeEdit ? async (action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); window.clearTimeout(saveTimer.current); const inert = host.inert; host.inert = true; try { await handle.nativeEdit!(action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(handle.serialize()); notifyDrawing() } catch (reason) { const failure = reason as { outcomeUnknown?: boolean }; if (failure.outcomeUnknown) { uncertain.current = true; errorRef.current = String(reason); setError(errorRef.current); saveDrawingDraft(relPath, draftOwner, { json: handle.serialize(), baseline: baseline.current, error: errorRef.current, uncertain: true }); window.clearTimeout(saveTimer.current) } throw reason } finally { controlling.current = false; host.inert = inert; notifyDrawing() } } : undefined,
+        nativeControl: handle.nativeControl ? async (form, action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); const thaw = holdInput(host); try { await handle.nativeControl!(form, action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(handle.serialize()); notifyDrawing() } finally { controlling.current = false; thaw(); notifyDrawing() } } : undefined,
+        nativeEdit: handle.nativeEdit ? async (action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); window.clearTimeout(saveTimer.current); const thaw = holdInput(host); try { await handle.nativeEdit!(action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(handle.serialize()); notifyDrawing() } catch (reason) { const failure = reason as { outcomeUnknown?: boolean }; if (failure.outcomeUnknown) { uncertain.current = true; errorRef.current = String(reason); setError(errorRef.current); saveDrawingDraft(relPath, draftOwner, { json: handle.serialize(), baseline: baseline.current, error: errorRef.current, uncertain: true }); window.clearTimeout(saveTimer.current) } throw reason } finally { controlling.current = false; thaw(); notifyDrawing() } } : undefined,
         exportDialog: () => handle.openExportDialog?.(),
         insertRealmFile: async (path: string, as: 'image' | 'embed') => {
-          if (as === 'embed') { handle.insertEmbeddable?.({ link: `[[${path}]]`, customData: { realmFile: path } }); return }
+          if (as === 'embed') { handle.insertEmbeddable?.({ link: `[[${linkTarget(sessionApi, path)}]]`, customData: { realmFile: path } }); return }
           const image = await realmFileImage(sessionApi, path, hostRef.current?.ownerDocument ?? document)
           if (!image) throw new Error(uiText('excalidraw.insert.unreadable', { path }))
-          await handle.insertImage?.(image, { link: `[[${path}]]`, customData: { realmFile: path } }, isDrawingPath(path) ? 800 : 640)
+          await handle.insertImage?.(image, { link: `[[${linkTarget(sessionApi, path)}]]`, customData: { realmFile: path } }, isDrawingPath(path) ? 800 : 640)
         },
         persistence,
         lifecycle: async (action, diskRevision, draftRevision, beforeEffect, beforeApply) => {
@@ -421,8 +427,9 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
           if (handle.getView().readOnly) throw new Error(uiText('excalidraw.error.readOnly'))
           if (handle.serialize() !== revision) throw new Error(uiText('excalidraw.error.changed'))
           window.clearTimeout(saveTimer.current)
-          const inert = host.inert, wasDirty = dirty.current
-          if (beforeWrite) host.inert = true; else handle.restoreView({ readOnly: true })
+          const wasDirty = dirty.current
+          const thaw = beforeWrite ? holdInput(host) : null
+          if (!beforeWrite) handle.restoreView({ readOnly: true })
           try {
             const previous = JSON.parse(revision) as RawScene
             const next = { ...previous, ...scene, appState: { ...previous.appState, ...scene.appState } }
@@ -440,7 +447,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
             handle.updateScene(next, true)
             observe()
             notifyDrawing()
-          } finally { pendingJson.current = null; if (beforeWrite) host.inert = inert; else handle.restoreView({ readOnly: false }); notifyDrawing() }
+          } finally { pendingJson.current = null; if (thaw) thaw(); else handle.restoreView({ readOnly: false }); notifyDrawing() }
         }
       }, mountedView, sessionApi)
       // The view, a fit and jumps act on the loaded scene; before that Excalidraw's own load would undo them.

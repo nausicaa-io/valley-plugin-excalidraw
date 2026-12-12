@@ -10,6 +10,18 @@ import { uiText } from './localization'
 
 export interface RealmLink { target: string; fragment: string | null }
 
+/**
+ * The link text for `path`, in one form for every command: the file name with its whole extension when no other
+ * file answers to it (a drawing created a moment ago may not be indexed yet), else the realm path.
+ */
+export function linkTarget(api: Pick<ValleyPluginApi, 'workspace'>, path: string): string {
+  const name = path.slice(path.lastIndexOf('/') + 1)
+  try {
+    const resolved = api.workspace.resolveWikilink(name)
+    return resolved === path || resolved === null ? name : path
+  } catch { return path }
+}
+
 /** The realm link in an element's link text, or null for an external address (http, mailto, …) or nothing. */
 export function parseRealmLink(href: string): RealmLink | null {
   const trimmed = href.trim()

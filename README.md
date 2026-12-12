@@ -8,7 +8,7 @@ This is an external plugin and is not bundled with Valley. An installed copy liv
 
 ## File formats
 
-All four extensions open in the drawing editor and save back to their original format. SVG files must contain embedded Excalidraw scene data; each save updates both the visible SVG and the embedded drawing. Invalid drawings are reported without overwriting the file. Drawing commands, Properties, bookmarks, and `excalidraw` code-block previews support every format.
+All four extensions open in the drawing editor and save back to their original format. SVG files must contain embedded Excalidraw scene data; each save updates both the visible SVG and the embedded drawing. Invalid drawings are reported without overwriting the file. Edits save on their own a moment after you stop; a save waits while you are typing into text or still drawing, dragging or resizing, so it never ends a text edit, and keys pressed during a save (a tool key, Escape) take effect as soon as it is done, with the keyboard focus where it was. Drawing commands, Properties, bookmarks, and `excalidraw` code-block previews support every format.
 
 ### Markdown drawings (`.excalidraw.md`)
 
@@ -54,7 +54,7 @@ Each tool change is one undo step and saves like any other edit.
 | `excalidraw:embed-last` | embed the drawing saved last in this session, else the one changed last in the realm |
 | `excalidraw:copy-embed-link` | copy `![[…]]` for the active drawing (or `--path`) |
 
-The embed commands write into the Markdown note of the focused pane in Edit mode, and refuse a read-only note without changing anything. Links use the shortest text the realm resolves back to the drawing: the file name, or the realm path when another file has the same name.
+The embed commands write into the Markdown note of the focused pane in Edit mode, and refuse a read-only note without changing anything. Every embed command, Copy embed link and a realm file inserted into a drawing write links in one form: the file name with its whole extension (`![[Plan.excalidraw.md]]`, `![[Map.excalidraw]]`), or the realm path when another file answers to that name. An embed gets lines of its own: a line break goes before it unless the caret starts a line and after it unless text follows, so successive embeds never run together (needs a host with SDK 8.19; an older host inserts at the caret as is). Run from the palette, a hotkey or the drawing itself, the embed is your edit and saves like typing; run by automation (the CLI, an agent), the note waits for an explicit save, as every automated edit in Valley does.
 
 New Tab has a "New drawing" entry (Cmd/Ctrl-click opens it in a new tab), and the Files context menu has "New drawing" for a folder (or the folder of a file).
 

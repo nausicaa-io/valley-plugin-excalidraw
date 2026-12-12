@@ -34,6 +34,8 @@ export interface EditorHandle {
   /** Settles once Excalidraw has loaded the initial scene (its API exists before that, and the load replaces the view). */
   loaded?: Promise<void>
   fitToContent(): void
+  /** True while a gesture or a text edit is under way (typing, drawing, dragging, resizing), when a save would interrupt it. */
+  busy?(): boolean
   /** Select the elements and bring them into view (zoomed to fit, never past 100 %); false when none of them exists. */
   revealElements(ids: string[]): boolean
   setLanguage(language: string): void
@@ -415,6 +417,10 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     },
     restoreView,
     fitToContent,
+    busy() {
+      const state = imp?.getAppState()
+      return !!state && !!(state.editingTextElement || state.newElement || state.multiElement || state.selectionElement || state.isResizing || state.isRotating || state.cursorButton === 'down')
+    },
     revealElements(ids) {
       if (disposed || !imp) return false
       const wanted = new Set(ids), elements = imp.getSceneElements().filter((element) => wanted.has(element.id))

@@ -326,6 +326,21 @@ describe('guarded drawing editor session', () => {
     expect(await mock.api.realm.readFile(path)).toBe(svgContent(live))
   })
 
+  it('holds an autosave while a text edit or gesture is under way, so its fence never cuts the edit off', async () => {
+    const mock = setup()
+    let busy = true
+    handle.busy = () => busy
+    render(<ExcalidrawEditor relPath="Board.excalidraw" />)
+    await waitFor(() => expect(drawingSession('Board.excalidraw')).toBeDefined())
+    act(() => { live = { ...original, elements: [] }; options.onChange() })
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
+    expect(drawingDraft('Board.excalidraw')?.json).toBe(JSON.stringify(live))
+    busy = false
+    await waitFor(() => expect(mock.api.realm.writeFileGuarded).toHaveBeenCalledOnce())
+    expect(await mock.api.realm.readFile('Board.excalidraw')).toBe(JSON.stringify(live))
+  })
+
   it('autosaves an undo back to the original scene while an older SVG export is pending', async () => {
     const path = 'Board.excalidraw.svg'
     const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, files: { [path]: svgContent(original) } })
