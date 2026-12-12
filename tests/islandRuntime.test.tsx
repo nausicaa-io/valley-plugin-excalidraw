@@ -3,7 +3,7 @@ import { act } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { clearArea, mountEditor, visibleShare } from '../src/islandRuntime'
 
-const library = vi.hoisted(() => ({ props: null as any, api: null as any, serialize: vi.fn() }))
+const library = vi.hoisted(() => ({ props: null as any, api: null as any, serialize: vi.fn(), restore: null as null | ((elements: any[], opts: any) => any[]) }))
 vi.mock('@excalidraw/excalidraw/index.css', () => ({ default: '' }))
 vi.mock('@excalidraw/excalidraw', () => ({
   Excalidraw: (props: any) => {
@@ -14,7 +14,7 @@ vi.mock('@excalidraw/excalidraw', () => ({
       React.createElement('button', { 'data-testid': 'button-redo', 'aria-label': props.langCode === 'de-DE' ? 'Wiederholen' : 'Redo' }))
   },
   serializeAsJSON: library.serialize,
-  restoreElements: (elements: unknown[]) => elements,
+  restoreElements: (elements: any[], _local: unknown, opts: unknown) => library.restore ? library.restore(elements, opts) : elements,
   getCommonBounds: (elements: { x: number; y: number; width: number; height: number }[]) => [Math.min(...elements.map((e) => e.x)), Math.min(...elements.map((e) => e.y)), Math.max(...elements.map((e) => e.x + e.width)), Math.max(...elements.map((e) => e.y + e.height))],
   CaptureUpdateAction: { NEVER: 'never', IMMEDIATELY: 'immediately' }
 }))
@@ -69,6 +69,58 @@ describe('drawing island serialization lifecycle', () => {
     expect(library.api.updateScene).toHaveBeenCalledTimes(1)
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1)) })
     host.remove()
+  })
+  it('shows texts re-measured once fonts load and saves their stored size until they are edited', async () => {
+    const fonts = new EventTarget()
+    Object.defineProperty(document, 'fonts', { value: fonts, configurable: true })
+    let measuredWidth = 140
+    const measuredAs: unknown[] = []
+    library.restore = (elements, opts) => elements.map((element) => {
+      if (!opts?.refreshDimensions || element.type !== 'text') return { ...element }
+      measuredAs.push({ containerId: element.containerId, autoResize: element.autoResize })
+      return { ...element, x: 500, width: measuredWidth, height: 35, text: 'wrapped\nanew' }
+    })
+    const label = { id: 'label', type: 'text', x: 0, y: 0, width: 100, height: 25, text: 'Font family 3', containerId: 'box', autoResize: false, textAlign: 'center', verticalAlign: 'middle', version: 3, versionNonce: 7, isDeleted: false }
+    const box = { id: 'box', type: 'rectangle', x: 0, y: 40, width: 50, height: 50, version: 1, versionNonce: 1, isDeleted: false }
+    let elements: any[] = [label, box]
+    const state = { isLoading: false, viewBackgroundColor: '#fff' }
+    library.api = {
+      getSceneElements: () => elements, getSceneElementsIncludingDeleted: () => elements, getAppState: () => state, getFiles: () => ({}),
+      addFiles: vi.fn(), updateScene: vi.fn((scene) => { elements = scene.elements ?? elements })
+    }
+    library.serialize.mockReset().mockImplementation((next) => JSON.stringify(next.map((element: any) => [element.id, element.width])))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const changed = vi.fn()
+    let handle!: Awaited<ReturnType<typeof mountEditor>>
+    try {
+      await act(async () => { handle = await mountEditor(host, { initialData: { elements, appState: state }, onChange: changed, onLinkOpen: vi.fn() }) })
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1)) })
+      expect(library.api.updateScene).toHaveBeenLastCalledWith(expect.objectContaining({ captureUpdate: 'never' }))
+      // Measured as a free auto-sized copy of its own lines: the shown text keeps its words, wrapping and container.
+      expect(measuredAs).toEqual([{ containerId: null, autoResize: true }])
+      expect(elements[0]).toMatchObject({ id: 'label', x: -20, y: -5, width: 140, height: 35, text: 'Font family 3', containerId: 'box', autoResize: false, version: 3, versionNonce: 7 })
+      expect(elements[1]).toBe(box)
+      expect(handle.serialize()).toBe(JSON.stringify([['label', 100], ['box', 50]]))
+      // A later font load measures again; the file still gets the size it was saved with.
+      measuredWidth = 160
+      await act(async () => { fonts.dispatchEvent(new Event('loadingdone')); await new Promise((resolve) => setTimeout(resolve, 1)) })
+      expect(elements[0].width).toBe(160)
+      library.props.onChange(elements, state, {})
+      expect(handle.serialize()).toBe(JSON.stringify([['label', 100], ['box', 50]]))
+      // Edited in place, as Excalidraw does: from then on the text is saved as shown.
+      Object.assign(elements[0], { width: 170, version: 4, versionNonce: 8 })
+      library.props.onChange(elements, state, {})
+      expect(handle.serialize()).toBe(JSON.stringify([['label', 170], ['box', 50]]))
+      const calls = library.api.updateScene.mock.calls.length
+      handle.unmount()
+      await act(async () => { fonts.dispatchEvent(new Event('loadingdone')); await new Promise((resolve) => setTimeout(resolve, 1)) })
+      expect(library.api.updateScene).toHaveBeenCalledTimes(calls)
+    } finally {
+      library.restore = null
+      delete (document as { fonts?: unknown }).fonts
+      host.remove()
+    }
   })
   it('commits view changes synchronously and keeps the selection when view mode flips', async () => {
     let state: any = { selectedElementIds: { c: true }, scrollX: 0, scrollY: 0, zoom: { value: 1 }, viewModeEnabled: false }

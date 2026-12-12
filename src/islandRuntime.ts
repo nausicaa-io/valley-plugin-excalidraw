@@ -318,9 +318,20 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     return native
   }
   let stats: DrawingStats | null = null, statsVersion = -1
+  // Texts measured with other font metrics than the ones that loaded (a drawing saved elsewhere, a font that arrived
+  // after the scene) are painted into a box of their stored size and cut off. Each is shown re-measured; the file keeps
+  // its stored text until that element is edited, so looking at a drawing never makes it unsaved.
+  const measuredText = new Map<string, { shown: Record<string, unknown>; version: unknown; nonce: unknown; stored: unknown }>()
+  // Excalidraw edits an element in place and bumps its version: from then on the element itself is what gets saved.
+  const unedited = (record: { shown: Record<string, unknown>; version: unknown; nonce: unknown } | undefined, element: unknown): boolean =>
+    !!record && record.shown === element && record.version === (element as Record<string, unknown>).version && record.nonce === (element as Record<string, unknown>).versionNonce
+  const storedElement = (element: unknown): unknown => {
+    const record = measuredText.get((element as { id: string }).id)
+    return unedited(record, element) ? record!.stored : element
+  }
   const serialization = createSceneSerialization(
     () => ({ elements: imp!.getSceneElements(), appState: imp!.getAppState() as unknown as Record<string, unknown>, files: imp!.getFiles() }),
-    ({ elements, appState, files }) => withStyle(withSource(serializeAsJSON(elements as Parameters<typeof serializeAsJSON>[0], appState, files as Parameters<typeof serializeAsJSON>[2], 'local')), appState)
+    ({ elements, appState, files }) => withStyle(withSource(serializeAsJSON((measuredText.size ? elements.map(storedElement) : elements) as Parameters<typeof serializeAsJSON>[0], appState, files as Parameters<typeof serializeAsJSON>[2], 'local')), appState)
   )
   const languageCodes: Record<string, string> = { en: 'en', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', 'zh-CN': 'zh-CN' }
   let langCode = languageCodes[opts.language ?? 'en'] ?? 'en'
@@ -355,7 +366,46 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     if (pendingView) { const view = pendingView; pendingView = null; restoreView(view) }
     if (pendingFit) fitToContent()
     markLoaded()
+    measureTextSoon()
   }
+  let measureQueued = false
+  const measureTextSoon = (): void => {
+    if (measureQueued || disposed) return
+    measureQueued = true
+    // After the fonts' own load handling, which drops the shapes painted with a fallback font.
+    setTimeout(() => { measureQueued = false; measureText() }, 0)
+  }
+  const measureText = (): void => {
+    if (disposed || !imp || !loaded || !serialization.current()?.scene.elements.some((element) => (element as { type?: string }).type === 'text')) return
+    const all = imp.getSceneElementsIncludingDeleted()
+    const state = imp.getAppState() as { editingTextElement?: { id: string } | null; newElement?: { id: string } | null }
+    const busyIds = new Set([state.editingTextElement?.id, state.newElement?.id])
+    const texts = all.filter((element) => element.type === 'text' && !element.isDeleted && !busyIds.has(element.id)) as unknown as Record<string, unknown>[]
+    if (!texts.length) return
+    // Excalidraw's own measure on load (`refreshDimensions`), on free auto-sized copies: each text keeps its lines as
+    // written (a label is not wrapped anew to its shape) and only its size is taken; the box keeps the stored one's anchor
+    // (its alignment, and for a label in a shape its vertical alignment too), so centred labels stay centred.
+    const measured = new Map(restoreElements(texts.map((text) => ({ ...text, containerId: null, autoResize: true })) as unknown as Parameters<typeof restoreElements>[0], null, { repairBindings: true, refreshDimensions: true })
+      .map((element) => [element.id, element as unknown as Record<string, unknown>]))
+    const shown = new Map<string, Record<string, unknown>>()
+    for (const text of texts) {
+      const next = measured.get(text.id as string)
+      if (!next) continue
+      const width = Number(next.width), height = Number(next.height), dw = Number(text.width) - width, dh = Number(text.height) - height
+      if (!(Math.abs(dw) > 0.5 || Math.abs(dh) > 0.5)) continue
+      const across = text.textAlign === 'center' ? 0.5 : text.textAlign === 'right' ? 1 : 0
+      const down = !text.containerId ? 0 : text.verticalAlign === 'middle' ? 0.5 : text.verticalAlign === 'bottom' ? 1 : 0
+      const copy = { ...text, x: Number(text.x) + dw * across, y: Number(text.y) + dh * down, width, height }
+      const record = measuredText.get(text.id as string)
+      measuredText.set(text.id as string, { shown: copy, version: text.version, nonce: text.versionNonce, stored: unedited(record, text) ? record!.stored : text })
+      shown.set(text.id as string, copy)
+    }
+    if (!shown.size) return
+    // The same versions: history, the saved scene and its fingerprint stay as they were.
+    flushSync(() => imp?.updateScene({ elements: all.map((element) => shown.get(element.id) ?? element), captureUpdate: CaptureUpdateAction.NEVER } as unknown as Parameters<ImperativeApi['updateScene']>[0]))
+  }
+  const fontSet = host.ownerDocument.fonts as FontFaceSet | undefined
+  fontSet?.addEventListener?.('loadingdone', measureTextSoon)
   const restoreView: EditorHandle['restoreView'] = (view) => {
     if (disposed) return
     if (!imp || !loaded) { pendingView = { ...pendingView, ...view }; return }
@@ -498,6 +548,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
         appState: scene.appState,
         captureUpdate: capture ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER
       } as Parameters<ImperativeApi['updateScene']>[0]))
+      measureTextSoon()
     },
     getView() {
       const state = imp?.getAppState()
@@ -680,6 +731,8 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       offTextDisplay()
       offRealmSave()
       historyObserver.disconnect()
+      fontSet?.removeEventListener?.('loadingdone', measureTextSoon)
+      measuredText.clear()
       serialization.dispose()
       // Defer: React forbids unmounting a root while it is rendering.
       const r = root
