@@ -6,6 +6,7 @@ import type { MountedPluginView, PluginEditorProvider } from '@valley/plugin-sdk
 import { initRuntime } from '../src/runtime'
 import { drawingDraft, drawingSession, registerDrawingSession, restoreDrawingView, saveDrawingDraft, subscribeDrawing } from '../src/session'
 import { updateDrawing } from '../src/commands'
+import { frontmatterProperties, parseMarkdownDrawing, serializeMarkdownDrawing, setFrontmatterProperty } from '../src/markdownDrawing'
 import type { EditorHandle, MountOptions, RawScene } from '../src/island'
 import ExcalidrawEditor from '../src/ExcalidrawEditor'
 import { registerExcalidrawFence } from '../src/fence'
@@ -289,6 +290,32 @@ describe('guarded drawing editor session', () => {
     render(<ExcalidrawEditor relPath={path} />)
     await waitFor(() => expect(drawingSession(path)).toBeDefined())
     expect(live.elements).toEqual([])
+  })
+
+  it('saves a frontmatter edit of an open Markdown drawing together with the canvas, unsaved strokes included', async () => {
+    const path = 'Board.excalidraw.md'
+    const source = serializeMarkdownDrawing(original as RawScene, '---\nstatus: draft\n---\nNotes above.\n', { compress: false })
+    const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, files: { [path]: source } })
+    initRuntime(mock.api)
+    render(<ExcalidrawEditor relPath={path} />)
+    await waitFor(() => expect(drawingSession(path)).toBeDefined())
+    const set = (key: string, value: string) => (content: string) => setFrontmatterProperty(content, key, { key, value })
+    // A clean canvas still saves: the edit alone is a change.
+    await act(async () => { await drawingSession(path)!.frontmatter!(set('status', 'review')) })
+    let content = await mock.api.realm.readFile(path) ?? ''
+    expect(frontmatterProperties(content)).toContainEqual({ key: 'status', value: 'review' })
+    expect(parseMarkdownDrawing(content).scene.elements).toEqual(original.elements)
+    // An unsaved stroke and two quick edits land in one file, none lost.
+    act(() => { live = { ...original, elements: [] }; options.onChange() })
+    await act(async () => { await Promise.all([drawingSession(path)!.frontmatter!(set('status', 'final')), drawingSession(path)!.frontmatter!(set('owner', 'Team'))]) })
+    content = await mock.api.realm.readFile(path) ?? ''
+    expect(frontmatterProperties(content)).toEqual(expect.arrayContaining([{ key: 'status', value: 'final' }, { key: 'owner', value: 'Team' }]))
+    expect(content).toContain('Notes above.')
+    expect(parseMarkdownDrawing(content).scene.elements).toEqual([])
+    // A read-only drawing refuses the edit and keeps the file.
+    act(() => { view = { ...view, readOnly: true } })
+    await expect(drawingSession(path)!.frontmatter!(set('status', 'x'))).rejects.toThrow()
+    expect(await mock.api.realm.readFile(path)).toBe(content)
   })
 
   it('serializes delayed SVG exports and flushes edits made while an export is pending', async () => {

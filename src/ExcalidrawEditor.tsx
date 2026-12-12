@@ -105,6 +105,8 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
   const terminalSnapshot = React.useRef<PluginEditorSnapshot | null>(null)
   const flushRef = React.useRef<(json: string) => Promise<void>>(async () => {})
   const pendingJson = React.useRef<string | null>(null)
+  // A frontmatter edit waiting for the next save: it is applied to the file the save writes, with the scene as it is then.
+  const frontmatterEdit = React.useRef<((content: string) => string) | null>(null)
   const draftRevision = React.useRef({ source: '', revision: 0 })
   const [error, setError] = React.useState('')
   const errorRef = React.useRef('')
@@ -188,7 +190,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
     const refused = (message: string, code: unknown = 'REVISION_CONFLICT'): Error => Object.assign(new Error(message), { code, outcome: 'not-applied', retryable: false, effectRefused: true })
     const write = async (): Promise<void> => {
       if (!live.current) throw refused(uiText('excalidraw.error.changed'))
-      if (!json || json === lastScene.current) return
+      if (!json || json === lastScene.current && !frontmatterEdit.current) return
       if (uncertain.current) throw refused(uiText('excalidraw.error.save'), 'SAVE_UNCERTAIN')
       if (fenced.current) throw refused(uiText('excalidraw.error.changed'))
       await beforeWrite?.()
@@ -207,7 +209,9 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         } catch { return false }
       }
       try {
-        content = await writeScene(path, json, hostRef.current?.ownerDocument ?? document, sessionApi, lastContent.current)
+        const edit = frontmatterEdit.current
+        frontmatterEdit.current = null
+        content = await writeScene(path, json, hostRef.current?.ownerDocument ?? document, sessionApi, edit ? edit(lastContent.current) : lastContent.current)
         await beforeWrite?.()
         beforeApply?.()
         if (!live.current || mountedView && editorSnapshot().revision !== revision) throw Object.assign(new Error(uiText('excalidraw.error.changed')), { outcome: 'not-applied' })
@@ -433,6 +437,16 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         nativeControl: handle.nativeControl ? async (form, action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); const thaw = holdInput(host); try { await handle.nativeControl!(form, action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(handle.serialize()); notifyDrawing() } finally { controlling.current = false; thaw(); notifyDrawing() } } : undefined,
         nativeEdit: handle.nativeEdit ? async (action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); window.clearTimeout(saveTimer.current); const thaw = holdInput(host); try { await handle.nativeEdit!(action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(handle.serialize()); notifyDrawing() } catch (reason) { const failure = reason as { outcomeUnknown?: boolean }; if (failure.outcomeUnknown) { uncertain.current = true; errorRef.current = String(reason); setError(errorRef.current); saveDrawingDraft(relPath, draftOwner, { json: handle.serialize(), baseline: baseline.current, error: errorRef.current, uncertain: true }); window.clearTimeout(saveTimer.current) } throw reason } finally { controlling.current = false; thaw(); notifyDrawing() } } : undefined,
         exportDialog: () => handle.openExportDialog?.(),
+        frontmatter: (edit) => {
+          if (!live.current || disposed || fenced.current) return Promise.reject(new Error(uiText('excalidraw.error.changed')))
+          if (handle.getView().readOnly) return Promise.reject(new Error(uiText('excalidraw.error.readOnly')))
+          const earlier = frontmatterEdit.current
+          const pending = earlier ? (content: string) => edit(earlier(content)) : edit
+          frontmatterEdit.current = pending
+          window.clearTimeout(saveTimer.current)
+          // A refused save takes the edit with it: the caller hears the failure, and no later save applies it silently.
+          return flush(handle.serialize()).catch((reason) => { if (frontmatterEdit.current === pending) frontmatterEdit.current = null; throw reason })
+        },
         presentation: handle.presentation,
         insertRealmFile: async (path: string, as: 'image' | 'embed') => {
           if (as === 'embed') { handle.insertEmbeddable?.({ link: `[[${linkTarget(sessionApi, path)}]]`, customData: { realmFile: path } }); return }

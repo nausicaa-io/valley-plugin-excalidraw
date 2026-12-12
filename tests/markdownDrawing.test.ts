@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { compressToBase64 } from 'lz-string'
 import type { PluginBackendApi, ValleyPluginApi } from '@valley/plugin-sdk'
-import { EMPTY_MARKDOWN_DRAWING, embeddedFileTarget, isMarkdownDrawingPath, parseMarkdownDrawing, serializeMarkdownDrawing } from '../src/markdownDrawing'
+import { EMPTY_MARKDOWN_DRAWING, embeddedFileTarget, frontmatterKeyProblem, frontmatterProperties, isMarkdownDrawingPath, parseMarkdownDrawing, serializeMarkdownDrawing, setFrontmatterProperty } from '../src/markdownDrawing'
 import { isDrawingPath, readScene, realmFileImage, realmFileOf, svgDataUrl, writeScene } from '../src/formats'
 import { ensureRealmFolder, readRealmDataUrl, registerRealmFiles, writeRealmBase64 } from '../src/backend/realmFiles'
 import { drawingSettings } from '../src/settings'
@@ -266,3 +266,46 @@ describe('realm files shown inside drawings', () => {
   })
 })
 
+
+describe('frontmatter properties of a Markdown drawing', () => {
+  const file = '---\nexcalidraw-plugin: parsed\ntags:\n  - excalidraw\n  - map\nstatus: draft\nnotes: |\n  first\n  second\n---\nAbove the data.\n\n# Excalidraw Data\n'
+
+  it('lists the top-level properties in file order, block lists as inline lists', () => {
+    expect(frontmatterProperties(file)).toEqual([
+      { key: 'excalidraw-plugin', value: 'parsed' },
+      { key: 'tags', value: '[excalidraw, map]' },
+      { key: 'status', value: 'draft' },
+      { key: 'notes', value: 'first\nsecond' }
+    ])
+    expect(frontmatterProperties('# Excalidraw Data\n')).toEqual([])
+  })
+
+  it('sets, renames, adds and removes one property and keeps everything else byte for byte', () => {
+    expect(setFrontmatterProperty(file, 'status', { key: 'status', value: 'final' })).toBe(file.replace('status: draft', 'status: final'))
+    expect(setFrontmatterProperty(file, 'status', { key: 'state', value: 'draft' })).toBe(file.replace('status: draft', 'state: draft'))
+    expect(setFrontmatterProperty(file, 'tags', { key: 'tags', value: '[excalidraw, map, area]' })).toBe(file.replace('tags:\n  - excalidraw\n  - map', 'tags: [excalidraw, map, area]'))
+    expect(setFrontmatterProperty(file, 'owner', { key: 'owner', value: 'Team A' })).toBe(file.replace('---\nAbove', 'owner: Team A\n---\nAbove'))
+    expect(setFrontmatterProperty(file, 'notes', null)).toBe(file.replace('notes: |\n  first\n  second\n', ''))
+    expect(setFrontmatterProperty(file, 'notes', { key: 'notes', value: 'one\ntwo' })).toBe(file.replace('first\n  second', 'one\n  two'))
+    expect(setFrontmatterProperty(file, 'missing', null)).toBe(file)
+  })
+
+  it('gives a file without frontmatter one, and the drawing data survives the edit', () => {
+    const plain = serializeMarkdownDrawing({ type: 'excalidraw', version: 2, elements: [], appState: {}, files: {} } as RawScene, null, { compress: false }).replace(/^---\n[\s\S]*?\n---\n/, '')
+    const edited = setFrontmatterProperty(plain, 'status', { key: 'status', value: 'draft' })
+    expect(edited.startsWith('---\nstatus: draft\n---\n')).toBe(true)
+    expect(parseMarkdownDrawing(edited).scene.elements).toEqual([])
+    // Saving the drawing again keeps the property and adds the drawing marker.
+    const saved = serializeMarkdownDrawing(parseMarkdownDrawing(edited).scene, edited, { compress: false })
+    expect(frontmatterProperties(saved).map((property) => property.key)).toEqual(['excalidraw-plugin', 'status', 'tags'])
+  })
+
+  it('refuses an empty, malformed or already used property name', () => {
+    expect(frontmatterKeyProblem(file, ' ')).toBe('empty')
+    expect(frontmatterKeyProblem(file, 'a: b')).toBe('invalid')
+    expect(frontmatterKeyProblem(file, '- item')).toBe('invalid')
+    expect(frontmatterKeyProblem(file, 'status')).toBe('taken')
+    expect(frontmatterKeyProblem(file, 'status', 'status')).toBeNull()
+    expect(frontmatterKeyProblem(file, 'owner')).toBeNull()
+  })
+})

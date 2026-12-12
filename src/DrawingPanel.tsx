@@ -7,6 +7,7 @@ import { createLinkedNote, parseRealmLink, realmLinkDestination } from './links'
 import { uiText } from './localization'
 import { drawingSession, restoreDrawingView, subscribeDrawing } from './session'
 import type { RawScene } from './island'
+import { DRAWING_FRONTMATTER_KEY, frontmatterKeyProblem, frontmatterProperties, isMarkdownDrawingPath, setFrontmatterProperty, type FrontmatterProperty } from './markdownDrawing'
 
 /** Refresh the panel at most this often while a drawing changes under the pointer. */
 const PANEL_REFRESH_MS = 250
@@ -44,6 +45,103 @@ export function revealInDrawing(pluginApi: ValleyPluginApi, path: string, ids: s
   if (ids.length) restoreDrawingView(path, { selectedIds: ids })
   if (options) pluginApi.workspace.openFile(path, undefined, options)
   else pluginApi.workspace.openFile(path)
+}
+
+/**
+ * Change a Markdown drawing's frontmatter. An open drawing saves the edit together with what is on its canvas, so
+ * neither unsaved strokes nor the edit get lost; a closed one is changed on disk, refused if the file changed meanwhile.
+ */
+export async function updateDrawingFrontmatter(pluginApi: Pick<ValleyPluginApi, 'realm'>, path: string, edit: (content: string) => string): Promise<void> {
+  const session = drawingSession(path)
+  if (session?.frontmatter) return session.frontmatter(edit)
+  const file = await pluginApi.realm.readFileBaseline(path)
+  if (!file?.baseline) throw new Error(uiText('excalidraw.error.missing'))
+  const result = await pluginApi.realm.writeFileGuarded(path, edit(file.content), file.baseline)
+  if (!result.ok) throw new Error(uiText(result.reason === 'conflict' ? 'excalidraw.error.conflict' : 'excalidraw.error.save'))
+}
+
+// The panel draws in the plugin's frame, beyond the host stylesheet: these rules give its rows the look of the host's Properties.
+const PROPERTY_CSS = `
+.excalidraw-property-row { display: grid; grid-template-columns: minmax(74px, 32%) minmax(0, 1fr) 18px; align-items: start; gap: var(--space-2, 8px); padding: 5px var(--space-2, 8px) 5px calc(var(--space-3, 12px) - var(--space-1, 4px)); border-bottom: 1px solid var(--border-light); }
+.excalidraw-property-row:hover { background: var(--hover-bg); }
+.excalidraw-property-row input, .excalidraw-property-row textarea { min-width: 0; width: 100%; box-sizing: border-box; margin: 0; border: none; border-radius: var(--radius-sm, 4px); background: transparent; font: inherit; font-size: var(--smaller-font-size); line-height: 18px; outline: none; padding: 0 var(--space-1, 4px); }
+.excalidraw-property-row input { height: 18px; color: var(--text-tertiary); font-weight: var(--font-medium, 500); }
+.excalidraw-property-row textarea { min-height: 18px; max-height: 96px; color: var(--title-color, var(--text-color)); resize: none; overflow: auto; }
+.excalidraw-property-row input:focus, .excalidraw-property-row textarea:focus { background: var(--hover-bg); }
+.excalidraw-property-row input:disabled, .excalidraw-property-row textarea:disabled { cursor: default; color: var(--text-tertiary); }
+.excalidraw-property-row input::placeholder, .excalidraw-property-row textarea::placeholder { color: var(--text-tertiary); font-style: italic; }
+.excalidraw-property-remove { border: 0; background: none; color: var(--text-tertiary); cursor: pointer; padding: 0; line-height: 18px; visibility: hidden; }
+.excalidraw-property-row:hover .excalidraw-property-remove, .excalidraw-property-remove:focus-visible { visibility: visible; }
+.excalidraw-property-remove:hover { color: var(--text-color); }
+.excalidraw-property-error { margin: var(--space-2, 8px) var(--space-1, 4px); color: var(--negative-color); font-size: var(--small-font-size); }
+`
+
+const KEY_PROBLEMS = { empty: 'excalidraw.properties.error.empty', invalid: 'excalidraw.properties.error.invalid', taken: 'excalidraw.properties.error.taken' } as const
+
+function PropertyRow({ property, onSave, onRemove, autoFocus }: { property: FrontmatterProperty; onSave: (next: FrontmatterProperty) => Promise<boolean>; onRemove?: () => void; autoFocus?: boolean }): React.ReactElement {
+  const [key, setKey] = React.useState(property.key)
+  const [value, setValue] = React.useState(property.value)
+  const cancelled = React.useRef(false)
+  React.useEffect(() => { setKey(property.key); setValue(property.value) }, [property.key, property.value])
+  const fixed = property.key === DRAWING_FRONTMATTER_KEY
+  // Moving between a row's name and value is one edit: it is saved when the focus leaves the row.
+  // The panel draws into the host's document, whose nodes are not this frame's `Node`s: compare by containment only.
+  const leave = (event: React.FocusEvent<HTMLElement>): void => { const next = event.relatedTarget as Node | null; if (!(next && event.currentTarget.parentElement?.contains(next))) commit() }
+  const commit = (): void => {
+    if (cancelled.current) { cancelled.current = false; setKey(property.key); setValue(property.value); return }
+    if (key.trim() === property.key && value.trim() === property.value.trim()) return
+    void onSave({ key: key.trim(), value }).then((ok) => { if (!ok) { setKey(property.key); setValue(property.value) } })
+  }
+  const keys = (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
+    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.blur() }
+    if (event.key === 'Escape') { cancelled.current = true; event.currentTarget.blur() }
+  }
+  return <div className="excalidraw-property-row" data-testid={`excalidraw-property-${property.key || 'new'}`}>
+    <input className="property-key-input" aria-label={uiText('excalidraw.properties.name')} value={key} disabled={fixed} autoFocus={autoFocus} placeholder={uiText('excalidraw.properties.name')} onChange={(event) => setKey(event.target.value)} onBlur={leave} onKeyDown={keys} />
+    <textarea className="property-value-input" aria-label={uiText('excalidraw.properties.value', { name: property.key || key })} value={value} disabled={fixed} rows={Math.max(1, value.split('\n').length)} placeholder={uiText('excalidraw.properties.valuePlaceholder')} onChange={(event) => setValue(event.target.value)} onBlur={leave} onKeyDown={keys} />
+    {onRemove && !fixed && <button type="button" className="excalidraw-property-remove" aria-label={uiText('excalidraw.properties.remove', { name: property.key })} title={uiText('excalidraw.properties.remove', { name: property.key })} onClick={onRemove}>×</button>}
+  </div>
+}
+
+/** The frontmatter of a Markdown drawing, editable: each property's name and value, plus adding and removing. */
+function FrontmatterGroup({ path, pluginApi }: { path: string; pluginApi: ValleyPluginApi }): React.ReactElement {
+  const [content, setContent] = React.useState<string | null>(null)
+  const [adding, setAdding] = React.useState(false)
+  const [problem, setProblem] = React.useState('')
+  React.useEffect(() => {
+    let disposed = false, timer: ReturnType<typeof setTimeout> | undefined
+    const load = () => { void pluginApi.realm.readFileBaseline(path).then((file) => { if (!disposed) setContent(file?.content ?? '') }).catch(() => { if (!disposed) setContent('') }) }
+    load()
+    const off = pluginApi.realm.onChanged((info) => {
+      if (info.full || info.changes.some((change) => change.relPath === path)) { clearTimeout(timer); timer = setTimeout(load, PANEL_REFRESH_MS) }
+    })
+    return () => { disposed = true; clearTimeout(timer); off() }
+  }, [path, pluginApi])
+  if (content === null) return <Group title={uiText('excalidraw.properties.title')}><p className="props-info-hint" aria-busy="true" /></Group>
+  const properties = frontmatterProperties(content)
+  const change = async (key: string, next: FrontmatterProperty | null): Promise<boolean> => {
+    if (next) {
+      const reason = frontmatterKeyProblem(content, next.key, key || undefined)
+      if (reason) { setProblem(uiText(KEY_PROBLEMS[reason], { name: next.key.trim() })); return false }
+    }
+    setProblem('')
+    try {
+      await updateDrawingFrontmatter(pluginApi, path, (current) => setFrontmatterProperty(current, key, next))
+      const file = await pluginApi.realm.readFileBaseline(path)
+      if (file) setContent(file.content)
+      return true
+    } catch (reason) { setProblem(reason instanceof Error ? reason.message : String(reason)); return false }
+  }
+  return <Group title={uiText('excalidraw.properties.title')} count={properties.length}>
+    <style>{PROPERTY_CSS}</style>
+    <div data-testid="excalidraw-properties">
+      {!properties.length && !adding && <p className="props-info-hint">{uiText('excalidraw.properties.empty')}</p>}
+      {properties.map((property) => <PropertyRow key={property.key} property={property} onSave={(next) => change(property.key, next)} onRemove={() => void change(property.key, null)} />)}
+      {adding && <PropertyRow property={{ key: '', value: '' }} autoFocus onSave={async (next) => { const ok = await change('', next); if (ok) setAdding(false); return ok }} onRemove={() => setAdding(false)} />}
+    </div>
+    {problem && <p className="excalidraw-property-error" role="alert">{problem}</p>}
+    <div className="props-info-actions"><button type="button" data-testid="excalidraw-property-add" onClick={() => { setProblem(''); setAdding(true) }}>{uiText('excalidraw.properties.add')}</button></div>
+  </Group>
 }
 
 function Group({ title, count, children }: { title: string; count?: number; children: React.ReactNode }): React.ReactElement {
@@ -110,6 +208,7 @@ export function DrawingPanel({ path, pluginApi }: { path: string; pluginApi: Val
   const untitled = (index: number) => uiText('excalidraw.panel.frame', { number: index + 1 })
   const empty = !outline.frames.length && !outline.loose.length
   return <div className="right-panel-body props-info props-backlinks excalidraw-panel" data-testid="excalidraw-panel">
+    {isMarkdownDrawingPath(path) && <FrontmatterGroup path={path} pluginApi={pluginApi} />}
     <Group title={uiText('excalidraw.panel.outline')} count={outline.frames.length + outline.loose.length}>
       {empty && <p className="props-info-hint">{uiText('excalidraw.panel.outline.empty')}</p>}
       {outline.frames.map((frame, index) => <div key={frame.id} className="excalidraw-panel-frame">

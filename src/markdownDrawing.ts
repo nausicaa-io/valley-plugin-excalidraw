@@ -200,3 +200,60 @@ export function embeddedFileTarget(reference: string): string | null {
 }
 
 export const EMPTY_MARKDOWN_DRAWING = serializeMarkdownDrawing({ type: 'excalidraw', version: 2, source: SCENE_SOURCE, elements: [], appState: { gridSize: null, viewBackgroundColor: '#ffffff' }, files: {} } as RawScene, null, { compress: true })
+
+/** One top-level frontmatter property: its name and its value as written (a block list reads as `[a, b]`). */
+export interface FrontmatterProperty { key: string; value: string }
+
+interface FrontmatterBlock { key: string; start: number; end: number; value: string }
+
+function frontmatterBlocks(lines: string[]): FrontmatterBlock[] {
+  const blocks: FrontmatterBlock[] = []
+  for (let index = 0; index < lines.length; index++) {
+    const match = /^([^\s#:-][^:]*?|-[^\s:][^:]*?)[ \t]*:(?:[ \t]+(.*?))?[ \t]*$/.exec(lines[index])
+    if (!match) { if (blocks.length && lines[index].trim()) blocks.at(-1)!.end = index + 1; continue }
+    blocks.push({ key: match[1], start: index, end: index + 1, value: match[2] ?? '' })
+  }
+  for (const block of blocks) {
+    if (block.end === block.start + 1) continue
+    const nested = lines.slice(block.start + 1, block.end).filter((line) => line.trim())
+    // A block scalar (`notes: |`) reads as its text.
+    if (/^[|>][-+]?$/.test(block.value)) { block.value = nested.map((line) => line.trim()).join('\n'); continue }
+    if (block.value) continue
+    const items = nested.map((line) => /^\s*-\s+(.*)$/.exec(line)?.[1] ?? /^\s*-\s*$/.exec(line)?.[0].trim() ?? null)
+    block.value = items.every((item) => item !== null) ? `[${items.map((item) => item === '-' ? '' : item).join(', ')}]` : nested.map((line) => line.trim()).join('\n')
+  }
+  return blocks
+}
+
+/** The top-level properties of a Markdown drawing's frontmatter, in file order. */
+export function frontmatterProperties(content: string): FrontmatterProperty[] {
+  const { frontmatter } = splitFrontmatter(content)
+  return frontmatter ? frontmatterBlocks(frontmatter.split('\n')).map(({ key, value }) => ({ key, value })) : []
+}
+
+/** Why a property name cannot be used, or null: it needs a name, a single line without `:`, not already taken. */
+export function frontmatterKeyProblem(content: string, key: string, previousKey?: string): 'empty' | 'invalid' | 'taken' | null {
+  const name = key.trim()
+  if (!name) return 'empty'
+  if (/[:\n#]/.test(name) || /^[-?!&*|>'"%@`[{]/.test(name)) return 'invalid'
+  return name !== previousKey && frontmatterProperties(content).some((property) => property.key === name) ? 'taken' : null
+}
+
+/**
+ * `content` with one frontmatter property set, renamed, added (an unknown `key`) or removed (`next` null). The rest of
+ * the file, its other properties and their layout stay as they were; a file without frontmatter gets one.
+ */
+export function setFrontmatterProperty(content: string, key: string, next: FrontmatterProperty | null): string {
+  const normalized = content.replace(/^﻿/, '').replace(/\r\n?/g, '\n')
+  const { frontmatter, rest } = splitFrontmatter(normalized)
+  const hasFences = frontmatter !== '' || /^---\n---[ \t]*(?:\n|$)/.test(normalized)
+  const body = hasFences && !frontmatter ? normalized.replace(/^---\n---[ \t]*(?:\n|$)/, '') : rest
+  const lines = frontmatter ? frontmatter.split('\n') : []
+  const block = frontmatterBlocks(lines).find((candidate) => candidate.key === key)
+  const value = next?.value.replace(/\r\n?/g, '\n').trim() ?? ''
+  const written = next ? (value.includes('\n') ? [`${next.key.trim()}: |`, ...value.split('\n').map((line) => `  ${line}`)] : [`${next.key.trim()}:${value ? ` ${value}` : ''}`]) : []
+  if (block) lines.splice(block.start, block.end - block.start, ...written)
+  else if (next) lines.push(...written)
+  else return content
+  return `---\n${lines.join('\n')}\n---\n${body}`
+}

@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { drawingOutline, outlineLabel } from '../src/drawingOutline'
 import { DrawingPanel, drawingBacklinks } from '../src/DrawingPanel'
 import { initRuntime } from '../src/runtime'
+import { serializeMarkdownDrawing } from '../src/markdownDrawing'
 import { pendingDrawingView, registerDrawingSession, notifyDrawing, type DrawingSession } from '../src/session'
 
 vi.mock('../src/island', () => ({ decodeDrawingSvg: vi.fn(), encodeDrawingSvg: vi.fn() }))
@@ -110,5 +111,82 @@ describe('the Excalidraw tab beside Info', () => {
     expect(reveal).not.toHaveBeenCalled()
     expect(pendingDrawingView('Board.excalidraw')).toEqual({ selectedIds: ['intro'] })
     expect(openFile).toHaveBeenLastCalledWith('Board.excalidraw')
+  })
+
+  const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 320)) })
+  const markdownBoard = () => serializeMarkdownDrawing(scene as never, '---\nstatus: draft\n---\nAbove the data.\n', { compress: false })
+
+  it('lists and edits the frontmatter of a Markdown drawing that is not open', async () => {
+    const { api } = setup(false)
+    await api.realm.writeFile('Board.excalidraw.md', markdownBoard())
+    const view = render(<DrawingPanel path="Board.excalidraw.md" pluginApi={api} />)
+    await settle()
+    const list = view.getByTestId('excalidraw-properties')
+    const names = () => [...list.querySelectorAll<HTMLInputElement>('input')].map((input) => input.value)
+    expect(names()).toEqual(['excalidraw-plugin', 'status', 'tags'])
+    // The marker that makes the note a drawing cannot be renamed or removed.
+    expect(view.getByTestId('excalidraw-property-excalidraw-plugin').querySelector('input')!.disabled).toBe(true)
+    expect(view.getByTestId('excalidraw-property-excalidraw-plugin').querySelector('button')).toBeNull()
+    const read = async () => (await api.realm.readFileBaseline('Board.excalidraw.md'))!.content
+
+    const status = view.getByTestId('excalidraw-property-status').querySelector('textarea')!
+    fireEvent.change(status, { target: { value: 'final' } })
+    fireEvent.blur(status)
+    await settle()
+    expect(await read()).toContain('\nstatus: final\n')
+    expect(await read()).toContain('Above the data.')
+
+    fireEvent.click(view.getByTestId('excalidraw-property-add'))
+    const fresh = view.getByTestId('excalidraw-property-new')
+    fireEvent.change(fresh.querySelector('input')!, { target: { value: 'status' } })
+    fireEvent.blur(fresh.querySelector('input')!)
+    await settle()
+    expect(view.getByRole('alert').textContent).toContain('status')
+    // Name, then value: moving inside the row saves nothing yet, leaving it saves both.
+    fireEvent.change(fresh.querySelector('input')!, { target: { value: 'owner' } })
+    fireEvent.blur(fresh.querySelector('input')!, { relatedTarget: fresh.querySelector('textarea') })
+    await settle()
+    expect(names()).toEqual(['excalidraw-plugin', 'status', 'tags', 'owner'])
+    expect(await read()).not.toContain('owner')
+    fireEvent.change(fresh.querySelector('textarea')!, { target: { value: 'Team A' } })
+    fireEvent.blur(fresh.querySelector('textarea')!)
+    await settle()
+    expect(await read()).toContain('\nowner: Team A\n')
+    expect(names()).toEqual(['excalidraw-plugin', 'status', 'tags', 'owner'])
+    expect(view.queryByRole('alert')).toBeNull()
+
+    fireEvent.click(view.getByTestId('excalidraw-property-status').querySelector('button')!)
+    await settle()
+    expect(names()).toEqual(['excalidraw-plugin', 'tags', 'owner'])
+    const content = await read()
+    expect(content.split('---')[1]).toBe('\nexcalidraw-plugin: parsed\ntags: [excalidraw]\nowner: Team A\n')
+    // The drawing itself is untouched.
+    expect(content.slice(content.indexOf('Above the data.'))).toBe(markdownBoard().slice(markdownBoard().indexOf('Above the data.')))
+  })
+
+  it('hands a frontmatter edit of an open drawing to its editor, which saves it with the canvas', async () => {
+    const { api, off } = setup(false)
+    await api.realm.writeFile('Board.excalidraw.md', markdownBoard())
+    const frontmatter = vi.fn(async (edit: (content: string) => string) => { await api.realm.writeFile('Board.excalidraw.md', edit(markdownBoard())) })
+    const offOpen = registerDrawingSession('Board.excalidraw.md', { get: () => ({ revision: JSON.stringify(scene), scene, view: { selectedIds: [], scrollX: 0, scrollY: 0, zoom: 1, readOnly: false }, error: '' }), commit: vi.fn(), restore: vi.fn(), frontmatter } as unknown as DrawingSession)
+    const writeGuarded = vi.spyOn(api.realm, 'writeFileGuarded')
+    const view = render(<DrawingPanel path="Board.excalidraw.md" pluginApi={api} />)
+    await settle()
+    const status = view.getByTestId('excalidraw-property-status').querySelector('textarea')!
+    fireEvent.change(status, { target: { value: 'review' } })
+    fireEvent.keyDown(status, { key: 'Enter' })
+    fireEvent.blur(status)
+    await settle()
+    expect(frontmatter).toHaveBeenCalledTimes(1)
+    expect(writeGuarded).not.toHaveBeenCalled()
+    expect((await api.realm.readFileBaseline('Board.excalidraw.md'))!.content).toContain('\nstatus: review\n')
+    offOpen(); off()
+  })
+
+  it('shows no frontmatter for a plain drawing file', async () => {
+    const { api } = setup(false)
+    const view = render(<DrawingPanel path="Board.excalidraw" pluginApi={api} />)
+    await settle()
+    expect(view.queryByTestId('excalidraw-properties')).toBeNull()
   })
 })

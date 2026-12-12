@@ -26,6 +26,8 @@ export interface DrawingSession {
   presentation?: EditorHandle['presentation']
   /** Open the stock image export dialog of this open drawing. */
   exportDialog?(): void
+  /** Change this open Markdown drawing's frontmatter: saved together with the drawing as it is on the canvas. */
+  frontmatter?(edit: (content: string) => string): Promise<void>
   /** Put a realm file into this drawing: as a picture that follows the file (images, drawings) or as an embedded preview. */
   insertRealmFile?(path: string, as: 'image' | 'embed'): Promise<void>
   persistence?(): Promise<{ diskRevision: string; draftRevision: string; dirty: boolean; uncertain: boolean; error: string }>
