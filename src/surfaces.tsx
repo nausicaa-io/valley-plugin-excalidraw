@@ -68,6 +68,8 @@ async function inspect(path: string): Promise<PluginProperty[]> {
     { id: 'background', label: uiText('excalidraw.property.background'), value: String(drawing.scene.appState?.viewBackgroundColor ?? ''), readOnly: true }
   ]
 }
+// One shared answer: a fresh pair per snapshot would hand the host two new callbacks each time it asks.
+const NO_HISTORY = { canGoBack: false, canGoForward: false, goBack: async () => false, goForward: async () => false }
 export function registerDrawingSurfaces(pluginApi: ValleyPluginApi): () => void {
   const restore = async (raw: PluginLinkState, _instanceId?: string, options?: { background?: boolean }): Promise<void> => {
     if (raw.v !== 1 || typeof raw.path !== 'string') throw new Error('Unsupported drawing bookmark.')
@@ -103,7 +105,7 @@ export function registerDrawingSurfaces(pluginApi: ValleyPluginApi): () => void 
       const view: PluginLinkState = { v: 1, path, ...(drawing ? { scrollX: drawing.view.scrollX, scrollY: drawing.view.scrollY, zoom: drawing.view.zoom } : {}) }
       const selected = drawing?.view.selectedIds ?? []
       // Panning and zooming are not steps of their own: Back and Forward go through the tab's files, and a drawing comes back where it was left.
-      return { title: path.split('/').pop() ?? uiText('manifest.name'), view, navigation: { canGoBack: false, canGoForward: false, goBack: async () => false, goForward: async () => false }, ...(isDrawingPath(path) ? { filePath: path } : {}), ...(selected.length ? { item: { id: selected.join(','), title: uiText('excalidraw.property.selection', { count: selected.length }), state: { ...view, selectedIds: selected } } } : {}) }
+      return { title: path.split('/').pop() ?? uiText('manifest.name'), view, navigation: NO_HISTORY, ...(isDrawingPath(path) ? { filePath: path } : {}), ...(selected.length ? { item: { id: selected.join(','), title: uiText('excalidraw.property.selection', { count: selected.length }), state: { ...view, selectedIds: selected } } } : {}) }
     }, restore
   }, { stateSchema: bookmarkStateSchema, itemStateSchema: { ...bookmarkStateSchema, required: [...bookmarkStateSchema.required, "selectedIds"] }, description: (snapshot, item) => typeof snapshot.view.path === 'string' && snapshot.view.path ? snapshot.view.path : uiText(item ? 'bookmark.item' : 'bookmark.view'), validate: state => { viewFrom(state); return DRAWING_EXTENSIONS.some(extension => String(state.path).endsWith(extension)) }, primary: snapshot => Array.isArray(snapshot.item?.state.selectedIds) && snapshot.item.state.selectedIds.length > 1 ? undefined : snapshot.item }), pluginApi.interop.extensions.provide(METADATA_PANEL_SEGMENT_V1, {
     id: 'excalidraw.properties', label: 'Excalidraw', labelKey: 'manifest.name', icon: 'shapes', extensions: DRAWING_EXTENSIONS, pluginSurfaces: ['main_workspace'],

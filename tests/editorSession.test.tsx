@@ -1,4 +1,6 @@
 import * as React from 'react'
+import v8 from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMockValleyApi } from '@valley/plugin-testkit'
@@ -211,6 +213,36 @@ describe('where a drawing opens', () => {
     expect(await handlers[0]({ type: 'pdf-page', page: 2 }, {})).toBe(false)
     view.unmount()
     expect(off).toHaveBeenCalledOnce()
+  })
+
+  it('lets go of a closed drawing although the host still holds its jump handler and session methods', async () => {
+    const mock = setup()
+    const handlers: ((anchor: unknown, target: { tabId?: string }) => boolean | Promise<boolean>)[] = []
+    // The host forgets a handler only when it collects its proxy, which may be long after the tab closed.
+    Object.assign(mock.api.workspace, { onFileJump: vi.fn((_path: string, handler: (anchor: unknown, target: { tabId?: string }) => boolean) => { handlers.push(handler); return () => {} }) })
+    let scene!: WeakRef<object>, editor!: WeakRef<object>
+    island.mount.mockImplementationOnce(async () => {
+      class LeakProbeScene { elements = [{ id: 'shape', type: 'rectangle', x: 0, y: 0, width: 100, height: 50 }]; appState = {}; files = {} }
+      const own = new LeakProbeScene()
+      let shown = { selectedIds: [] as string[], scrollX: 0, scrollY: 0, zoom: 1, readOnly: false }
+      const closed: EditorHandle = { serialize: () => JSON.stringify(own), getView: () => shown, restoreView: (next) => { shown = { ...shown, ...next } }, fitToContent: () => {}, keepContentInView: () => {}, revealElements: () => true, updateScene: () => {}, setLanguage: () => {}, setTheme: () => {}, unmount: () => {} }
+      scene = new WeakRef(own); editor = new WeakRef(closed)
+      return closed
+    })
+    const view = render(<ExcalidrawEditor relPath="Board.excalidraw" />)
+    await waitFor(() => expect(handlers).toHaveLength(1))
+    const session = drawingSession('Board.excalidraw')!
+    expect(await handlers[0]({ type: 'markdown-heading', heading: '^shape' }, {})).toBe(true)
+    view.unmount()
+    island.mount.mockClear()
+    v8.setFlagsFromString('--expose-gc')
+    const gc = runInNewContext('gc') as () => void
+    for (let round = 0; round < 3; round++) { await new Promise((resolve) => setTimeout(resolve, 0)); gc() }
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(scene.deref()).toBeUndefined()
+    expect(editor.deref()).toBeUndefined()
+    expect(await handlers[0]({ type: 'markdown-heading', heading: '^shape' }, {})).toBe(false)
+    expect(() => session.get()).toThrow()
   })
 
   it('keeps a view requested before the drawing mounted', async () => {

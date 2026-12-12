@@ -318,8 +318,12 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
   React.useEffect(() => {
     let disposed = false
     live.current = true
-    const host = hostRef.current
-    if (!host) return
+    // The closures this mount hands out reach its view and editor only through `mount`, emptied at unmount: one a host or a
+    // cache still holds never keeps a closed tab's document or scene alive.
+    const mount: { host: HTMLDivElement | null; handle: EditorHandle | null } = { host: hostRef.current, handle: null }
+    if (!mount.host) return
+    const viewHost = (): HTMLDivElement => { if (!mount.host) throw new Error(uiText('excalidraw.error.changed')); return mount.host }
+    const editor = (): EditorHandle => { if (!mount.handle) throw new Error(uiText('excalidraw.error.changed')); return mount.handle }
     const releaseDraftOwner = claimDrawingDraftOwner(relPath, draftOwner)
     let offSession: (() => void) | undefined, offJump: (() => void) | undefined, library: LibraryFile | null = null
     setLoadFailure(null); setShowText(false); setNotice(''); loadedText.current = ''
@@ -345,7 +349,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       if (!file) throw new Error(uiText('excalidraw.error.missing'))
       loadedText.current = file.content
       const retained = adoptDrawingDraft(relPath, draftOwner)
-      const { scene, dropped } = retained ? { scene: parseScene(retained.json), dropped: 0 } : await readSceneReport(relPath, file.content, host.ownerDocument, sessionApi)
+      const { scene, dropped } = retained ? { scene: parseScene(retained.json), dropped: 0 } : await readSceneReport(relPath, file.content, viewHost().ownerDocument, sessionApi)
       if (disposed) return
       if (dropped) setNotice(uiText('excalidraw.notice.dropped', { count: dropped }))
       baseline.current = retained?.baseline ?? file.baseline
@@ -365,7 +369,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       }
       if (disposed) return
       const ownLibrary = library
-      const handle = await mountEditor(host, {
+      const created = await mountEditor(viewHost(), {
         initialData: withGridDefaults(scene, styleSettings(sessionApi)),
         libraryItems,
         onLibraryChange: ownLibrary && !libraryProblem ? (items) => {
@@ -393,7 +397,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
             if (wanted === relPath) return freeExportPath(exists, wanted, relPath)
             if (!await exists(wanted)) return wanted
             const copy = await freeExportPath(exists, wanted, relPath)
-            const box = host.getBoundingClientRect()
+            const box = viewHost().getBoundingClientRect()
             const choice = await sessionApi.ui.openMenu([
               { id: 'replace', label: uiText('excalidraw.export.replace', { name: wanted.slice(wanted.lastIndexOf('/') + 1) }) },
               { id: 'copy', label: uiText('excalidraw.export.keepBoth', { name: copy.slice(copy.lastIndexOf('/') + 1) }) }
@@ -416,11 +420,12 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       })
       // The tab may have been torn down while the library lazy-loaded.
       if (disposed) {
-        handle.unmount()
+        created.unmount()
         return
       }
-      handleRef.current = handle
-      if (libraryProblem) handle.toast?.(libraryProblem)
+      mount.handle = created
+      handleRef.current = created
+      if (libraryProblem) editor().toast?.(libraryProblem)
       ownLibrary?.onExternal((items) => { void handleRef.current?.updateLibrary?.(items, false) })
       observe()
       if (!retained && initialRevision !== fileRevisionRef.current) await refreshExternalRef.current()
@@ -437,78 +442,79 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       offSession = registerDrawingSession(relPath, {
         get: () => {
           active()
-          const revision = handle.serialize(); if (!revision) throw new Error(uiText('excalidraw.error.loading'))
+          const revision = editor().serialize(); if (!revision) throw new Error(uiText('excalidraw.error.loading'))
           // The scene is parsed only when a caller reads it: view and selection snapshots of a large drawing never pay for it.
-          const view = handle.getView(), source = JSON.stringify([view, errorRef.current, uncertain.current])
+          const view = editor().getView(), source = JSON.stringify([view, errorRef.current, uncertain.current])
           if (source !== viewSource || revision !== viewScene) { viewSource = source; viewScene = revision; viewSequence++ }
           let scene: RawScene | undefined
           return { revision, get scene() { return scene ??= JSON.parse(revision) as RawScene }, view, error: errorRef.current, sceneRevision: editorSnapshot().revision, viewRevision: `excalidraw-view:${mountedView?.mountId ?? relPath}:${mountedView?.generation ?? 0}:${viewSequence}`, ready: !saving.current && !uncertain.current, uncertain: uncertain.current, blocked: Boolean(fenced.current || controlling.current) }
         },
-        restore: (view) => { if (!live.current || disposed || fenced.current) throw new Error(uiText('excalidraw.error.changed')); handle.restoreView(view) },
-        reveal: handle.revealElements ? (ids) => { active(); return handle.revealElements!(ids) } : undefined,
-        details: handle.details ? () => {
+        restore: (view) => { if (!live.current || disposed || fenced.current) throw new Error(uiText('excalidraw.error.changed')); editor().restoreView(view) },
+        reveal: editor().revealElements ? (ids) => { active(); return editor().revealElements!(ids) } : undefined,
+        details: editor().details ? () => {
           active()
-          const { stats, tool } = handle.details!(), view = handle.getView()
+          const { stats, tool } = editor().details!(), view = editor().getView()
           const status = errorRef.current ? 'error' as const : saving.current ? 'saving' as const : dirty.current ? 'unsaved' as const : 'saved' as const
           return { stats, tool, selected: view.selectedIds.length, zoom: view.zoom, status, savedAt: baseline.current?.mtimeMs ?? null }
         } : undefined,
-        controls: handle.controls ? () => { active(); return handle.controls!() } : undefined,
-        action: handle.nativeAction ? async (name, value, beforePerform, beforeApply, beforeEffect) => {
+        controls: editor().controls ? () => { active(); return editor().controls!() } : undefined,
+        action: editor().nativeAction ? async (name, value, beforePerform, beforeApply, beforeEffect) => {
           active()
           if (controlling.current) throw new Error('The drawing controls are busy.')
           window.clearTimeout(saveTimer.current)
-          const thaw = holdInput(host)
-          try { await handle.nativeAction!(name, value, () => { beforePerform(); controlling.current = true }, beforeApply, beforeEffect); active(); await flush(handle.serialize()); notifyDrawing() }
+          const thaw = holdInput(viewHost())
+          try { await editor().nativeAction!(name, value, () => { beforePerform(); controlling.current = true }, beforeApply, beforeEffect); active(); await flush(editor().serialize()); notifyDrawing() }
           catch (reason) {
             const failure = reason as { outcomeUnknown?: boolean }
-            if (failure.outcomeUnknown) { uncertain.current = true; errorRef.current = String(reason); setError(errorRef.current); saveDrawingDraft(relPath, draftOwner, { json: handle.serialize(), baseline: baseline.current, error: errorRef.current, uncertain: true }); window.clearTimeout(saveTimer.current) }
+            if (failure.outcomeUnknown) { uncertain.current = true; errorRef.current = String(reason); setError(errorRef.current); saveDrawingDraft(relPath, draftOwner, { json: editor().serialize(), baseline: baseline.current, error: errorRef.current, uncertain: true }); window.clearTimeout(saveTimer.current) }
             throw reason
           } finally { controlling.current = false; thaw(); notifyDrawing() }
         } : undefined,
-        tool: handle.tool ? async (type, beforeEffect = async () => {}) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); const thaw = holdInput(host); try { const before = handle.serialize(); await handle.tool!(type, async () => { await beforeEffect(); controlling.current = true }); active(); const after = handle.serialize(); if (after !== before) await flush(after) } finally { controlling.current = false; thaw(); notifyDrawing() } } : undefined,
-        pen: handle.pen ? enabled => { active(); handle.pen!(enabled) } : undefined,
-        toolLock: handle.toolLock ? () => { active(); handle.toolLock!() } : undefined,
-        library: handle.library ? () => { active(); return handle.library!() } : undefined,
-        updateLibrary: handle.updateLibrary ? async (items, merge) => { active(); await handle.updateLibrary!(items, merge); active() } : undefined,
-        sidebar: handle.sidebar ? open => { active(); handle.sidebar!(open) } : undefined,
-        nativeControl: handle.nativeControl ? async (form, action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); const thaw = holdInput(host); try { await handle.nativeControl!(form, action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(handle.serialize()); notifyDrawing() } finally { controlling.current = false; thaw(); notifyDrawing() } } : undefined,
-        nativeEdit: handle.nativeEdit ? async (action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); window.clearTimeout(saveTimer.current); const thaw = holdInput(host); try { await handle.nativeEdit!(action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(handle.serialize()); notifyDrawing() } catch (reason) { const failure = reason as { outcomeUnknown?: boolean }; if (failure.outcomeUnknown) { uncertain.current = true; errorRef.current = String(reason); setError(errorRef.current); saveDrawingDraft(relPath, draftOwner, { json: handle.serialize(), baseline: baseline.current, error: errorRef.current, uncertain: true }); window.clearTimeout(saveTimer.current) } throw reason } finally { controlling.current = false; thaw(); notifyDrawing() } } : undefined,
-        exportDialog: () => handle.openExportDialog?.(),
+        tool: editor().tool ? async (type, beforeEffect = async () => {}) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); const thaw = holdInput(viewHost()); try { const before = editor().serialize(); await editor().tool!(type, async () => { await beforeEffect(); controlling.current = true }); active(); const after = editor().serialize(); if (after !== before) await flush(after) } finally { controlling.current = false; thaw(); notifyDrawing() } } : undefined,
+        pen: editor().pen ? enabled => { active(); editor().pen!(enabled) } : undefined,
+        toolLock: editor().toolLock ? () => { active(); editor().toolLock!() } : undefined,
+        library: editor().library ? () => { active(); return editor().library!() } : undefined,
+        updateLibrary: editor().updateLibrary ? async (items, merge) => { active(); await editor().updateLibrary!(items, merge); active() } : undefined,
+        sidebar: editor().sidebar ? open => { active(); editor().sidebar!(open) } : undefined,
+        nativeControl: editor().nativeControl ? async (form, action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); const thaw = holdInput(viewHost()); try { await editor().nativeControl!(form, action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(editor().serialize()); notifyDrawing() } finally { controlling.current = false; thaw(); notifyDrawing() } } : undefined,
+        nativeEdit: editor().nativeEdit ? async (action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); window.clearTimeout(saveTimer.current); const thaw = holdInput(viewHost()); try { await editor().nativeEdit!(action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(editor().serialize()); notifyDrawing() } catch (reason) { const failure = reason as { outcomeUnknown?: boolean }; if (failure.outcomeUnknown) { uncertain.current = true; errorRef.current = String(reason); setError(errorRef.current); saveDrawingDraft(relPath, draftOwner, { json: editor().serialize(), baseline: baseline.current, error: errorRef.current, uncertain: true }); window.clearTimeout(saveTimer.current) } throw reason } finally { controlling.current = false; thaw(); notifyDrawing() } } : undefined,
+        exportDialog: () => editor().openExportDialog?.(),
         frontmatter: (edit) => {
           if (!live.current || disposed || fenced.current) return Promise.reject(new Error(uiText('excalidraw.error.changed')))
-          if (handle.getView().readOnly) return Promise.reject(new Error(uiText('excalidraw.error.readOnly')))
+          if (editor().getView().readOnly) return Promise.reject(new Error(uiText('excalidraw.error.readOnly')))
           const earlier = frontmatterEdit.current
           const pending = earlier ? (content: string) => edit(earlier(content)) : edit
           frontmatterEdit.current = pending
           window.clearTimeout(saveTimer.current)
           // A refused save takes the edit with it: the caller hears the failure, and no later save applies it silently.
-          return flush(handle.serialize()).catch((reason) => { if (frontmatterEdit.current === pending) frontmatterEdit.current = null; throw reason })
+          return flush(editor().serialize()).catch((reason) => { if (frontmatterEdit.current === pending) frontmatterEdit.current = null; throw reason })
         },
-        presentation: handle.presentation,
+        presentation: editor().presentation,
         insertRealmFile: async (path: string, as: 'image' | 'embed') => {
-          if (as === 'embed') { handle.insertEmbeddable?.({ link: `[[${linkTarget(sessionApi, path)}]]`, customData: { realmFile: path } }); return }
+          if (as === 'embed') { editor().insertEmbeddable?.({ link: `[[${linkTarget(sessionApi, path)}]]`, customData: { realmFile: path } }); return }
           const image = await realmFileImage(sessionApi, path, hostRef.current?.ownerDocument ?? document)
           if (!image) throw new Error(uiText('excalidraw.insert.unreadable', { path }))
-          await handle.insertImage?.(image, { link: `[[${linkTarget(sessionApi, path)}]]`, customData: { realmFile: path } }, isDrawingPath(path) ? 800 : 640)
+          await editor().insertImage?.(image, { link: `[[${linkTarget(sessionApi, path)}]]`, customData: { realmFile: path } }, isDrawingPath(path) ? 800 : 640)
         },
         owner: () => hostRef.current?.ownerDocument ?? document,
         popoverAnchor: (width) => hostRef.current ? popoverAnchor(hostRef.current, pointerAt.current, width) : null,
-        insertPictures: async (pictures, layout) => { active(); if (!handle.insertPictures) throw new Error(uiText('excalidraw.insert.noDrawing')); return handle.insertPictures(pictures, layout) },
-        replacePicture: async (id, picture) => { active(); if (!handle.replacePicture) throw new Error(uiText('excalidraw.insert.noDrawing')); handle.replacePicture(id, picture) },
+        insertPictures: async (pictures, layout) => { active(); const current = editor(); if (!current.insertPictures) throw new Error(uiText('excalidraw.insert.noDrawing')); return current.insertPictures(pictures, layout) },
+        replacePicture: async (id, picture) => { active(); const current = editor(); if (!current.replacePicture) throw new Error(uiText('excalidraw.insert.noDrawing')); current.replacePicture(id, picture) },
         setAppState: async (patch, save) => {
           active()
-          handle.updateScene({ appState: patch } as RawScene, false)
-          if (save) { window.clearTimeout(saveTimer.current); await flush(handle.serialize()) }
+          editor().updateScene({ appState: patch } as RawScene, false)
+          if (save) { window.clearTimeout(saveTimer.current); await flush(editor().serialize()) }
         },
         editElements: async (edit) => {
           active()
-          if (!handle.editElements) throw new Error(uiText('excalidraw.insert.noDrawing'))
+          const current = editor()
+          if (!current.editElements) throw new Error(uiText('excalidraw.insert.noDrawing'))
           // Saved at once: the command may move on to another tab, where a hidden drawing's autosave waits.
-          const ids = handle.editElements(edit)
-          if (ids.length) { window.clearTimeout(saveTimer.current); await flush(handle.serialize()) }
+          const ids = current.editElements(edit)
+          if (ids.length) { window.clearTimeout(saveTimer.current); await flush(editor().serialize()) }
           return ids
         },
-        insertShapes: async (shapes, size) => { active(); if (!handle.insertShapes) throw new Error(uiText('excalidraw.insert.noDrawing')); return handle.insertShapes(shapes, size) },
+        insertShapes: async (shapes, size) => { active(); const current = editor(); if (!current.insertShapes) throw new Error(uiText('excalidraw.insert.noDrawing')); return current.insertShapes(shapes, size) },
         persistence,
         lifecycle: async (action, diskRevision, draftRevision, beforeEffect, beforeApply) => {
           active()
@@ -516,24 +522,24 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
           window.clearTimeout(saveTimer.current)
           await queue.current
           await assertPersistence(); await beforeEffect(); await assertPersistence()
-          if (action === 'retry-save') { if (uncertain.current) throw new Error(uiText('excalidraw.error.save')); await flush(handle.serialize(), beforeEffect, beforeApply); return }
+          if (action === 'retry-save') { if (uncertain.current) throw new Error(uiText('excalidraw.error.save')); await flush(editor().serialize(), beforeEffect, beforeApply); return }
           const file = await sessionApi.realm.readFileBaseline(relPath)
           if (!file?.baseline) throw new Error(uiText('excalidraw.error.missing'))
-          const scene = await readScene(relPath, file.content, host.ownerDocument, sessionApi)
+          const scene = await readScene(relPath, file.content, viewHost().ownerDocument, sessionApi)
           await assertPersistence(); await beforeEffect(); await assertPersistence(); beforeApply(); active()
           baseline.current = file.baseline; lastContent.current = file.content; dirty.current = false
           lastScene.current = JSON.stringify(scene); adopting.current = true; uncertain.current = false
-          saveDrawingDraft(relPath, draftOwner, null); handle.updateScene(scene); observe()
+          saveDrawingDraft(relPath, draftOwner, null); editor().updateScene(scene); observe()
           errorRef.current = ''; setError(''); notifyDrawing()
         },
         commit: async (scene, revision, beforeWrite, beforeApply) => {
           if (!live.current || disposed || fenced.current) throw new Error(uiText('excalidraw.error.changed'))
-          if (handle.getView().readOnly) throw new Error(uiText('excalidraw.error.readOnly'))
-          if (handle.serialize() !== revision) throw new Error(uiText('excalidraw.error.changed'))
+          if (editor().getView().readOnly) throw new Error(uiText('excalidraw.error.readOnly'))
+          if (editor().serialize() !== revision) throw new Error(uiText('excalidraw.error.changed'))
           window.clearTimeout(saveTimer.current)
           const wasDirty = dirty.current
-          const thaw = beforeWrite ? holdInput(host) : null
-          if (!beforeWrite) handle.restoreView({ readOnly: true })
+          const thaw = beforeWrite ? holdInput(viewHost()) : null
+          if (!beforeWrite) editor().restoreView({ readOnly: true })
           try {
             const previous = JSON.parse(revision) as RawScene
             const next = { ...previous, ...scene, appState: { ...previous.appState, ...scene.appState } }
@@ -548,29 +554,29 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
             pendingJson.current = null
             dirty.current = false
             adopting.current = true
-            handle.updateScene(next, true)
+            editor().updateScene(next, true)
             observe()
             notifyDrawing()
-          } finally { pendingJson.current = null; if (thaw) thaw(); else handle.restoreView({ readOnly: false }); notifyDrawing() }
+          } finally { pendingJson.current = null; if (thaw) thaw(); else editor().restoreView({ readOnly: false }); notifyDrawing() }
         }
       }, mountedView, sessionApi)
       // The view, a fit and jumps act on the loaded scene; before that Excalidraw's own load would undo them.
-      if (handle.loaded) {
+      if (editor().loaded) {
         let timer: number | undefined
-        await Promise.race([handle.loaded, new Promise<void>((resolve) => { timer = window.setTimeout(resolve, SCENE_LOAD_WAIT_MS) })])
+        await Promise.race([editor().loaded, new Promise<void>((resolve) => { timer = window.setTimeout(resolve, SCENE_LOAD_WAIT_MS) })])
         window.clearTimeout(timer)
       }
       if (disposed) return
       const pending = pendingDrawingView(relPath)
-      if (pending) handle.restoreView(pending)
+      if (pending) editor().restoreView(pending)
       // Where the drawing was last looked at, else fitted to its content; a view requested before mount wins.
       if (pending?.zoom === undefined && pending?.scrollX === undefined && pending?.scrollY === undefined) {
         const view = await remembered
         if (disposed) return
-        if (view) handle.restoreView(view); else handle.fitToContent?.()
+        if (view) editor().restoreView(view); else editor().fitToContent?.()
       }
       // A view kept from a wider (or other) pane that shows little of the drawing here gives way to the content.
-      handle.keepContentInView?.()
+      editor().keepContentInView?.()
       viewReady = true
       // Links and search hits into this drawing (`#^elementId`, `#^frame=…`, `#Heading`) select and show their part.
       const onFileJump = (sessionApi.workspace as { onFileJump?: FileJumpRegistration }).onFileJump
@@ -579,13 +585,13 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         if (anchor.type === 'none') return true
         // A backlink from this drawing names the link it holds: show the elements holding it, or just the drawing.
         if (anchor.type === 'markdown-line') {
-          const json = anchor.snippet ? handle.serialize() : null, ids = json ? elementsLinking(parseScene(json).elements as Parameters<typeof elementsLinking>[0], anchor.snippet!) : []
-          if (ids.length) handle.revealElements?.(ids)
+          const json = anchor.snippet ? editor().serialize() : null, ids = json ? elementsLinking(parseScene(json).elements as Parameters<typeof elementsLinking>[0], anchor.snippet!) : []
+          if (ids.length) editor().revealElements?.(ids)
           return true
         }
         if (anchor.type !== 'markdown-heading') return false
-        const json = handle.serialize(), part = json ? sceneForView(parseScene(json), parseSceneView(anchor.heading)) : null
-        return !!part?.found && part.focusIds.length > 0 && (handle.revealElements?.(part.focusIds) ?? false)
+        const json = editor().serialize(), part = json ? sceneForView(parseScene(json), parseSceneView(anchor.heading)) : null
+        return !!part?.found && part.focusIds.length > 0 && (editor().revealElements?.(part.focusIds) ?? false)
       })
     }).catch((reason) => {
       if (disposed) return
@@ -609,6 +615,8 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       library?.dispose()
       h?.unmount()
       handleRef.current = null
+      mount.handle = null
+      mount.host = null
     }
   }, [draftOwner, relPath, flush, observe, sessionApi, editorSnapshot, loadAttempt])
 
