@@ -14,10 +14,21 @@ Select any element to change its colour, font, size, alignment, opacity or layer
 
 ## Part of your notes
 
-- Link elements to notes with `[[wikilinks]]`.
-- Embed a drawing in a note with an `excalidraw` code block and choose its height.
-- Drawings appear in Properties, bookmarks and search like any other file.
+- Link elements and words inside texts to notes with `[[wikilinks]]`, down to a heading or a block.
+- Hold Cmd/Ctrl over a link to preview the note, drawing or file it points to, with the notes that link to it in turn.
+- Embed a drawing, or just one frame, area or element of it, in a note, and let it follow every change.
+- Drawings take part in the link graph, Properties, bookmarks and search like any other file; the Excalidraw tab lists a drawing's outline, links, backlinks and figures.
+
+![Cmd-hover on a linked shape shows the linked note and the notes linking to it](gallery/dark/link-preview.png)
+
+## Everything goes in
+
+Pictures, PDF pages, formulas, code, notes and SVG files from the realm drop onto the canvas, and pictures stay linked to their files. A shared library, a snapping grid, named pens and a laser pointer are one click or command away.
+
+## Works with the Assistant
+
+The Assistant reads a drawing as text and adds or edits shapes, frames and connected flows in it. Every change it makes can be undone like your own, and the same commands are available from Valley's command line.
 
 ## Open formats
 
-`.excalidraw`, `.excalidraw.json` and editable `.excalidraw.svg` files all open in the editor and save back to their original format. SVG drawings stay visible as images everywhere while remaining fully editable in Valley.
+`.excalidraw`, `.excalidraw.json`, Markdown drawings (`.excalidraw.md`, with frontmatter properties and searchable text) and editable `.excalidraw.svg` files all open in the editor and save back to their original format. Drawings export to PNG and SVG and convert between the formats. SVG drawings stay visible as images everywhere while remaining fully editable in Valley.
