@@ -170,15 +170,22 @@ export function insertShapes(elements: readonly unknown[], specs: readonly Shape
   }
   const put = (element: Element) => { next.push(element); created.push(element) }
   const replace = (element: Element) => { next = next.map((current) => current.id === element.id ? element : current) }
-  for (const spec of specs.filter((item) => !CONNECTORS.has(item.type) && item.type !== 'frame')) {
+  const sized = specs.filter((item) => !CONNECTORS.has(item.type) && item.type !== 'frame').map((spec) => {
     const fontSize = spec.fontSize ?? 20
-    const label = spec.text ?? ''
-    const measured = textSize(label || ' ', fontSize)
+    const measured = textSize(spec.text || ' ', fontSize)
     const wide = spec.type === 'diamond' ? 1.6 : spec.type === 'ellipse' ? 1.4 : 1
     const width = spec.width ?? (spec.type === 'text' ? measured.width : Math.max(160, Math.ceil((measured.width + 40) * wide)))
     const height = spec.height ?? (spec.type === 'text' ? measured.height : Math.max(80, Math.ceil((measured.height + 40) * wide)))
-    const x = spec.x ?? cursor.x, y = spec.y ?? cursor.y
-    if (spec.x === undefined && spec.y === undefined) cursor = layout === 'row' ? { x: x + width + GAP, y } : { x, y: y + height + GAP }
+    return { spec, fontSize, width, height, placed: spec.x === undefined && spec.y === undefined }
+  })
+  // Laid-out shapes share one axis: centred in a column, middle-aligned in a row, so arrows between them run straight.
+  const flowing = sized.filter((item) => item.placed)
+  const lane = flowing.length ? Math.max(...flowing.map((item) => layout === 'row' ? item.height : item.width)) : 0
+  for (const { spec, fontSize, width, height, placed } of sized) {
+    const label = spec.text ?? ''
+    const x = spec.x ?? (placed && layout === 'column' ? cursor.x + Math.round((lane - width) / 2) : cursor.x)
+    const y = spec.y ?? (placed && layout === 'row' ? cursor.y + Math.round((lane - height) / 2) : cursor.y)
+    if (placed) cursor = layout === 'row' ? { x: x + width + GAP, y: cursor.y } : { x: cursor.x, y: y + height + GAP }
     if (spec.type === 'text') {
       const element = { ...textElement(label, x, y, fontSize, null, spec.strokeColor), width, height, link: spec.link ?? null }
       put(element)

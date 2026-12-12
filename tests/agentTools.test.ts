@@ -41,16 +41,16 @@ describe('adding shapes', () => {
   it('lays out labelled shapes in a column right of the content and joins them with bound arrows', () => {
     const { elements, ids, refs } = insertShapes(scene(), [
       { type: 'rectangle', ref: 'a', text: 'Idea' },
-      { type: 'diamond', ref: 'b', text: 'Good?' },
+      { type: 'diamond', ref: 'b', text: 'Is it good?' },
       { type: 'arrow', ref: 'ab', from: 'a', to: 'b', text: 'check' },
       { type: 'arrow', from: 'b', to: 'start' }
     ]) as unknown as { elements: El[]; ids: string[]; refs: Record<string, string> }
     expect(Object.keys(refs)).toEqual(['a', 'b', 'ab'])
     expect(ids).toHaveLength(4)
     const a = byId(elements, refs.a), b = byId(elements, refs.b), ab = byId(elements, refs.ab)
-    expect(a.x).toBe(380 + 120)
+    expect(Math.min(a.x, b.x)).toBe(380 + 120)
     expect(a.y).toBe(0)
-    expect(b.x).toBe(a.x)
+    expect(b.x + b.width / 2).toBe(a.x + a.width / 2)
     expect(b.y).toBe(a.y + a.height + 60)
     const label = elements.find((element) => element.containerId === a.id)!
     expect(label).toMatchObject({ type: 'text', text: 'Idea', originalText: 'Idea', textAlign: 'center', verticalAlign: 'middle' })
@@ -63,7 +63,7 @@ describe('adding shapes', () => {
     const start = byId(elements, 'start')
     expect(start.version).toBe(2)
     expect((start.boundElements as { type: string }[]).filter((entry) => entry.type === 'arrow')).toHaveLength(2)
-    expect(describeDrawing('Flow.excalidraw', elements).text).toContain(`from [${refs.b}] "Good?" to [start] "Start"`)
+    expect(describeDrawing('Flow.excalidraw', elements).text).toContain(`from [${refs.b}] "Is it good?" to [start] "Start"`)
   })
 
   it('places a row, keeps explicit positions, wraps children in a frame that follows them and refuses unknown ends', () => {
@@ -72,7 +72,8 @@ describe('adding shapes', () => {
       { type: 'frame', ref: 'f', text: 'Group', children: ['one', 'two'] }
     ], 'row') as unknown as { elements: El[]; refs: Record<string, string> }
     const one = byId(elements, refs.one), two = byId(elements, refs.two), frame = byId(elements, refs.f)
-    expect([one.x, one.y, two.x, two.y]).toEqual([0, 0, 160 + 60, 0])
+    expect([one.x, one.y, two.x]).toEqual([0, 0, 160 + 60])
+    expect(Math.abs(two.y + two.height / 2 - (one.y + one.height / 2))).toBeLessThanOrEqual(0.5)
     expect(byId(elements, refs.t)).toMatchObject({ x: 500, y: 500, containerId: null, text: 'Note' })
     expect(frame).toMatchObject({ type: 'frame', name: 'Group', x: -40, y: -40, width: two.x + two.width + 80, height: Math.max(one.height, two.height) + 80 })
     expect([one.frameId, two.frameId]).toEqual([frame.id, frame.id])
