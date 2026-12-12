@@ -103,6 +103,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
   const uncertain = React.useRef(false)
   const live = React.useRef(true)
   const terminalSnapshot = React.useRef<PluginEditorSnapshot | null>(null)
+  const flushRef = React.useRef<(json: string) => Promise<void>>(async () => {})
   const pendingJson = React.useRef<string | null>(null)
   const draftRevision = React.useRef({ source: '', revision: 0 })
   const [error, setError] = React.useState('')
@@ -148,16 +149,40 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
           handle.restoreView({ readOnly })
           thaw()
           if (!request.ownSave) void refreshExternalRef.current()
+          // The lease stopped the pending autosave; a draft that is still unsaved gets it back.
+          if (dirty.current && live.current) scheduleSave(saveTimer, handleRef, h => { void flushRef.current(h.serialize()).catch(() => {}) })
         } }
+      },
+      // The host's Save / Discard / Cancel dialog when this tab closes with a draft (SDK 8.19; older hosts never ask).
+      save: async () => {
+        if (!live.current || fenced.current) return false
+        window.clearTimeout(saveTimer.current)
+        await queue.current
+        for (let attempt = 0; attempt < 3 && dirty.current; attempt++) {
+          const json = handleRef.current?.serialize()
+          if (!json) return false
+          await flushRef.current(json)
+        }
+        const snapshot = editorSnapshot()
+        return !snapshot.dirty && snapshot.readiness === 'ready'
+      },
+      discard: () => {
+        window.clearTimeout(saveTimer.current)
+        const json = handleRef.current?.serialize()
+        if (json) lastScene.current = json
+        dirty.current = false; pendingJson.current = null; uncertain.current = false
+        errorRef.current = ''
+        saveDrawingDraft(relPath, draftOwner, null)
+        notifyDrawing()
       }
-    })
+    } as Parameters<typeof sessionApi.realm.editors.register>[1])
     return () => {
       const snapshot = editorSnapshot()
       terminalSnapshot.current = snapshot.dirty || snapshot.readiness !== 'ready' || fenced.current ? { ...snapshot, dirty: true, readiness: 'uncertain' } : snapshot
       live.current = false
       off()
     }
-  }, [editorSnapshot, mountedView, sessionApi])
+  }, [draftOwner, editorSnapshot, mountedView, relPath, sessionApi])
   const flush = React.useCallback((json: string, beforeWrite?: () => Promise<void>, beforeApply?: () => void): Promise<void> => {
     const path = relPath
     const refused = (message: string, code: unknown = 'REVISION_CONFLICT'): Error => Object.assign(new Error(message), { code, outcome: 'not-applied', retryable: false, effectRefused: true })
@@ -231,6 +256,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
     queue.current = pending.catch(() => {})
     return pending
   }, [draftOwner, editorSnapshot, mountedView, relPath, sessionApi])
+  flushRef.current = flush
 
   const observe = React.useCallback(() => {
     if (!live.current) return

@@ -631,6 +631,28 @@ describe('mounted drawing draft admission', () => {
     expect(() => provider.prepare(terminal.revision, { operationId: 'late', fenceId: 'late', deadline: Date.now() + 10000, ownSave: false })).toThrow()
   })
 
+  it('saves or discards its draft when the host close dialog asks, so the tab can close', async () => {
+    const mock = setup()
+    const register = vi.spyOn(mock.api.realm.editors, 'register')
+    const mounted = render(<ExcalidrawEditor relPath={mountedView.filePath} mountedView={mountedView} />)
+    await waitFor(() => expect(drawingSession(mountedView.filePath)).toBeDefined())
+    const provider = register.mock.calls[0][1] as PluginEditorProvider & { save(): Promise<boolean>; discard(): void }
+    act(() => { live = { ...original, elements: [] }; options.onChange() })
+    expect(await provider.getSnapshot()).toMatchObject({ dirty: true })
+    await act(async () => { expect(await provider.save()).toBe(true) })
+    expect(await provider.getSnapshot()).toMatchObject({ dirty: false, readiness: 'ready' })
+    expect(JSON.parse(await mock.api.realm.readFile(mountedView.filePath) ?? '{}').elements).toEqual([])
+    act(() => { live = original; options.onChange() })
+    expect(await provider.getSnapshot()).toMatchObject({ dirty: true })
+    expect(drawingDraft(mountedView.filePath)).toBeTruthy()
+    act(() => provider.discard())
+    expect(await provider.getSnapshot()).toMatchObject({ dirty: false, readiness: 'ready' })
+    expect(drawingDraft(mountedView.filePath)).toBeFalsy()
+    mounted.unmount()
+    expect(await provider.getSnapshot()).toMatchObject({ dirty: false, readiness: 'ready' })
+    expect(JSON.parse(await mock.api.realm.readFile(mountedView.filePath) ?? '{}').elements).toEqual([])
+  })
+
   it('reports a clean immutable terminal after an untouched mounted drawing is disposed', async () => {
     const mock = setup()
     let provider!: PluginEditorProvider
