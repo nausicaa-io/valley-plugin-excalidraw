@@ -437,7 +437,8 @@ describe('guarded drawing editor session', () => {
     await act(async () => { complete() })
     await waitFor(() => expect(drawingSession('Board.excalidraw')).toBeDefined())
     expect(live).toEqual(newest)
-    expect(read).toHaveBeenCalledTimes(2)
+    // The drawing is read twice; the drawing library's own file once.
+    expect(read.mock.calls.filter(([path]) => path === 'Board.excalidraw')).toHaveLength(2)
     expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
   })
 
