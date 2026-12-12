@@ -105,7 +105,10 @@ export async function realmFileImage(sessionApi: ValleyPluginApi, path: string, 
     if (content === null || content === undefined) return null
     const { scene } = await readSceneReport(path, content, owner, sessionApi, depth + 1)
     const svg = await blobText(await renderExportImage(scene, { format: 'svg', scale: 1, padding: 10, background: false, dark: false, embedScene: false }, owner, sessionApi))
-    return { mimeType: 'image/svg+xml', dataURL: svgDataUrl(svg) }
+    // Its own size, so a picture following the drawing keeps the drawing's proportions as it grows or shrinks.
+    const tag = /<svg\b[^>]*>/.exec(svg)?.[0] ?? ''
+    const width = Number(/\swidth="([\d.]+)"/.exec(tag)?.[1]), height = Number(/\sheight="([\d.]+)"/.exec(tag)?.[1])
+    return { mimeType: 'image/svg+xml', dataURL: svgDataUrl(svg), ...(width > 0 && height > 0 ? { width, height } : {}) }
   } catch { return null }
 }
 

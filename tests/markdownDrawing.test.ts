@@ -254,6 +254,15 @@ describe('realm files shown inside drawings', () => {
     expect(await realmFileImage(api, 'Missing.excalidraw')).toBeNull()
   })
 
+  it('keeps the proportions of a picture that follows a drawing whose bounds changed', async () => {
+    island.render.mockReset().mockResolvedValue(new Blob(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 84" width="104" height="84"><rect/></svg>'], { type: 'image/svg+xml' }))
+    const api = realmApi({ 'Marked.excalidraw': JSON.stringify(scene([box('b')])) })
+    expect(await realmFileImage(api, 'Marked.excalidraw')).toMatchObject({ width: 104, height: 84 })
+    const drawing = JSON.stringify(scene([image('pic', 'f-pic', { width: 84, height: 84, customData: { realmFile: 'Marked.excalidraw' } })], { 'f-pic': { id: 'f-pic', mimeType: 'image/svg+xml', dataURL: pixel, created: 1 } }))
+    const read = await readScene('Holder.excalidraw', drawing, document, api)
+    expect(read.elements?.[0]).toMatchObject({ width: 84, height: Math.round(84 * 84 / 104) })
+  })
+
   it('refreshes pictures that follow realm files when a drawing opens, and stops at a drawing that contains itself', async () => {
     island.render.mockReset().mockResolvedValue(svgBlob('<circle/>'))
     const loop = JSON.stringify(scene([image('self', 'f-self', { customData: { realmFile: 'Loop.excalidraw' } })], { 'f-self': { id: 'f-self', mimeType: 'image/png', dataURL: pixel, created: 7 } }))

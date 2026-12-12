@@ -126,7 +126,7 @@ The stock image tools crop a picture (double-click it, or Crop image in its menu
 | Excalidraw: Reset image to 100 % size | back to the picture's own size, keeping its middle: the cropped part's size for a cropped picture, the placed size for a formula, code block, note or PDF page |
 | Excalidraw: Reset image aspect ratio | the picture's own proportions at its current width |
 | Excalidraw: Duplicate image with its own copy | a copy with a new element and its own copy of the picture data, placed free of the drawing, so the two never share an edit of the data |
-| Excalidraw: Annotate image in a new drawing | writes `<picture name> annotated` (in the new-drawing format) next to the drawing, with the picture locked at the size it is shown, and opens it in a new tab. The original picture then shows that drawing and follows it, so whatever is drawn over the picture appears in place |
+| Excalidraw: Annotate image in a new drawing | writes `<picture name> annotated` (in the new-drawing format) next to the drawing, with the picture locked at the size it is shown, and opens it in a new tab. The original picture then shows that drawing, refreshed each time its drawing opens, so whatever is drawn over the picture appears in place; marks drawn beyond the picture's edges widen it, and it keeps its width and proportions |
 
 ### Searching, presenting and full screen
 
