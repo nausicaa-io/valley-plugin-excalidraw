@@ -3,6 +3,7 @@ import type { RawScene } from './sceneSerialization'
 import { readScene } from './formats'
 import { parseSceneView, sceneForView } from './sceneView'
 import type { PreviewOptions } from './islandRuntime'
+import { changesText, textDisplaySettings } from './textDisplay'
 
 const RETAINED_BYTES = 16 * 1024 * 1024
 const RETAINED_ENTRIES = 32
@@ -68,8 +69,8 @@ function createQueue() {
 export function createDrawingPreviews(api: ValleyPluginApi,
   render: (scene: RawScene, dark: boolean, owner: Document, active: () => boolean, options?: PreviewOptions) => Promise<SVGSVGElement | null>) {
   type FileState = { revision: number; listeners: Set<() => void>; pending?: Promise<string | null>; content?: string | null; bytes: number }
-  type Preview = { content: string; svgFormat: boolean; dark: boolean; view: string; bytes: number; svg: SVGSVGElement | null }
-  type Export = { content: string; svgFormat: boolean; dark: boolean; view: string; owner: Document; clients: Set<() => boolean>; pending: Promise<SVGSVGElement | null> }
+  type Preview = { content: string; svgFormat: boolean; dark: boolean; view: string; look: string; bytes: number; svg: SVGSVGElement | null }
+  type Export = { content: string; svgFormat: boolean; dark: boolean; view: string; look: string; owner: Document; clients: Set<() => boolean>; pending: Promise<SVGSVGElement | null> }
   const files = new Map<string, FileState>()
   const retained = new Map<string, FileState>()
   const previews: Preview[] = []
@@ -124,12 +125,13 @@ export function createDrawingPreviews(api: ValleyPluginApi,
   }
   const renderContent = (path: string, content: string, dark: boolean, owner: Document, active: () => boolean, view: string): Promise<SVGSVGElement | null> => {
     const svgFormat = path.toLowerCase().endsWith('.excalidraw.svg')
-    const cachedIndex = previews.findIndex((entry) => entry.content === content && entry.svgFormat === svgFormat && entry.dark === dark && entry.view === view)
+    const look = currentLook()
+    const cachedIndex = previews.findIndex((entry) => entry.content === content && entry.svgFormat === svgFormat && entry.dark === dark && entry.view === view && entry.look === look)
     if (cachedIndex >= 0) {
       const [cached] = previews.splice(cachedIndex, 1); previews.push(cached)
       return Promise.resolve(cached.svg)
     }
-    let task = exports.find((entry) => entry.content === content && entry.svgFormat === svgFormat && entry.dark === dark && entry.view === view && entry.owner === owner)
+    let task = exports.find((entry) => entry.content === content && entry.svgFormat === svgFormat && entry.dark === dark && entry.view === view && entry.look === look && entry.owner === owner)
     if (!task) {
       const clients = new Set<() => boolean>()
       const valid = () => !disposed && [...clients].some((check) => check())
@@ -145,17 +147,26 @@ export function createDrawingPreviews(api: ValleyPluginApi,
         if (size <= RETAINED_BYTES) {
           cacheDocument ??= owner.implementation.createDocument('http://www.w3.org/2000/svg', 'svg', null)
           const template = svg ? cacheDocument.importNode(svg, true) : null
-          previews.push({ content, svgFormat, dark, view, svg: template, bytes: size }); retainedBytes += size; trim()
+          previews.push({ content, svgFormat, dark, view, look, svg: template, bytes: size }); retainedBytes += size; trim()
         }
         return svg
       })
-      task = { content, svgFormat, dark, view, owner, clients, pending }
+      task = { content, svgFormat, dark, view, look, owner, clients, pending }
       exports.push(task)
       const settled = () => { const index = exports.indexOf(task!); if (index >= 0) exports.splice(index, 1); clients.clear() }
       void pending.then(settled, settled)
     } else task.clients.add(active)
     return task.pending
   }
+  // How texts show (link brackets, prefixes, task boxes) is part of every picture: a change repaints the open previews.
+  const currentLook = (): string => { const display = textDisplaySettings(api); return changesText(display) ? JSON.stringify({ ...display, iconOpacity: 1 }) : '' }
+  let shownLook = currentLook()
+  const offLook = api.settings?.subscribe?.(() => {
+    const next = currentLook()
+    if (disposed || next === shownLook) return
+    shownLook = next
+    for (const file of files.values()) { file.revision++; for (const listener of file.listeners) listener() }
+  }) ?? (() => {})
   const offChanges = api.realm.onChanged((info) => {
     if (disposed) return
     for (const [path, file] of files) {
@@ -196,7 +207,7 @@ export function createDrawingPreviews(api: ValleyPluginApi,
     },
     dispose(): void {
       if (disposed) return
-      disposed = true; offChanges(); reads.dispose(); renders.dispose()
+      disposed = true; offChanges(); offLook(); reads.dispose(); renders.dispose()
       for (const file of files.values()) { file.content = undefined; file.bytes = 0; file.listeners.clear() }
       for (const task of exports) task.clients.clear()
       files.clear(); retained.clear(); previews.length = 0; exports.length = 0; retainedBytes = 0

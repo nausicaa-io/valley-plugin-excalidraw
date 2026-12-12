@@ -713,9 +713,11 @@ export async function encodeDrawingSvg(scene: RawScene): Promise<string> {
   return content
 }
 
-export async function renderExportImage(scene: RawScene, options: ExportOptions): Promise<Blob> {
+export async function renderExportImage(scene: RawScene, options: ExportOptions, display?: TextDisplay): Promise<Blob> {
   ensureAssetPath()
-  return renderExport(await loadLib() as unknown as ExportLib, scene, options)
+  const lib = await loadLib() as unknown as ExportLib
+  const off = display ? installTextDisplay(window, () => display) : () => {}
+  try { return await renderExport(lib, scene, options) } finally { off() }
 }
 
 /** A LaTeX formula as an SVG picture (KaTeX, offline); throws with KaTeX's message for a formula it cannot read. */

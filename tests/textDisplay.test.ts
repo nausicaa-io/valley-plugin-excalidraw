@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_TEXT_DISPLAY, displayLine, installTextDisplay, textDisplaySettings, type TextDisplay } from '../src/textDisplay'
+import { DEFAULT_TEXT_DISPLAY, displayLine, displayScene, installTextDisplay, textDisplaySettings, type TextDisplay } from '../src/textDisplay'
 import { textLinkAt } from '../src/drawingTools'
 
 const settings = (values: Record<string, unknown>) => ({ settings: { get: () => values } }) as unknown as Parameters<typeof textDisplaySettings>[0]
@@ -113,5 +113,21 @@ describe('installTextDisplay', () => {
     expect(Context.prototype.drawImage).toBe(originals.drawImage)
     expect((win as { __valleyTextDisplay?: unknown }).__valleyTextDisplay).toBeUndefined()
     expect(installTextDisplay({} as Window, () => DEFAULT_TEXT_DISPLAY)).toBeTypeOf('function')
+  })
+})
+
+describe('displayScene', () => {
+  it('shows every text line of a static picture in its display form and leaves the written scene alone', () => {
+    const text = { id: 't', type: 'text', text: '- [ ] Buy milk\n- [x] Call [[Note|Dates]]', originalText: '- [ ] Buy milk\n- [x] Call [[Note|Dates]]' }
+    const scene = { elements: [text, { id: 'r', type: 'rectangle', link: '[[Note]]' }, { id: 'gone', type: 'text', text: '[[Old]]', isDeleted: true }], appState: {} }
+    const display = { ...DEFAULT_TEXT_DISPLAY, brackets: false, linkPrefix: '📍', parseTodo: true }
+    const shown = displayScene(scene, display)
+    expect(shown.elements[0]).toEqual({ ...text, text: '☐ Buy milk\n☑ Call 📍Dates' })
+    expect(shown.elements[1]).toBe(scene.elements[1])
+    expect(shown.elements[2]).toBe(scene.elements[2])
+    expect(text.text).toBe('- [ ] Buy milk\n- [x] Call [[Note|Dates]]')
+    expect(displayScene(scene, DEFAULT_TEXT_DISPLAY)).toBe(scene)
+    expect(displayScene(scene, { ...DEFAULT_TEXT_DISPLAY, iconOpacity: 0.2 })).toBe(scene)
+    expect(displayScene({ elements: [{ type: 'text', text: 'plain words' }] }, display).elements[0]).toEqual({ type: 'text', text: 'plain words' })
   })
 })

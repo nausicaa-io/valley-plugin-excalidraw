@@ -69,6 +69,27 @@ export function displayLine(line: string, display: TextDisplay): DisplayedLine {
   return { text, source }
 }
 
+/** Whether this display changes any text at all (the canvas icon opacity aside). */
+export const changesText = (display: TextDisplay): boolean => !plainText(display)
+
+/**
+ * The scene as static pictures show it (note embeds, Canvas cards, hover previews, SVG exports): every text element's
+ * lines in their display form. The written scene is not changed; a display that changes no text returns it as is.
+ */
+export function displayScene<T extends { elements?: unknown }>(scene: T, display: TextDisplay): T {
+  if (plainText(display) || !Array.isArray(scene.elements)) return scene
+  let changed = false
+  const elements = scene.elements.map((element: unknown) => {
+    const text = element && typeof element === 'object' ? element as { type?: unknown; text?: unknown; isDeleted?: unknown } : null
+    if (!text || text.type !== 'text' || typeof text.text !== 'string' || text.isDeleted === true) return element
+    const shown = text.text.split('\n').map((line) => displayLine(line, display).text).join('\n')
+    if (shown === text.text) return element
+    changed = true
+    return { ...text, text: shown }
+  })
+  return changed ? { ...scene, elements } : scene
+}
+
 type DisplayWindow = Window & typeof globalThis & { __valleyTextDisplay?: { get: () => TextDisplay; users: number; restore: () => void } }
 
 /**

@@ -103,7 +103,7 @@ The card stays while the pointer is on it. It closes when the pointer leaves it,
 - **Link prefix** and **Web link prefix** (empty): shown before every note or drawing link and before every web address, for example `📍` and `🌐`.
 - **Show tasks as boxes** (off): a line starting with `- [ ]` or `- [x]` (also `*` or `+`) shows the **Open task icon** (☐) or the **Done task icon** (☑) in place of the box.
 - **Link icon opacity** (100 %): how visible the link icon on linked elements is; 0 hides it, and the element still opens its link.
-Cmd/Ctrl+click and the hover preview find the link under the pointer in the text as shown. The canvas and PNG exports show texts this way; SVG exports and the previews of embedded drawings keep the text as written, and a link the editor wraps across two lines keeps its brackets.
+Cmd/Ctrl+click and the hover preview find the link under the pointer in the text as shown. Every picture of the drawing shows texts the same way: the open canvas, drawings embedded in notes, Canvas cards, hover previews, drawings placed inside other drawings, and PNG and SVG exports; a changed setting repaints the open previews. Only the picture an `.excalidraw.svg` file stores of itself keeps the text as written, because it is part of the file. A link the editor wraps across two lines keeps its brackets.
 - **Preview links on hover** shows the card without holding Cmd/Ctrl.
 - **Second-order links** (on by default) hides the backlinks list when switched off.
 

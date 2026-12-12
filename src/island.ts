@@ -5,7 +5,7 @@ import type { EditorHandle, MountOptions, PreviewOptions, RawScene } from './isl
 import type { ExportOptions } from './exportImage'
 import { drawingSettings } from './settings'
 import { drawingIsDark, watchDrawingTheme } from './drawingTheme'
-import { textDisplaySettings } from './textDisplay'
+import { displayScene, textDisplaySettings } from './textDisplay'
 export type { EditorHandle, MountOptions, PreviewOptions, RawScene } from './islandRuntime'
 
 type Island = Pick<typeof import('./islandRuntime'), 'configureAssets' | 'mountEditor' | 'renderPreviewSvg' | 'renderExportImage' | 'decodeDrawingSvg' | 'encodeDrawingSvg' | 'renderLatexImage' | 'renderNoteImage' | 'countPdfPages' | 'renderPdfPageImages' | 'importSvgShapes'>
@@ -104,11 +104,15 @@ export async function renderPreviewSvg(scene: RawScene, darkMode = false, owner 
   if (!active()) throw new Error('Drawing preview is no longer active')
   const island = await loadIsland(owner, sessionApi)
   if (!active()) throw new Error('Drawing preview is no longer active')
-  return options ? island.renderPreviewSvg(scene, darkMode, active, options) : island.renderPreviewSvg(scene, darkMode, active)
+  const shown = displayScene(scene, textDisplaySettings(sessionApi))
+  return options ? island.renderPreviewSvg(shown, darkMode, active, options) : island.renderPreviewSvg(shown, darkMode, active)
 }
 
+/** An SVG gets the texts in their display form; a PNG is painted on canvas, where the drawing's own text display applies. */
 export async function renderExportImage(scene: RawScene, options: ExportOptions, owner = document, sessionApi = api): Promise<Blob> {
-  return (await loadIsland(owner, sessionApi)).renderExportImage(scene, options)
+  const island = await loadIsland(owner, sessionApi)
+  const display = textDisplaySettings(sessionApi)
+  return options.format === 'svg' ? island.renderExportImage(displayScene(scene, display), options) : island.renderExportImage(scene, options, display)
 }
 
 export async function decodeDrawingSvg(content: string, owner = document, sessionApi = api): Promise<RawScene> {
