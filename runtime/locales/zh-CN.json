@@ -315,5 +315,13 @@
   "settings.pdfFrames": "为每个 PDF 页面加框架",
   "settings.pdfFrames.description": "将每页放入以其命名的框架中，便于演示。",
   "settings.pdfLock": "锁定 PDF 页面",
-  "settings.pdfLock.description": "锁定已放置的页面，在其上绘图时不会移动它们。"
+  "settings.pdfLock.description": "锁定已放置的页面，在其上绘图时不会移动它们。",
+  "excalidraw.command.inspect": "Excalidraw：描述绘图",
+  "excalidraw.command.insertElements": "Excalidraw：向绘图添加形状",
+  "excalidraw.command.editElements": "Excalidraw：编辑绘图元素",
+  "excalidraw.agent.nothing": "没有可更改的内容：列表为空。",
+  "excalidraw.agent.unknownEnd": "{{field}} 指向 {{ref}}，它既不是新元素也不是绘图中的元素。",
+  "excalidraw.agent.unknownElement": "绘图中没有元素 {{id}}。请重新描述以获取当前 ID。",
+  "excalidraw.agent.noDrawing": "请打开一个绘图或提供其路径。",
+  "excalidraw.agent.notDrawing": "该路径不是 Excalidraw 绘图。"
 }

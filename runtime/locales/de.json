@@ -315,5 +315,13 @@
   "settings.pdfFrames": "Jede PDF-Seite rahmen",
   "settings.pdfFrames.description": "Legt jede Seite in einen nach ihr benannten Rahmen, bereit zum Präsentieren.",
   "settings.pdfLock": "PDF-Seiten sperren",
-  "settings.pdfLock.description": "Sperrt platzierte Seiten, damit Zeichnen darauf sie nicht verschiebt."
+  "settings.pdfLock.description": "Sperrt platzierte Seiten, damit Zeichnen darauf sie nicht verschiebt.",
+  "excalidraw.command.inspect": "Excalidraw: Zeichnung beschreiben",
+  "excalidraw.command.insertElements": "Excalidraw: Formen zur Zeichnung hinzufügen",
+  "excalidraw.command.editElements": "Excalidraw: Elemente der Zeichnung ändern",
+  "excalidraw.agent.nothing": "Nichts zu ändern: Die Liste ist leer.",
+  "excalidraw.agent.unknownEnd": "{{field}} nennt {{ref}}, das weder ein neues Element noch ein Element der Zeichnung ist.",
+  "excalidraw.agent.unknownElement": "Die Zeichnung hat kein Element {{id}}. Beschreibe sie erneut für aktuelle IDs.",
+  "excalidraw.agent.noDrawing": "Öffne eine Zeichnung oder gib ihren Pfad an.",
+  "excalidraw.agent.notDrawing": "Dieser Pfad ist keine Excalidraw-Zeichnung."
 }

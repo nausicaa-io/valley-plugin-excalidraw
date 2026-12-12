@@ -2,6 +2,7 @@ import Ajv2020 from 'ajv/dist/2020'
 import { describe, expect, it, vi } from 'vitest'
 import { createMockValleyApi } from '@valley/plugin-testkit'
 import { registerExcalidrawCommands } from '../src/commands'
+import { registerAgentCommands } from '../src/agentTools'
 
 const options = { strict: false, strictSchema: true, allErrors: true, validateFormats: false, allowUnionTypes: true, ownProperties: true }
 
@@ -50,6 +51,25 @@ describe('excalidraw command schemas', () => {
       const customData = { text: 'Canopy', count: 3, flag: true, none: null, list: [1, 'two', { three: [null] }], nested: { deep: { deeper: ['x'] } } }
       expect(validate({ path: 'Board.excalidraw', revision: '{}', view: null, scene: { elements: [{ id: 'fern', type: 'rectangle', customData }] } }), JSON.stringify(validate.errors)).toBe(true)
       expect(validate({ path: 'Board.excalidraw', revision: '{}', view: null, scene: { elements: [{ id: 'fern', type: 'rectangle', customData: [] }] } })).toBe(false)
+    } finally { off() }
+  })
+
+  it('compile the describe, add and edit command schemas and accept a flowchart', () => {
+    const mock = createMockValleyApi({ manifest: { id: 'excalidraw' } })
+    const registrations = vi.spyOn(mock.api.commands, 'register')
+    const off = registerAgentCommands(mock.api)
+    try {
+      const commands = registrations.mock.calls.map(([value]) => value as typeof value & { outputSchema: Record<string, unknown>; input: { schema: Record<string, unknown> } })
+      expect(commands.map(command => command.id)).toEqual(['inspect', 'insert-elements', 'edit-elements'])
+      for (const command of commands) {
+        expect(() => compileLikeValley(command.outputSchema), command.id).not.toThrow()
+        expect(() => compileLikeValley(command.input.schema), command.id).not.toThrow()
+      }
+      const insert = compileLikeValley(commands[1].input.schema)
+      expect(insert({ elements: [{ type: 'rectangle', ref: 'a', text: 'A' }, { type: 'arrow', from: 'a', to: 'b' }] }), JSON.stringify(insert.errors)).toBe(true)
+      expect(insert({ elements: [{ type: 'star' }] })).toBe(false)
+      const edit = compileLikeValley(commands[2].input.schema)
+      expect(edit({ changes: [{ id: 'a', link: null, delete: false }] }), JSON.stringify(edit.errors)).toBe(true)
     } finally { off() }
   })
 })

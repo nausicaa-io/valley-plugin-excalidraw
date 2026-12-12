@@ -315,5 +315,13 @@
   "settings.pdfFrames": "Enmarcar cada página PDF",
   "settings.pdfFrames.description": "Pone cada página en un marco con su nombre, lista para presentar.",
   "settings.pdfLock": "Bloquear páginas PDF",
-  "settings.pdfLock.description": "Bloquea las páginas colocadas para que dibujar encima no las mueva."
+  "settings.pdfLock.description": "Bloquea las páginas colocadas para que dibujar encima no las mueva.",
+  "excalidraw.command.inspect": "Excalidraw: Describir dibujo",
+  "excalidraw.command.insertElements": "Excalidraw: Añadir formas al dibujo",
+  "excalidraw.command.editElements": "Excalidraw: Editar elementos del dibujo",
+  "excalidraw.agent.nothing": "Nada que cambiar: la lista está vacía.",
+  "excalidraw.agent.unknownEnd": "{{field}} nombra {{ref}}, que no es ni un elemento nuevo ni un elemento del dibujo.",
+  "excalidraw.agent.unknownElement": "El dibujo no tiene el elemento {{id}}. Descríbelo de nuevo para obtener los ids actuales.",
+  "excalidraw.agent.noDrawing": "Abre un dibujo o indica su ruta.",
+  "excalidraw.agent.notDrawing": "Esa ruta no es un dibujo de Excalidraw."
 }

@@ -491,6 +491,11 @@
       "id": "metadata.plugin",
       "kind": "extension",
       "version": "1.0.0"
+    },
+    {
+      "id": "agent.toolProvider",
+      "kind": "service",
+      "version": "1.0.0"
     }
   ],
   "assets": "runtime/assets",

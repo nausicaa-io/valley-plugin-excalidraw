@@ -315,5 +315,13 @@
   "settings.pdfFrames": "Frame each PDF page",
   "settings.pdfFrames.description": "Put every page in a frame named after its page, ready for presenting.",
   "settings.pdfLock": "Lock PDF pages",
-  "settings.pdfLock.description": "Lock placed pages so drawing on top of them does not move them."
+  "settings.pdfLock.description": "Lock placed pages so drawing on top of them does not move them.",
+  "excalidraw.command.inspect": "Excalidraw: Describe drawing",
+  "excalidraw.command.insertElements": "Excalidraw: Add shapes to drawing",
+  "excalidraw.command.editElements": "Excalidraw: Edit drawing elements",
+  "excalidraw.agent.nothing": "Nothing to change: the list is empty.",
+  "excalidraw.agent.unknownEnd": "{{field}} names {{ref}}, which is neither a new element's ref nor an element of the drawing.",
+  "excalidraw.agent.unknownElement": "The drawing has no element {{id}}. Describe it again for current ids.",
+  "excalidraw.agent.noDrawing": "Open a drawing or give its path.",
+  "excalidraw.agent.notDrawing": "That path is not an Excalidraw drawing."
 }

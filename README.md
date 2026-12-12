@@ -142,6 +142,40 @@ The file tree's menu on a drawing offers *Export as PNG* and *Export as SVG* (wi
 
 On a Valley version older than SDK 8.19 the menu entries appear on every file and refuse anything that is not a drawing.
 
+### Drawings as text, for the Assistant and the CLI
+
+The Assistant plugin can read and edit drawings. Excalidraw offers it five tools:
+- **list_drawings** lists the realm's drawings, newest first, optionally only in a folder or with words in the path.
+- **read_drawing** reads a drawing as text. Each shape is listed once with its id, label, position, size, link and group, and its label is folded into it. Arrows and lines show the shapes they connect, and frame members are listed under their frame.
+- **create_drawing** makes a new drawing and opens it.
+- **add_to_drawing** adds labelled rectangles, ellipses, diamonds, text, frames and connecting arrows. Ask, for example, "turn this outline into a flowchart".
+- **edit_drawing** changes elements by id: new label, position, size, colours or link, or removal.
+
+All of them default to the drawing in the active tab. Each tool runs one of the plugin's own commands, so Guard attribution and Undo (Cmd/Ctrl+Z) work as for the commands.
+
+The same three commands are available from the CLI:
+- `excalidraw:inspect {path?}` returns the text, the element list and the drawing's revision.
+- `excalidraw:insert-elements {path?, expectedRevision?, elements, layout?}` adds elements. Each element has a `type` and an optional `ref`, `x`, `y`, `width`, `height`, `text`, `link`, `strokeColor`, `backgroundColor` and `fontSize`; arrows and lines also take `from` and `to`, and frames take `children`.
+- `excalidraw:edit-elements {path?, expectedRevision?, changes}` applies changes. Each change has an `id` and optional `text`, `x`, `y`, `width`, `height`, `link`, `strokeColor`, `backgroundColor` or `delete`.
+
+How elements are placed and bound:
+- Shapes without a position are placed under one another (`layout: "column"`, the default) or side by side (`"row"`), to the right of what the drawing already holds.
+- A shape's size fits its label.
+- An arrow runs from edge to edge and is bound to both shapes, so it follows them when they move. `from` and `to` name a new element's `ref` or an existing id.
+- A frame wraps its `children`.
+- Changing a shape's text edits its label, or adds one if it has none. Moving a shape moves its label. Deleting a shape removes its label and unbinds the arrows that pointed at it.
+
+How edits are saved and undone:
+- An open drawing changes in place, and the canvas's own Undo steps back.
+- A closed drawing is rewritten on disk, and Cmd/Ctrl+Z restores it.
+- With `expectedRevision`, an edit is refused when the drawing changed since `inspect`.
+
+Example:
+
+```sh
+valley run command:plugin:excalidraw:insert-elements --input-json '{"path":"Boards/Plan.excalidraw.md","elements":[{"type":"rectangle","ref":"a","text":"Idea"},{"type":"diamond","ref":"b","text":"Worth it?"},{"type":"arrow","from":"a","to":"b"}]}'
+```
+
 ### Settings
 
 Settings → Excalidraw → Files:

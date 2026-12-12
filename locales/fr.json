@@ -315,5 +315,13 @@
   "settings.pdfFrames": "Encadrer chaque page PDF",
   "settings.pdfFrames.description": "Place chaque page dans un cadre portant son nom, prêt pour la présentation.",
   "settings.pdfLock": "Verrouiller les pages PDF",
-  "settings.pdfLock.description": "Verrouille les pages placées pour que dessiner dessus ne les déplace pas."
+  "settings.pdfLock.description": "Verrouille les pages placées pour que dessiner dessus ne les déplace pas.",
+  "excalidraw.command.inspect": "Excalidraw : Décrire le dessin",
+  "excalidraw.command.insertElements": "Excalidraw : Ajouter des formes au dessin",
+  "excalidraw.command.editElements": "Excalidraw : Modifier les éléments du dessin",
+  "excalidraw.agent.nothing": "Rien à modifier : la liste est vide.",
+  "excalidraw.agent.unknownEnd": "{{field}} désigne {{ref}}, qui n’est ni un nouvel élément ni un élément du dessin.",
+  "excalidraw.agent.unknownElement": "Le dessin n’a pas d’élément {{id}}. Décrivez-le à nouveau pour obtenir les identifiants actuels.",
+  "excalidraw.agent.noDrawing": "Ouvrez un dessin ou indiquez son chemin.",
+  "excalidraw.agent.notDrawing": "Ce chemin n’est pas un dessin Excalidraw."
 }

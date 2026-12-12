@@ -10,7 +10,7 @@
  * navigate to realm notes. The Excalidraw React library renders on its own bundled
  * React root inside `island.ts` (never the host instance).
  */
-import { PLUGIN_METADATA_V1, SEARCH_RESULT_ACTION_V1, type ValleyPluginApi, type ValleyPluginModule } from '@valley/plugin-sdk'
+import { AGENT_TOOL_PROVIDER_V1, PLUGIN_METADATA_V1, SEARCH_RESULT_ACTION_V1, type ValleyPluginApi, type ValleyPluginModule } from '@valley/plugin-sdk'
 import { drawingMetadataProvider } from './metadata'
 import { createDrawingSearchAction, startDrawingSearch } from './drawingSearch'
 import { initRuntime } from './runtime'
@@ -28,6 +28,7 @@ import { registerExportCommands } from './exportCommands'
 import { registerInsertCommands } from './insertCommands'
 import { registerNavigateCommands } from './navigateCommands'
 import { registerConvertCommands } from './convertCommand'
+import { drawingAgentTools, registerAgentCommands } from './agentTools'
 import { flushViews, forgetViewMemory } from './viewMemory'
 
 export function register(api: ValleyPluginApi): () => void {
@@ -44,6 +45,8 @@ export function register(api: ValleyPluginApi): () => void {
   const offInsert = registerInsertCommands(api)
   const offNavigate = registerNavigateCommands(api)
   const offConvert = registerConvertCommands(api)
+  const offAgentCommands = registerAgentCommands(api)
+  const offAgentTools = api.interop.services.provide(AGENT_TOOL_PROVIDER_V1, drawingAgentTools(api))
   const offSurfaces = registerDrawingSurfaces(api)
   const offDetails = registerDrawingDetails(api)
   const offSearchAction = api.interop.extensions.provide(SEARCH_RESULT_ACTION_V1, createDrawingSearchAction(api))
@@ -56,6 +59,8 @@ export function register(api: ValleyPluginApi): () => void {
     offEmbed()
     offExport()
     offConvert()
+    offAgentTools()
+    offAgentCommands()
     offNavigate()
     offInsert()
     void flushViews(api).finally(() => forgetViewMemory(api))

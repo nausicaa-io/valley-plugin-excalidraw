@@ -5,6 +5,7 @@ import { SCENE_SOURCE } from './sceneSerialization'
 import { normalizeRelPathOpt } from '@valley/plugin-sdk/paths'
 import { drawingDraft, drawingSession, orphanedDrawingDraftOwners } from './session'
 import type { RawScene } from './island'
+export type { RawScene }
 import { isDrawingPath, parseScene, readScene, writeScene } from './formats'
 import { EMPTY_MARKDOWN_DRAWING, isMarkdownDrawingPath } from './markdownDrawing'
 import { drawingSettings, newDrawingName } from './settings'
