@@ -117,6 +117,14 @@ Exports go into the realm, next to the drawing, named after it: `Boards/Plan.exc
 
 With *Embed the drawing* the PNG or SVG carries the whole drawing, so dropping it back into a drawing or opening it with Excalidraw restores the editable scene. Exports are not renamed or moved with their drawing.
 
+The file tree's menu on a drawing offers *Export as PNG* and *Export as SVG* (with the Export settings, next to the drawing) without opening it.
+
+### Converting between formats
+
+*Convert to Markdown drawing* (on `.excalidraw`, `.excalidraw.json` and `.excalidraw.svg` files) and *Convert to Excalidraw file* (on `.excalidraw.md` files) are in the file tree's menu of a drawing; the command *Excalidraw: Convert drawing format* converts the open drawing to the other format. The converted drawing is written next to the old one (`Boards/Plan.excalidraw` becomes `Boards/Plan.excalidraw.md` and back), every note that links to the old file is pointed at the new one (`[[…]]` links and `![[…]]` embeds by path or by name, keeping their `#heading`, `#^block` and `|alias` part, and Markdown `[…](path)` links), the old file goes to the trash (the realm's or the system's, as the Files settings choose), and an open drawing reopens in the new file. Undo (Cmd/Ctrl+Z) brings the old file back, from the realm's trash or rewritten from what it held, removes the new one and puts the notes back as they were; it refuses when the converted drawing was edited since. A conversion never replaces an existing file. Notes written above `# Excalidraw Data` in a Markdown drawing are not carried into a plain file, which has no place for them. From the CLI: `valley run command:plugin:excalidraw:convert --input-json '{"path":"Boards/Plan.excalidraw","to":"markdown"}'` returns the new path, the old one, how many links were changed and in which notes.
+
+On a Valley version older than SDK 8.19 the menu entries appear on every file and refuse anything that is not a drawing.
+
 ### Settings
 
 Settings → Excalidraw → Files:

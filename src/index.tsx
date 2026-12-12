@@ -26,6 +26,7 @@ import { registerEmbedCommands } from './embedCommands'
 import { registerExportCommands } from './exportCommands'
 import { registerInsertCommands } from './insertCommands'
 import { registerNavigateCommands } from './navigateCommands'
+import { registerConvertCommands } from './convertCommand'
 import { flushViews, forgetViewMemory } from './viewMemory'
 
 export function register(api: ValleyPluginApi): () => void {
@@ -41,6 +42,7 @@ export function register(api: ValleyPluginApi): () => void {
   const offExport = registerExportCommands(api)
   const offInsert = registerInsertCommands(api)
   const offNavigate = registerNavigateCommands(api)
+  const offConvert = registerConvertCommands(api)
   const offSurfaces = registerDrawingSurfaces(api)
   const offDetails = registerDrawingDetails(api)
   const offSearchAction = api.interop.extensions.provide(SEARCH_RESULT_ACTION_V1, createDrawingSearchAction(api))
@@ -51,6 +53,7 @@ export function register(api: ValleyPluginApi): () => void {
   return () => {
     offEmbed()
     offExport()
+    offConvert()
     offNavigate()
     offInsert()
     void flushViews(api).finally(() => forgetViewMemory(api))
