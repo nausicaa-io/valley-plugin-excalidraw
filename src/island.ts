@@ -7,7 +7,7 @@ import { drawingSettings } from './settings'
 import { drawingIsDark, watchDrawingTheme } from './drawingTheme'
 export type { EditorHandle, MountOptions, PreviewOptions, RawScene } from './islandRuntime'
 
-type Island = Pick<typeof import('./islandRuntime'), 'configureAssets' | 'mountEditor' | 'renderPreviewSvg' | 'renderExportImage' | 'decodeDrawingSvg' | 'encodeDrawingSvg'>
+type Island = Pick<typeof import('./islandRuntime'), 'configureAssets' | 'mountEditor' | 'renderPreviewSvg' | 'renderExportImage' | 'decodeDrawingSvg' | 'encodeDrawingSvg' | 'renderLatexImage' | 'renderNoteImage' | 'countPdfPages' | 'renderPdfPageImages' | 'importSvgShapes'>
 const islands = new WeakMap<Document, WeakMap<ValleyPluginApi, Promise<Island>>>()
 /** The drawing runtime script must load within this; a frame torn down mid-load settles at once. */
 export const ISLAND_LOAD_TIMEOUT_MS = 20_000
@@ -105,4 +105,10 @@ export async function decodeDrawingSvg(content: string, owner = document, sessio
 
 export async function encodeDrawingSvg(scene: RawScene, owner = document, sessionApi = api): Promise<string> {
   return (await loadIsland(owner, sessionApi)).encodeDrawingSvg(scene)
+}
+
+/** The renderers behind the insert commands, from the drawing runtime of `owner` (each loads its own chunk on first use). */
+export async function insertRenderers(owner = document, sessionApi = api): Promise<Pick<Island, 'renderLatexImage' | 'renderNoteImage' | 'countPdfPages' | 'renderPdfPageImages' | 'importSvgShapes'>> {
+  const island = await loadIsland(owner, sessionApi)
+  return { renderLatexImage: island.renderLatexImage, renderNoteImage: island.renderNoteImage, countPdfPages: island.countPdfPages, renderPdfPageImages: island.renderPdfPageImages, importSvgShapes: island.importSvgShapes }
 }

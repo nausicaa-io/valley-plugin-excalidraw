@@ -454,6 +454,10 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
           if (!image) throw new Error(uiText('excalidraw.insert.unreadable', { path }))
           await handle.insertImage?.(image, { link: `[[${linkTarget(sessionApi, path)}]]`, customData: { realmFile: path } }, isDrawingPath(path) ? 800 : 640)
         },
+        owner: () => hostRef.current?.ownerDocument ?? document,
+        insertPictures: async (pictures, layout) => { active(); if (!handle.insertPictures) throw new Error(uiText('excalidraw.insert.noDrawing')); return handle.insertPictures(pictures, layout) },
+        replacePicture: async (id, picture) => { active(); if (!handle.replacePicture) throw new Error(uiText('excalidraw.insert.noDrawing')); handle.replacePicture(id, picture) },
+        insertShapes: async (shapes, size) => { active(); if (!handle.insertShapes) throw new Error(uiText('excalidraw.insert.noDrawing')); return handle.insertShapes(shapes, size) },
         persistence,
         lifecycle: async (action, diskRevision, draftRevision, beforeEffect, beforeApply) => {
           active()

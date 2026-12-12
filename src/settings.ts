@@ -66,3 +66,61 @@ export function newDrawingName(settings: Pick<DrawingSettings, 'namePrefix' | 'n
   const name = `${settings.namePrefix}${settings.nameDate ? formatDate(settings.nameDate, date) : ''}`.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[\s.]+|[\s.]+$/g, '')
   return name || 'Drawing'
 }
+
+/** How formulas, notes and PDF pages become pictures in a drawing. */
+export interface InsertSettings {
+  /** Realm path of a file of LaTeX macro definitions every formula can use; empty = none. */
+  latexPreamble: string
+  /** Width of a note picture and the height it is cut off at, in pixels. */
+  noteWidth: number
+  noteMaxHeight: number
+  /** CSS font family, size in pixels, text colour, background and border colour of note pictures; empty = defaults. */
+  noteFont: string
+  noteFontSize: number
+  noteColor: string
+  noteBackground: string
+  noteBorder: string
+  /** Realm path of a CSS file applied to note pictures; empty = none. */
+  noteCss: string
+  /** Pixel scale PDF pages are drawn at, how many go in a row, the space between them, and frames and locking. */
+  pdfScale: number
+  pdfColumns: number
+  pdfGap: number
+  pdfFrames: boolean
+  pdfLock: boolean
+}
+
+export const DEFAULT_INSERT_SETTINGS: InsertSettings = {
+  latexPreamble: '', noteWidth: 500, noteMaxHeight: 800, noteFont: '', noteFontSize: 16, noteColor: '', noteBackground: '', noteBorder: '', noteCss: '',
+  pdfScale: 2, pdfColumns: 3, pdfGap: 20, pdfFrames: true, pdfLock: false
+}
+
+const bounded = (value: unknown, min: number, max: number, fallback: number): number => {
+  const number = typeof value === 'string' && value.trim() ? Number(value) : value
+  return typeof number === 'number' && Number.isFinite(number) ? Math.max(min, Math.min(max, Math.round(number))) : fallback
+}
+// A CSS value from settings goes into a style rule: no rule breaks, comments or markup.
+const cssValue = (value: unknown): string => typeof value === 'string' ? value.trim().replace(/[;{}<>]|\/\*|\*\//g, '') : ''
+
+/** The insert settings with defaults filled in and invalid values ignored. */
+export function insertSettings(api: Pick<ValleyPluginApi, 'settings'> | undefined): InsertSettings {
+  let raw: Record<string, unknown> = {}
+  try { raw = api?.settings?.get() ?? {} } catch { raw = {} }
+  const defaults = DEFAULT_INSERT_SETTINGS
+  return {
+    latexPreamble: typeof raw.latexPreamble === 'string' ? raw.latexPreamble.trim().replace(/^\/+/, '') : '',
+    noteWidth: bounded(raw.noteWidth, 100, 3000, defaults.noteWidth),
+    noteMaxHeight: bounded(raw.noteMaxHeight, 50, 10000, defaults.noteMaxHeight),
+    noteFont: cssValue(raw.noteFont),
+    noteFontSize: bounded(raw.noteFontSize, 6, 72, defaults.noteFontSize),
+    noteColor: cssValue(raw.noteColor),
+    noteBackground: cssValue(raw.noteBackground),
+    noteBorder: cssValue(raw.noteBorder),
+    noteCss: typeof raw.noteCss === 'string' ? raw.noteCss.trim().replace(/^\/+/, '') : '',
+    pdfScale: bounded(raw.pdfScale, 1, 4, defaults.pdfScale),
+    pdfColumns: bounded(raw.pdfColumns, 1, 20, defaults.pdfColumns),
+    pdfGap: bounded(raw.pdfGap, 0, 500, defaults.pdfGap),
+    pdfFrames: typeof raw.pdfFrames === 'boolean' ? raw.pdfFrames : defaults.pdfFrames,
+    pdfLock: typeof raw.pdfLock === 'boolean' ? raw.pdfLock : defaults.pdfLock
+  }
+}

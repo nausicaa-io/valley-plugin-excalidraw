@@ -9,9 +9,12 @@ export const IMAGE_MIME_TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml', '.bmp': 'image/bmp', '.avif': 'image/avif', '.ico': 'image/x-icon'
 }
 
-export function imageMimeType(path: string): string | null {
+/** Documents whose pages a drawing can show as pictures. */
+export const DOCUMENT_MIME_TYPES: Record<string, string> = { '.pdf': 'application/pdf' }
+
+export function imageMimeType(path: string, types: Record<string, string> = IMAGE_MIME_TYPES): string | null {
   const dot = path.lastIndexOf('.')
-  return dot < 0 ? null : IMAGE_MIME_TYPES[path.slice(dot).toLowerCase()] ?? null
+  return dot < 0 ? null : types[path.slice(dot).toLowerCase()] ?? null
 }
 
 function realmPath(raw: unknown): string {
@@ -19,11 +22,11 @@ function realmPath(raw: unknown): string {
   return raw
 }
 
-/** Read a realm image as a data URL for the drawing's file store. */
-export async function readRealmDataUrl(api: Pick<PluginBackendApi, 'storage'>, rawPath: unknown): Promise<{ mimeType: string; dataURL: string; size: number }> {
+/** Read a realm image (or, with `types`, a document) as a data URL for the drawing's file store. */
+export async function readRealmDataUrl(api: Pick<PluginBackendApi, 'storage'>, rawPath: unknown, types: Record<string, string> = IMAGE_MIME_TYPES): Promise<{ mimeType: string; dataURL: string; size: number }> {
   const path = realmPath(rawPath)
-  const mimeType = imageMimeType(path)
-  if (!mimeType) throw new Error('Only image files can be placed in a drawing.')
+  const mimeType = imageMimeType(path, types)
+  if (!mimeType) throw new Error(types === IMAGE_MIME_TYPES ? 'Only image files can be placed in a drawing.' : 'Only PDF files can be placed as pages.')
   const grant = await api.storage.open({ area: 'realm', path, kind: 'file', mode: 'read' })
   try {
     const location = { handle: grant.handle, path: '' }
@@ -33,7 +36,7 @@ export async function readRealmDataUrl(api: Pick<PluginBackendApi, 'storage'>, r
       const chunk = await api.storage.readBytes(location, { offset, maxBytes: CHUNK })
       chunks.push(chunk.base64)
       offset = chunk.nextOffset
-      if (offset > REALM_FILE_LIMIT) throw new Error('The image is larger than 32 MB.')
+      if (offset > REALM_FILE_LIMIT) throw new Error(`The ${types === IMAGE_MIME_TYPES ? 'image' : 'file'} is larger than 32 MB.`)
       if (chunk.done) break
     }
     // Base64 chunks of whole 3-byte groups concatenate exactly; re-encode only when a chunk ended mid-group.
@@ -65,6 +68,7 @@ export function registerRealmFiles(api: PluginBackendApi): () => void {
   const offs = [
     api.rpc.handle('realm.ensureFolder', (payload) => ensureRealmFolder(api, (payload as { path?: unknown } | null)?.path)),
     api.rpc.handle('realm.readDataUrl', (payload) => readRealmDataUrl(api, (payload as { path?: unknown } | null)?.path)),
+    api.rpc.handle('realm.readDocumentDataUrl', (payload) => readRealmDataUrl(api, (payload as { path?: unknown } | null)?.path, DOCUMENT_MIME_TYPES)),
     api.rpc.handle('realm.writeBase64', (payload) => { const input = payload as { path?: unknown; base64?: unknown } | null; return writeRealmBase64(api, input?.path, input?.base64) })
   ]
   return () => offs.forEach((off) => off())

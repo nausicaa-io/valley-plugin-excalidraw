@@ -2,9 +2,10 @@ import type { ValleyPluginApi } from '@valley/plugin-sdk'
 import { decodeDrawingSvg, encodeDrawingSvg, renderExportImage } from './island'
 import type { RawScene } from './sceneSerialization'
 import { uiText } from './localization'
-import { embeddedFileTarget, isMarkdownDrawingPath, parseMarkdownDrawing, serializeMarkdownDrawing } from './markdownDrawing'
+import { embeddedFileTarget, embeddedFormula, embeddedPage, isMarkdownDrawingPath, parseMarkdownDrawing, serializeMarkdownDrawing } from './markdownDrawing'
 import { drawingSettings } from './settings'
 import { api as pluginApi } from './runtime'
+import { isNotePath, isPdfPath, latexPicture, notePicture, pdfPagePicture } from './inserts/pictures'
 
 export const DRAWING_EXTENSIONS = ['.excalidraw.md', '.excalidraw', '.excalidraw.json', '.excalidraw.svg']
 const ELEMENT_TYPES = new Set(['rectangle', 'diamond', 'ellipse', 'embeddable', 'iframe', 'image', 'frame', 'magicframe', 'text', 'line', 'arrow', 'freedraw'])
@@ -70,7 +71,7 @@ export function salvageScene(content: string): { scene: RawScene; dropped: numbe
   return { scene: { ...scene, elements } as RawScene, dropped: all.length - kept.length }
 }
 
-type RealmImage = { mimeType: string; dataURL: string }
+type RealmImage = { mimeType: string; dataURL: string; width?: number; height?: number }
 
 /** How deep drawings inside drawings render; a drawing that contains itself stops here. */
 const NESTING_LIMIT = 3
@@ -94,8 +95,10 @@ export function svgDataUrl(svg: string): string {
  * The picture of a realm file for an image element: the image itself, or for a drawing its current scene rendered as
  * SVG (drawings inside it included, up to a few levels). Null when the file cannot be read or shown.
  */
-export async function realmFileImage(sessionApi: ValleyPluginApi, path: string, owner = document, depth = 0): Promise<RealmImage | null> {
+export async function realmFileImage(sessionApi: ValleyPluginApi, path: string, owner = document, depth = 0, page?: number): Promise<RealmImage | null> {
   try {
+    if (isPdfPath(path)) return await pdfPagePicture(sessionApi, path, page ?? 1, owner)
+    if (isNotePath(path)) return await notePicture(sessionApi, path, owner)
     if (!isDrawingPath(path)) return await sessionApi.backend.call<RealmImage>('realm.readDataUrl', { path })
     if (depth >= NESTING_LIMIT) return null
     const content = await sessionApi.realm.readFile(path)
@@ -112,20 +115,34 @@ export function realmFileOf(element: Record<string, unknown>): string | null {
   return element.type === 'image' && typeof element.fileId === 'string' && typeof file === 'string' && file ? file : null
 }
 
-/** Reload the pictures of image elements that follow a realm file, so edits to that image or drawing show up. */
+/** Reload the pictures of image elements that follow a realm file, so edits to that image, drawing, note or PDF show up. */
 async function refreshRealmFiles(scene: RawScene, sessionApi: ValleyPluginApi, owner: Document, depth: number, done: ReadonlySet<string>): Promise<RawScene> {
-  const follow = new Map<string, string>()
+  const follow = new Map<string, { path: string; page?: number }>()
   for (const element of (scene.elements ?? []) as Record<string, unknown>[]) {
     const file = element && !element.isDeleted ? realmFileOf(element) : null
-    if (file && !done.has(element.fileId as string)) follow.set(element.fileId as string, file)
+    const page = (element?.customData as { pdfPage?: unknown } | undefined)?.pdfPage
+    if (file && !done.has(element.fileId as string)) follow.set(element.fileId as string, { path: file, ...(typeof page === 'number' ? { page } : {}) })
   }
   if (!follow.size) return scene
   const files = { ...(scene.files ?? {}) } as Record<string, Record<string, unknown>>
-  await Promise.all([...follow].map(async ([fileId, path]) => {
-    const image = await realmFileImage(sessionApi, path, owner, depth)
+  const sizes = new Map<string, { width: number; height: number }>()
+  await Promise.all([...follow].map(async ([fileId, { path, page }]) => {
+    const image = await realmFileImage(sessionApi, path, owner, depth, page)
     if (image) files[fileId] = { ...(files[fileId] ?? {}), id: fileId, mimeType: image.mimeType, dataURL: image.dataURL, created: (files[fileId]?.created as number | undefined) ?? 0 }
+    if (image?.width && image.height) sizes.set(fileId, { width: image.width, height: image.height })
   }))
-  return { ...scene, files } as RawScene
+  return { ...scene, elements: withPictureSizes(scene.elements, sizes), files } as RawScene
+}
+
+/** A note picture keeps its width and takes the height of its note's new picture, so a longer note is not squeezed. */
+function withPictureSizes(elements: RawScene['elements'], sizes: ReadonlyMap<string, { width: number; height: number }>): RawScene['elements'] {
+  if (!sizes.size || !Array.isArray(elements)) return elements
+  return (elements as Record<string, unknown>[]).map((element) => {
+    const size = element && sizes.get(element.fileId as string)
+    if (!size || typeof element.width !== 'number') return element
+    const height = Math.max(1, Math.round(element.width * size.height / size.width))
+    return Math.abs(height - Number(element.height)) < 1 ? element : { ...element, height }
+  }) as RawScene['elements']
 }
 
 /** Load the realm images a Markdown drawing lists under Embedded Files into its file store; a missing image stays a placeholder. */
@@ -136,18 +153,34 @@ async function readMarkdownScene(content: string, sessionApi: ValleyPluginApi | 
   if (!sessionApi) return { scene, dropped }
   const files = { ...(scene.files ?? {}) } as Record<string, Record<string, unknown>>
   const loaded = new Set<string>()
+  const formulas = new Map<string, string>()
+  const sizes = new Map<string, { width: number; height: number }>()
   await Promise.all([...drawing.embedded].map(async ([fileId, reference]) => {
     if (typeof files[fileId]?.dataURL === 'string') return
+    // A formula is kept as its LaTeX and drawn again on open.
+    const tex = embeddedFormula(reference)
+    if (tex !== null) {
+      formulas.set(fileId, tex)
+      const picture = await latexPicture(sessionApi, tex, owner).catch(() => null)
+      if (picture) files[fileId] = { id: fileId, mimeType: picture.file.mimeType, dataURL: picture.file.dataURL, created: 0 }
+      return
+    }
     const target = embeddedFileTarget(reference)
     if (!target) return
     let path = target
     try { path = sessionApi.workspace.resolveWikilink(target) ?? target } catch { path = target }
     loaded.add(fileId)
-    const image = await realmFileImage(sessionApi, path, owner, depth)
+    const image = await realmFileImage(sessionApi, path, owner, depth, embeddedPage(reference) ?? undefined)
     // Without a picture the element shows Excalidraw's missing-image placeholder and keeps its reference.
     if (image) files[fileId] = { id: fileId, mimeType: image.mimeType, dataURL: image.dataURL, created: 0 }
+    if (image?.width && image.height) sizes.set(fileId, { width: image.width, height: image.height })
   }))
-  return { scene: await refreshRealmFiles({ ...scene, files } as RawScene, sessionApi, owner, depth, loaded), dropped }
+  const elements = withPictureSizes(formulas.size ? (scene.elements as Record<string, unknown>[]).map((element) => {
+    const tex = element?.type === 'image' ? formulas.get(element.fileId as string) : undefined
+    const data = (element?.customData ?? {}) as Record<string, unknown>
+    return tex === undefined || typeof data.latex === 'string' ? element : { ...element, customData: { ...data, latex: tex } }
+  }) as RawScene['elements'] : scene.elements, sizes)
+  return { scene: await refreshRealmFiles({ ...scene, elements, files } as RawScene, sessionApi, owner, depth, loaded), dropped }
 }
 
 export type SceneRead = { scene: RawScene; dropped: number }

@@ -199,6 +199,23 @@ body .excalidraw-tooltip--visible { animation: excalidraw-tooltip-in 140ms ease-
 .excalidraw-picker-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .excalidraw-picker-folder, .excalidraw-picker-empty { color: var(--text-secondary, #888); font-size: var(--small-font-size, 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .excalidraw-picker-empty { padding: 5px 8px; }
+.excalidraw-insert-form { display: flex; flex-direction: column; gap: var(--space-2, 8px); padding: var(--space-3, 12px); box-sizing: border-box; }
+.excalidraw-insert-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.excalidraw-insert-form input:not([type=checkbox]), .excalidraw-insert-source { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--border-light, rgba(128,128,128,.25)); border-radius: var(--radius-sm, 4px); background: var(--input-bg, transparent); color: inherit; font: inherit; outline: none; }
+.excalidraw-insert-form input:focus, .excalidraw-insert-source:focus { border-color: var(--accent-color, #6965db); }
+.excalidraw-insert-source { min-height: 96px; resize: vertical; font-family: var(--mono-font, monospace); font-size: .92em; line-height: 1.45; tab-size: 2; }
+.excalidraw-insert-preview { min-height: 48px; max-height: 220px; overflow: auto; display: flex; align-items: center; justify-content: center; padding: var(--space-2, 8px); border-radius: var(--radius-sm, 4px); background: #fff; }
+.excalidraw-insert-preview img { max-width: 100%; max-height: 200px; object-fit: contain; }
+.excalidraw-insert-error { color: var(--danger-tint-text, #c33); font-size: var(--small-font-size, 12px); white-space: pre-wrap; }
+.excalidraw-insert-field { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: var(--space-2, 8px); }
+.excalidraw-insert-segments { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-sm, 4px); background: var(--hover-bg, rgba(128,128,128,.12)); justify-self: start; }
+.excalidraw-insert-segments button { padding: 3px 10px; border: 0; border-radius: var(--radius-sm, 4px); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.excalidraw-insert-segments button.is-active { background: var(--accent-color, #6965db); color: #fff; }
+.excalidraw-insert-check { display: flex; align-items: center; gap: var(--space-2, 8px); }
+.excalidraw-insert-actions { display: flex; justify-content: flex-end; gap: var(--space-2, 8px); }
+.excalidraw-insert-actions button { padding: 5px 12px; border-radius: var(--radius-sm, 4px); border: 1px solid var(--border-light, rgba(128,128,128,.25)); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.excalidraw-insert-actions .mod-cta { background: var(--accent-color, #6965db); border-color: transparent; color: #fff; }
+.excalidraw-insert-actions button:disabled { opacity: .5; cursor: default; }
 .excalidraw-fence-inner:hover { background: var(--hover-bg, rgba(128,128,128,.06)); }
 .excalidraw-fence-preview { width: 100%; height: 100%; align-items: center; justify-content: center; }
 .excalidraw-fence-preview:not([hidden]) { display: flex; }

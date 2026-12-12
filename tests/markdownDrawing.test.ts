@@ -3,7 +3,7 @@ import { compressToBase64 } from 'lz-string'
 import type { PluginBackendApi, ValleyPluginApi } from '@valley/plugin-sdk'
 import { EMPTY_MARKDOWN_DRAWING, embeddedFileTarget, frontmatterKeyProblem, frontmatterProperties, isMarkdownDrawingPath, parseMarkdownDrawing, serializeMarkdownDrawing, setFrontmatterProperty } from '../src/markdownDrawing'
 import { isDrawingPath, readScene, realmFileImage, realmFileOf, svgDataUrl, writeScene } from '../src/formats'
-import { ensureRealmFolder, readRealmDataUrl, registerRealmFiles, writeRealmBase64 } from '../src/backend/realmFiles'
+import { DOCUMENT_MIME_TYPES, ensureRealmFolder, readRealmDataUrl, registerRealmFiles, writeRealmBase64 } from '../src/backend/realmFiles'
 import { drawingSettings } from '../src/settings'
 import type { RawScene } from '../src/sceneSerialization'
 
@@ -200,6 +200,14 @@ describe('backend realm image access', () => {
     await expect(writeRealmBase64(api, 'out.png', 'not base64!')).rejects.toThrow('base64')
   })
 
+  it('reads a PDF as a document but never as a picture, and nothing else as a document', async () => {
+    const { api } = storage({ 'Docs/Paper.PDF': new Uint8Array([37, 80, 68, 70]), 'Assets/a.png': new Uint8Array([1]) })
+    expect((await readRealmDataUrl(api, 'Docs/Paper.PDF', DOCUMENT_MIME_TYPES)).dataURL).toBe('data:application/pdf;base64,JVBERg==')
+    await expect(readRealmDataUrl(api, 'Docs/Paper.PDF')).rejects.toThrow('Only image files')
+    await expect(readRealmDataUrl(api, 'Assets/a.png', DOCUMENT_MIME_TYPES)).rejects.toThrow('Only PDF files')
+    await expect(readRealmDataUrl(api, '../Paper.pdf', DOCUMENT_MIME_TYPES)).rejects.toThrow('realm-relative')
+  })
+
   it('writes base64 bytes, creates folders and registers the RPC methods', async () => {
     const { api, written } = storage({})
     expect(await writeRealmBase64(api, 'Exports/a.png', 'AQID')).toEqual({ size: 3 })
@@ -208,7 +216,7 @@ describe('backend realm image access', () => {
     expect(written['Sketches/2026/']).toBe('dir')
     await expect(ensureRealmFolder(api, '.valley/plugins')).rejects.toThrow('realm-relative')
     const off = registerRealmFiles(api)
-    expect((api.rpc.handle as ReturnType<typeof vi.fn>).mock.calls.map(([method]) => method)).toEqual(['realm.ensureFolder', 'realm.readDataUrl', 'realm.writeBase64'])
+    expect((api.rpc.handle as ReturnType<typeof vi.fn>).mock.calls.map(([method]) => method)).toEqual(['realm.ensureFolder', 'realm.readDataUrl', 'realm.readDocumentDataUrl', 'realm.writeBase64'])
     off()
   })
 })

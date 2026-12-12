@@ -5,3 +5,8 @@ declare module '@excalidraw/excalidraw/index.css' {
   const css: string
   export default css
 }
+
+declare module 'katex/dist/katex.min.css' {
+  const css: string
+  export default css
+}

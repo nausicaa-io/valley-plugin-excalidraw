@@ -1,6 +1,8 @@
 import type { FileBaseline } from '@valley/plugin-sdk/types'
 import type { MountedPluginView, ValleyPluginApi } from '@valley/plugin-sdk'
 import type { RawScene, EditorHandle } from './island'
+import type { InsertedPicture, PictureLayout } from './islandRuntime'
+import type { ImportedElement } from './inserts/svgImport'
 import { api } from './runtime'
 import type { DrawingStats } from './drawingStats'
 export type DrawingView = ReturnType<EditorHandle['getView']>
@@ -30,6 +32,14 @@ export interface DrawingSession {
   frontmatter?(edit: (content: string) => string): Promise<void>
   /** Put a realm file into this drawing: as a picture that follows the file (images, drawings) or as an embedded preview. */
   insertRealmFile?(path: string, as: 'image' | 'embed'): Promise<void>
+  /** The document this drawing is shown in: pictures that need layout (formulas, notes, SVG files) are drawn there. */
+  owner?(): Document
+  /** Place pictures (formulas, code blocks, notes, PDF pages) in this drawing; the new elements' ids. */
+  insertPictures?(pictures: InsertedPicture[], layout: PictureLayout): Promise<string[]>
+  /** Give picture element `id` a new picture (an edited formula or code block). */
+  replacePicture?(id: string, picture: InsertedPicture): Promise<void>
+  /** Place shapes imported from an SVG file as one group; the new elements' ids. */
+  insertShapes?(shapes: ImportedElement[], size: { width: number; height: number }): Promise<string[]>
   persistence?(): Promise<{ diskRevision: string; draftRevision: string; dirty: boolean; uncertain: boolean; error: string }>
   lifecycle?(action: 'reload-disk' | 'retry-save', diskRevision: string, draftRevision: string, beforeEffect: () => Promise<void>, beforeApply: () => void): Promise<void>
 }

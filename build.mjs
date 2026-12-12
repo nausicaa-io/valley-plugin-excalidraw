@@ -16,6 +16,17 @@ export default async function ({ root, outDir }) {
   const packageVersion = JSON.parse(await fs.readFile(path.join(library, '../../package.json'), 'utf8')).version
   await fs.mkdir(path.join(outDir, 'assets'), { recursive: true })
   await fs.cp(fonts, path.join(outDir, 'assets/fonts'), { recursive: true })
+  // Formulas, notes and PDF pages render offline: KaTeX's fonts and pdf.js ship with the plugin, each with its licence.
+  const katex = path.dirname(require.resolve('katex/package.json'))
+  await fs.mkdir(path.join(outDir, 'assets/katex'), { recursive: true })
+  for (const font of (await fs.readdir(path.join(katex, 'dist/fonts'))).filter((name) => name.endsWith('.woff2'))) {
+    const data = await fs.readFile(path.join(katex, 'dist/fonts', font))
+    await fs.writeFile(path.join(outDir, 'assets/katex', `${font}.js`), `export default ${escapePublicationNames(JSON.stringify(`data:font/woff2;base64,${data.toString('base64')}`))};\n`)
+  }
+  await fs.copyFile(path.join(katex, 'LICENSE'), path.join(outDir, 'assets/katex/LICENSE'))
+  await fs.mkdir(path.join(outDir, 'assets/marked'), { recursive: true })
+  await fs.copyFile(path.join(path.dirname(require.resolve('marked/package.json')), 'LICENSE.md'), path.join(outDir, 'assets/marked/LICENSE.md'))
+  await fs.cp(path.join(root, 'vendor/pdfjs'), path.join(outDir, 'assets/pdfjs'), { recursive: true })
   let fontExportPatches = 0
   const plugins = [{ name: 'plugin-owned-fonts', setup(builder) {
       builder.onLoad({ filter: /[\\/]browser-fs-access[\\/]dist[\\/]file-save-[^\\/]+\.js$/ }, async ({ path: file }) => ({ contents: patchNativeEffects(await fs.readFile(file, 'utf8'), path.basename(file), JSON.parse(await fs.readFile(path.join(path.dirname(file), '../package.json'), 'utf8')).version), loader: 'js', resolveDir: path.dirname(file) }))

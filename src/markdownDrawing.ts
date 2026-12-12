@@ -177,9 +177,12 @@ export function serializeMarkdownDrawing(scene: RawScene, previous: string | nul
   const imageFiles = new Set(live.filter((element) => element.type === 'image' && typeof element.fileId === 'string').map((element) => element.fileId as string))
   const embedded = [...(prior?.embedded ?? new Map<string, string>())].filter(([id]) => imageFiles.has(id))
   // Images inserted from the realm stay references to their file, like the ones the file already listed.
+  // Formulas stay their LaTeX, PDF pages a link to their page.
   for (const element of live) {
-    const file = (element.customData as { realmFile?: unknown } | undefined)?.realmFile
-    if (element.type === 'image' && typeof element.fileId === 'string' && typeof file === 'string' && file && !embedded.some(([id]) => id === element.fileId)) embedded.push([element.fileId, `[[${file}]]`])
+    const data = (element.customData ?? {}) as { realmFile?: unknown; pdfPage?: unknown; latex?: unknown }
+    if (element.type !== 'image' || typeof element.fileId !== 'string' || embedded.some(([id]) => id === element.fileId)) continue
+    if (typeof data.realmFile === 'string' && data.realmFile) embedded.push([element.fileId, `[[${data.realmFile}${typeof data.pdfPage === 'number' ? `#page=${data.pdfPage}` : ''}]]`])
+    else if (typeof data.latex === 'string' && data.latex.trim() && !/[\r\n]/.test(data.latex) && !data.latex.includes('$$')) embedded.push([element.fileId, `$$${data.latex}$$`])
   }
   const referenced = new Set(embedded.map(([id]) => id))
   const files = Object.fromEntries(Object.entries(scene.files ?? {}).filter(([id]) => !referenced.has(id)))
@@ -191,6 +194,18 @@ export function serializeMarkdownDrawing(scene: RawScene, previous: string | nul
   if (embedded.length) parts.push(`## Embedded Files\n${embedded.map(([id, reference]) => `${id}: ${reference}`).join('\n')}\n`)
   parts.push(`%%\n## Drawing\n\`\`\`${options.compress ? 'compressed-json' : 'json'}\n${options.compress ? compressedBlock(json) : json}\n\`\`\`\n%%\n`)
   return parts.join('\n')
+}
+
+/** The LaTeX of a formula reference (`$$e=mc^2$$`), or null for any other reference. */
+export function embeddedFormula(reference: string): string | null {
+  const formula = /^\$\$([\s\S]*)\$\$$/.exec(reference.trim())
+  return formula && formula[1].trim() ? formula[1] : null
+}
+
+/** The page a PDF reference names (`[[paper.pdf#page=3]]`), or null. */
+export function embeddedPage(reference: string): number | null {
+  const page = /^!?\[\[[^\]|#]+#page=(\d+)(?:\|[^\]]*)?\]\]$/.exec(reference.trim())
+  return page ? Number(page[1]) : null
 }
 
 /** The realm path an Embedded Files reference names (`[[path]]`, `[[path|alias]]`, `![[path]]`), or null for URLs. */

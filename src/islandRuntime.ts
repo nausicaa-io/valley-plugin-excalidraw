@@ -12,6 +12,8 @@ import { installDrawingTools, installTextLinks, type DrawingTools, type ToolsApi
 import { installPresentation, type Presentation, type PresentationApi, type PresentationText } from './presentation'
 import excalidrawCss from '@excalidraw/excalidraw/index.css'
 import { createSceneSerialization, withSource, withStyle, type RawScene } from './sceneSerialization'
+import type { ImportedElement } from './inserts/svgImport'
+import type { NoteStyle } from './inserts/noteImage'
 export type { RawScene } from './sceneSerialization'
 
 // `typeof import(...)` is a pure type query (erased at runtime), so these types
@@ -67,9 +69,19 @@ export interface EditorHandle {
   insertImage?(file: { dataURL: string; mimeType: string }, element: { link?: string; customData?: Record<string, unknown> }, maxSize?: number): Promise<string>
   /** Add an embedded realm file (a live preview card) at the middle of the view and select it. */
   insertEmbeddable?(element: { link: string; width?: number; height?: number; customData?: Record<string, unknown> }): string
+  /** Add pictures in a grid at the middle of the view (each in a frame when `frames` names them), grouped and selected. */
+  insertPictures?(pictures: InsertedPicture[], layout: PictureLayout): string[]
+  /** Give the picture element `id` a new picture and size, keeping its middle where it was. */
+  replacePicture?(id: string, picture: InsertedPicture): void
+  /** Add imported shapes (their positions relative to the import's top left) at the middle of the view as one group. */
+  insertShapes?(shapes: ImportedElement[], size: { width: number; height: number }): string[]
   /** Tear the island down (unmounts its React root). */
   unmount(): void
 }
+
+/** A picture to place: its data, the size it is placed at, and its element's link and custom data. */
+export interface InsertedPicture { file: { dataURL: string; mimeType: string }; width: number; height: number; element: { link?: string | null; customData?: Record<string, unknown> } }
+export interface PictureLayout { columns: number; gap: number; frames?: string[]; lock?: boolean }
 
 export interface RealmSave {
   /** The realm path a file the editor saves as `suggestedName` goes to; null cancels. */
@@ -507,6 +519,69 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       if (disposed || !imp) throw new Error('The drawing is not open.')
       return addCentered({ type: 'embeddable', width: 560, height: 420, ...element })
     },
+    insertPictures(pictures, layout) {
+      if (disposed || !imp) throw new Error('The drawing is not open.')
+      if (!pictures.length) return []
+      const fileIds = pictures.map(() => `insert-${randomId()}`)
+      imp.addFiles(pictures.map((picture, index) => ({ id: fileIds[index], mimeType: picture.file.mimeType, dataURL: picture.file.dataURL, created: Date.now() })) as unknown as Parameters<ImperativeApi['addFiles']>[0])
+      const columns = Math.max(1, Math.min(layout.columns || 1, pictures.length)), gap = Math.max(0, layout.gap), framed = layout.frames?.length === pictures.length
+      const cell = { width: Math.max(...pictures.map((picture) => picture.width)), height: Math.max(...pictures.map((picture) => picture.height)) }
+      const rows = Math.ceil(pictures.length / columns), titleSpace = framed ? 24 : 0
+      const total = { width: columns * cell.width + (columns - 1) * gap, height: rows * (cell.height + titleSpace) + (rows - 1) * gap }
+      const state = imp.getAppState(), zoom = state.zoom.value
+      const left = Math.round(-state.scrollX + state.width / zoom / 2 - total.width / 2), top = Math.round(-state.scrollY + state.height / zoom / 2 - total.height / 2)
+      const group = pictures.length > 1 && !framed ? [randomId()] : []
+      const partials: Record<string, unknown>[] = []
+      pictures.forEach((picture, index) => {
+        const x = left + (index % columns) * (cell.width + gap), y = top + Math.floor(index / columns) * (cell.height + titleSpace + gap) + titleSpace
+        const id = randomId(), frameId = framed ? randomId() : null
+        partials.push({ id, type: 'image', fileId: fileIds[index], status: 'saved', scale: [1, 1], x, y, width: picture.width, height: picture.height, angle: 0, groupIds: group, frameId, locked: !!layout.lock, ...picture.element, link: picture.element.link ?? null })
+        // A frame follows its children in the scene.
+        if (frameId) partials.push({ id: frameId, type: 'frame', name: layout.frames![index], x, y, width: picture.width, height: picture.height, angle: 0, locked: !!layout.lock, strokeColor: '#bbb', backgroundColor: 'transparent' })
+      })
+      const created = restoreElements(partials as unknown as Parameters<typeof restoreElements>[0], null, { repairBindings: true })
+      const ids = created.filter((element) => element.type === 'image').map((element) => element.id)
+      flushSync(() => imp?.updateScene({ elements: [...imp!.getSceneElementsIncludingDeleted(), ...created], appState: { selectedElementIds: layout.lock ? {} : Object.fromEntries(ids.map((id) => [id, true])) }, captureUpdate: CaptureUpdateAction.IMMEDIATELY } as unknown as Parameters<ImperativeApi['updateScene']>[0]))
+      serialization.invalidate()
+      opts.onChange()
+      return ids
+    },
+    replacePicture(id, picture) {
+      if (disposed || !imp) throw new Error('The drawing is not open.')
+      const elements = imp.getSceneElementsIncludingDeleted()
+      const current = elements.find((element) => element.id === id && !element.isDeleted && element.type === 'image') as unknown as Record<string, unknown> | undefined
+      if (!current) throw new Error('The picture is no longer in the drawing.')
+      const fileId = `insert-${randomId()}`
+      imp.addFiles([{ id: fileId, mimeType: picture.file.mimeType, dataURL: picture.file.dataURL, created: Date.now() }] as unknown as Parameters<ImperativeApi['addFiles']>[0])
+      // The new picture keeps the old one's zoom: a formula drawn at 120 % stays at 120 %.
+      const ratio = Number(current.width) / Math.max(1, Number((current.customData as { naturalWidth?: number } | undefined)?.naturalWidth ?? current.width))
+      const width = Math.max(1, Math.round(picture.width * ratio)), height = Math.max(1, Math.round(picture.height * ratio))
+      const middle = { x: Number(current.x) + Number(current.width) / 2, y: Number(current.y) + Number(current.height) / 2 }
+      const [next] = restoreElements([{ ...current, fileId, status: 'saved', width, height, x: Math.round(middle.x - width / 2), y: Math.round(middle.y - height / 2), version: Number(current.version ?? 1) + 1, versionNonce: Math.floor(Math.random() * 2 ** 31), updated: Date.now(), ...picture.element, link: picture.element.link === undefined ? current.link : picture.element.link }] as unknown as Parameters<typeof restoreElements>[0], null, { repairBindings: true })
+      flushSync(() => imp?.updateScene({ elements: elements.map((element) => element.id === id ? next : element), appState: { selectedElementIds: { [id]: true } }, captureUpdate: CaptureUpdateAction.IMMEDIATELY } as unknown as Parameters<ImperativeApi['updateScene']>[0]))
+      serialization.invalidate()
+      opts.onChange()
+    },
+    insertShapes(shapes, size) {
+      if (disposed || !imp) throw new Error('The drawing is not open.')
+      if (!shapes.length) return []
+      const state = imp.getAppState(), zoom = state.zoom.value
+      const left = Math.round(-state.scrollX + state.width / zoom / 2 - size.width / 2), top = Math.round(-state.scrollY + state.height / zoom / 2 - size.height / 2)
+      const group = shapes.length > 1 ? [randomId()] : []
+      const created = restoreElements(shapes.map((shape) => {
+        const { text, fontSize, fontFamily, points, roundness, ...rest } = shape
+        return {
+          ...rest, id: randomId(), x: left + shape.x, y: top + shape.y, angle: 0, groupIds: group, fillStyle: 'solid', roughness: 0, strokeStyle: 'solid',
+          roundness: roundness ?? null,
+          ...(points ? { points, lastCommittedPoint: null, startBinding: null, endBinding: null, startArrowhead: null, endArrowhead: null } : {}),
+          ...(text !== undefined ? { text, originalText: text, fontSize, fontFamily, textAlign: 'left', verticalAlign: 'top', containerId: null, autoResize: true, lineHeight: 1.25 } : {})
+        }
+      }) as unknown as Parameters<typeof restoreElements>[0], null, { repairBindings: true })
+      flushSync(() => imp?.updateScene({ elements: [...imp!.getSceneElementsIncludingDeleted(), ...created], appState: { selectedElementIds: Object.fromEntries(created.map((element) => [element.id, true])), ...(group.length ? { selectedGroupIds: { [group[0]]: true } } : {}) }, captureUpdate: CaptureUpdateAction.IMMEDIATELY } as unknown as Parameters<ImperativeApi['updateScene']>[0]))
+      serialization.invalidate()
+      opts.onChange()
+      return created.map((element) => element.id)
+    },
     unmount(): void {
       if (disposed) return
       disposed = true
@@ -581,4 +656,34 @@ export async function renderExportImage(scene: RawScene, options: ExportOptions)
   return renderExport(await loadLib() as unknown as ExportLib, scene, options)
 }
 
-Object.assign(window, { valleyExcalidrawIsland: { configureAssets, mountEditor, renderPreviewSvg, renderExportImage, decodeDrawingSvg, encodeDrawingSvg, ensureExcalidrawStyles, disposeExcalidrawStyles } })
+/** A LaTeX formula as an SVG picture (KaTeX, offline); throws with KaTeX's message for a formula it cannot read. */
+export async function renderLatexImage(tex: string, preamble: string): Promise<{ svg: string; width: number; height: number }> {
+  const { renderLatexSvg } = await import('./inserts/latex')
+  return renderLatexSvg(tex, preamble, assetBase, document)
+}
+
+/** A Markdown note as an SVG picture; `image` reads an embedded realm image as a data URL. */
+export async function renderNoteImage(content: string, style: NoteStyle, image: (path: string) => Promise<string | null>): Promise<{ svg: string; width: number; height: number; clipped: boolean }> {
+  const { renderNoteSvg } = await import('./inserts/noteImage')
+  return renderNoteSvg(content, style, document, image)
+}
+
+/** Page count of a PDF (PDF.js, offline). */
+export async function countPdfPages(bytes: Uint8Array): Promise<number> {
+  const { pdfPageCount } = await import('./inserts/pdfPages')
+  return pdfPageCount(bytes, assetBase, document)
+}
+
+/** PDF pages as PNG pictures (PDF.js, offline). */
+export async function renderPdfPageImages(bytes: Uint8Array, pages: number[], scale: number): Promise<{ page: number; dataURL: string; width: number; height: number }[]> {
+  const { renderPdfPages } = await import('./inserts/pdfPages')
+  return renderPdfPages(bytes, pages, scale, assetBase, document)
+}
+
+/** An SVG file's shapes as drawing elements. */
+export async function importSvgShapes(content: string): Promise<{ elements: ImportedElement[]; width: number; height: number; skipped: number }> {
+  const { importSvg } = await import('./inserts/svgImport')
+  return importSvg(content, document)
+}
+
+Object.assign(window, { valleyExcalidrawIsland: { configureAssets, mountEditor, renderPreviewSvg, renderExportImage, decodeDrawingSvg, encodeDrawingSvg, ensureExcalidrawStyles, disposeExcalidrawStyles, renderLatexImage, renderNoteImage, countPdfPages, renderPdfPageImages, importSvgShapes } })

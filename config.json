@@ -59,6 +59,14 @@
       "icon": "palette",
       "description": "How drawings look in the editor, embeds and previews.",
       "descriptionKey": "settings.section.appearance.description"
+    },
+    {
+      "id": "inserts",
+      "label": "Inserts",
+      "labelKey": "settings.section.inserts",
+      "icon": "image-plus",
+      "description": "Formulas, notes and PDF pages placed in drawings as pictures.",
+      "descriptionKey": "settings.section.inserts.description"
     }
   ],
   "settingsSchema": {
@@ -272,6 +280,174 @@
             "labelKey": "settings.theme.dark"
           }
         ]
+      },
+      {
+        "key": "latexPreamble",
+        "label": "LaTeX preamble",
+        "labelKey": "settings.latexPreamble",
+        "type": "text",
+        "section": "inserts",
+        "default": "",
+        "description": "A realm file of macro definitions (\\newcommand, \\def) every formula can use. Empty: none.",
+        "descriptionKey": "settings.latexPreamble.description"
+      },
+      {
+        "key": "noteWidth",
+        "label": "Note picture width",
+        "labelKey": "settings.noteWidth",
+        "type": "number",
+        "section": "inserts",
+        "default": 500,
+        "description": "Width of a note inserted as a picture, in pixels.",
+        "descriptionKey": "settings.noteWidth.description",
+        "min": 100,
+        "max": 3000
+      },
+      {
+        "key": "noteMaxHeight",
+        "label": "Note picture height",
+        "labelKey": "settings.noteMaxHeight",
+        "type": "number",
+        "section": "inserts",
+        "default": 800,
+        "description": "Longer notes are cut off at this height, in pixels.",
+        "descriptionKey": "settings.noteMaxHeight.description",
+        "min": 50,
+        "max": 10000
+      },
+      {
+        "key": "noteFont",
+        "label": "Note font",
+        "labelKey": "settings.noteFont",
+        "type": "text",
+        "section": "inserts",
+        "default": "",
+        "description": "CSS font family of note pictures. Empty: the system font.",
+        "descriptionKey": "settings.noteFont.description"
+      },
+      {
+        "key": "noteFontSize",
+        "label": "Note font size",
+        "labelKey": "settings.noteFontSize",
+        "type": "number",
+        "section": "inserts",
+        "default": 16,
+        "description": "Text size of note pictures, in pixels.",
+        "descriptionKey": "settings.noteFontSize.description",
+        "min": 6,
+        "max": 72
+      },
+      {
+        "key": "noteColor",
+        "label": "Note text colour",
+        "labelKey": "settings.noteColor",
+        "type": "text",
+        "section": "inserts",
+        "default": "",
+        "description": "CSS colour of the text in note pictures. Empty: near black.",
+        "descriptionKey": "settings.noteColor.description"
+      },
+      {
+        "key": "noteBackground",
+        "label": "Note background",
+        "labelKey": "settings.noteBackground",
+        "type": "text",
+        "section": "inserts",
+        "default": "",
+        "description": "CSS colour behind note pictures. Empty: transparent.",
+        "descriptionKey": "settings.noteBackground.description"
+      },
+      {
+        "key": "noteBorder",
+        "label": "Note border",
+        "labelKey": "settings.noteBorder",
+        "type": "text",
+        "section": "inserts",
+        "default": "",
+        "description": "CSS colour of a rounded border around note pictures. Empty: no border.",
+        "descriptionKey": "settings.noteBorder.description"
+      },
+      {
+        "key": "noteCss",
+        "label": "Note CSS file",
+        "labelKey": "settings.noteCss",
+        "type": "text",
+        "section": "inserts",
+        "default": "",
+        "description": "A realm CSS file applied to note pictures (selectors start with .vnp). Empty: none.",
+        "descriptionKey": "settings.noteCss.description"
+      },
+      {
+        "key": "pdfScale",
+        "label": "PDF page sharpness",
+        "labelKey": "settings.pdfScale",
+        "type": "segmented",
+        "section": "inserts",
+        "default": "2",
+        "description": "Pixel scale PDF pages are drawn at. Higher is sharper and larger.",
+        "descriptionKey": "settings.pdfScale.description",
+        "options": [
+          {
+            "value": "1",
+            "label": "1×"
+          },
+          {
+            "value": "2",
+            "label": "2×"
+          },
+          {
+            "value": "3",
+            "label": "3×"
+          },
+          {
+            "value": "4",
+            "label": "4×"
+          }
+        ]
+      },
+      {
+        "key": "pdfColumns",
+        "label": "PDF pages per row",
+        "labelKey": "settings.pdfColumns",
+        "type": "number",
+        "section": "inserts",
+        "default": 3,
+        "description": "How many PDF pages are placed side by side.",
+        "descriptionKey": "settings.pdfColumns.description",
+        "min": 1,
+        "max": 20
+      },
+      {
+        "key": "pdfGap",
+        "label": "Space between PDF pages",
+        "labelKey": "settings.pdfGap",
+        "type": "number",
+        "section": "inserts",
+        "default": 20,
+        "description": "Gap between placed PDF pages, in pixels.",
+        "descriptionKey": "settings.pdfGap.description",
+        "min": 0,
+        "max": 500
+      },
+      {
+        "key": "pdfFrames",
+        "label": "Frame each PDF page",
+        "labelKey": "settings.pdfFrames",
+        "type": "boolean",
+        "section": "inserts",
+        "default": true,
+        "description": "Put every page in a frame named after its page, ready for presenting.",
+        "descriptionKey": "settings.pdfFrames.description"
+      },
+      {
+        "key": "pdfLock",
+        "label": "Lock PDF pages",
+        "labelKey": "settings.pdfLock",
+        "type": "boolean",
+        "section": "inserts",
+        "default": false,
+        "description": "Lock placed pages so drawing on top of them does not move them.",
+        "descriptionKey": "settings.pdfLock.description"
       }
     ]
   },

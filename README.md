@@ -104,6 +104,18 @@ Drawings are part of the realm's link graph. Element links and the `[[links]]` i
 - In Markdown drawings (`.excalidraw.md`) inserted pictures are stored as references under `## Embedded Files` (`id: [[Pictures/Map.png]]`), not as copies, so the file stays small and other tools that read the format find the same images.
 - From the CLI both commands take `path` and return it with the drawing it went into: `valley run command:plugin:excalidraw:insert-picture --input-json '{"path":"Pictures/Map.png"}'`. Without `path` the picker opens. The drawing's own undo takes an insertion back.
 
+### Formulas, code, notes, PDF pages and SVG files
+
+All of these render offline inside the plugin; none of them needs the network.
+
+- **Excalidraw: Insert LaTeX formula** opens a form with `e=mc^2`, a live preview and the parse error of a formula that cannot be drawn; Cmd/Ctrl+Enter inserts it. The formula becomes a picture drawn by the bundled KaTeX in the drawing's text colour. **Excalidraw: Edit formula or code block** edits the selected formula (or code block) in place: the picture keeps its position and zoom. A realm file named in *LaTeX preamble* holds macros (`\newcommand`, `\def`) every formula can use.
+- **Excalidraw: Insert code block as image** opens a form filled from a fenced code block on the clipboard (` ```python … ``` `), with its language. The code becomes a highlighted, light code card (JavaScript, TypeScript, Python, Rust, Go, Java, C, C++, C#, Swift, Kotlin, SQL, shell, CSS, JSON, YAML, HTML; anything else stays plain). Code and language stay on the picture, so it can be edited again.
+- **Excalidraw: Insert note as image** picks a Markdown note and places it rendered (headings, lists, tasks, tables, code, quotes, `==highlights==`, embedded realm images) as a picture that links to the note and follows it: an edited note shows its new text the next time the drawing opens, the picture keeping its width. Frontmatter and `%% comments %%` are left out; links show as text; web images show their name, since a picture holds no network content. Width, height limit, font, size, colours, border and a CSS file (selectors start with `.vnp`) are settings.
+- **Excalidraw: Insert PDF pages as images** picks a PDF and asks which pages (`1-3, 5`, `8-`; empty: all), how many per row, how sharp (1×–4×), whether to frame each page (frames named `Paper – page 2`, ready for presenting) and whether to lock them. Each page is a picture at its size in points that links to `[[Paper.pdf#page=2]]` and follows the PDF. Pages are drawn by the bundled PDF.js; fonts a PDF does not embed use the system's fonts.
+- **Excalidraw: Import SVG as editable elements** turns a plain SVG file (not a drawing saved as SVG) into one group of Excalidraw shapes: rectangles and ellipses stay rectangles and ellipses, paths, lines, polylines and polygons become lines (closed ones filled), text becomes text, with their colours, stroke widths and opacity, transforms and `<use>` applied. Scripts, foreign content and embedded images are skipped, and the command reports how many.
+- In Markdown drawings (`.excalidraw.md`) a one-line formula is stored as its LaTeX (`id: $$e=mc^2$$`) and a PDF page as `id: [[Docs/Paper.pdf#page=2]]` under `## Embedded Files`, both drawn again on open; code pictures and multi-line formulas keep their picture in the drawing data. Excalidraw files (`.excalidraw`) keep every picture with its source in `customData`.
+- From the CLI every command takes its input directly and opens no form: `{"tex": "…"}`, `{"code": "…", "language": "ts"}`, `{"path": "Notes/Plan.md"}`, `{"path": "Docs/Paper.pdf", "pages": "1-3", "columns": 3, "scale": 2, "frames": true, "lock": false}` (missing options come from the settings), `{"path": "Icons/logo.svg"}`, and `edit-picture` `{"id": "…", "tex": "…"}` or `{"code": "…"}`.
+
 ### Searching, presenting and full screen
 
 - **Excalidraw: Search in drawing…** lists every text, frame name and link in the open drawing, with the frame each sits in; type to narrow it and pick one to select it and bring it into view. From the CLI `query` finds every element that contains all its words (any case) and selects them all: `valley run excalidraw:find --input-json '{"query":"budget"}'` returns the matching element ids.
@@ -160,6 +172,21 @@ Settings → Excalidraw → Appearance:
 | --- | --- | --- |
 | Drawing theme | Follow the app | Follow the app, Light or Dark: the theme of the drawing editor, drawings embedded in notes (`![[…]]`) and `excalidraw` code-block previews alike, switched live when the setting or the app's theme changes; an embed or preview in a theme other than the app's sits on a card of that theme so it stays legible. Saved drawings do not change; Shift+Alt+D still switches the open editor until the next change |
 
+Settings → Excalidraw → Inserts:
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| LaTeX preamble | empty | realm file of macro definitions for every formula |
+| Note picture width | 500 | width of a note picture, in pixels |
+| Note picture height | 800 | longer notes are cut off at this height |
+| Note font, font size | system font, 16 | CSS font family and text size of note pictures |
+| Note text colour, background, border | near black, transparent, none | CSS colours of note pictures; a border is drawn rounded |
+| Note CSS file | empty | realm CSS file applied to note pictures (selectors start with `.vnp`) |
+| PDF page sharpness | 2× | pixel scale PDF pages are drawn at |
+| PDF pages per row, space between | 3, 20 | grid of placed PDF pages |
+| Frame each PDF page | on | a frame named after each page |
+| Lock PDF pages | off | placed pages do not move while drawing on them |
+
 ## Mounted drawing commands
 
 `excalidraw:view-inspect` exposes an explicit mounted view identity and separate scene, view, control, form, library, disk, and draft revisions. Mutations require the observations for their exact target. Native actions, selection geometry, tools, library controls, Mermaid drafts, publication, links, and recovery retain the library's existing history and format handlers. Command-bus Undo does not add a second scene history.
@@ -174,7 +201,8 @@ The owning build applies a hash-checked additive bridge to Excalidraw 0.18.1 and
 - `locales/`: English, German, Spanish, French, and Simplified Chinese catalogs.
 - `tests/`: package-owned checks using the portable SDK testkit.
 - `runtime/`: compiled installation artifact, including the package’s locale catalogs. The drawing editor ships as `runtime/assets/island.js` plus code-split `runtime/assets/chunks/`: a drawing loads only the editor code it uses, and diagram, math and font chunks load when a drawing first needs them.
-- `vendor/`: pinned SDK, testkit, and build-tool archives for independent development.
+- `vendor/`: pinned SDK, testkit, and build-tool archives for independent development, and PDF.js 6.2.108 (`vendor/pdfjs/`, Apache-2.0, with its licence), which the build copies to `runtime/assets/pdfjs/`.
+- Third-party code shipped in `runtime/`: Excalidraw (MIT), KaTeX 0.16.47 (MIT; its fonts as `runtime/assets/katex/*.woff2.js`, licence beside them), marked 16.4.2 (MIT, licence in `runtime/assets/marked/`), PDF.js 6.2.108 (Apache-2.0, licence in `runtime/assets/pdfjs/`), lz-string (MIT).
 
 The package’s `manifest.name` and `manifest.description` catalog entries translate its identity, including while disabled. Missing translations fall back to this package’s English catalog. A plugin never falls back to Valley’s catalog or another plugin’s catalog.
 
