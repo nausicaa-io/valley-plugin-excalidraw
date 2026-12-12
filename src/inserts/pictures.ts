@@ -74,6 +74,21 @@ export async function notePicture(api: ValleyPluginApi, path: string, owner = do
   return { mimeType: 'image/svg+xml', dataURL: svgPictureUrl(svg), width, height }
 }
 
+// A PDF comes over in chunks: the backend's sandbox cannot hold a large file as one string.
+async function readDocument(api: ValleyPluginApi, path: string): Promise<Uint8Array> {
+  const parts: Uint8Array[] = []
+  let offset = 0
+  for (;;) {
+    const chunk = await api.backend.call<{ base64: string; nextOffset: number; done: boolean }>('realm.readDocumentChunk', { path, offset })
+    parts.push(Uint8Array.from(atob(chunk.base64), (char) => char.charCodeAt(0)))
+    if (chunk.done || chunk.nextOffset <= offset) break
+    offset = chunk.nextOffset
+  }
+  const bytes = new Uint8Array(parts.reduce((size, part) => size + part.length, 0))
+  parts.reduce((at, part) => { bytes.set(part, at); return at + part.length }, 0)
+  return bytes
+}
+
 // The bytes of a PDF stay read for a moment, so placing or refreshing many of its pages reads it once.
 const pdfReads = new Map<string, { at: number; bytes: Promise<Uint8Array> }>()
 async function pdfBytes(api: ValleyPluginApi, path: string): Promise<Uint8Array> {
@@ -81,7 +96,7 @@ async function pdfBytes(api: ValleyPluginApi, path: string): Promise<Uint8Array>
   for (const [key, read] of pdfReads) if (now - read.at > 10_000) pdfReads.delete(key)
   let read = pdfReads.get(path)
   if (!read) {
-    read = { at: now, bytes: api.backend.call<{ dataURL: string }>('realm.readDocumentDataUrl', { path }).then(({ dataURL }) => Uint8Array.from(atob(dataURL.slice(dataURL.indexOf(',') + 1)), (char) => char.charCodeAt(0))) }
+    read = { at: now, bytes: readDocument(api, path) }
     pdfReads.set(path, read)
     read.bytes.catch(() => pdfReads.delete(path))
   }

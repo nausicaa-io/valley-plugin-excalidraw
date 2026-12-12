@@ -3,7 +3,7 @@ import { compressToBase64 } from 'lz-string'
 import type { PluginBackendApi, ValleyPluginApi } from '@valley/plugin-sdk'
 import { EMPTY_MARKDOWN_DRAWING, embeddedFileTarget, frontmatterKeyProblem, frontmatterProperties, isMarkdownDrawingPath, parseMarkdownDrawing, serializeMarkdownDrawing, setFrontmatterProperty } from '../src/markdownDrawing'
 import { isDrawingPath, readScene, realmFileImage, realmFileOf, svgDataUrl, writeScene } from '../src/formats'
-import { DOCUMENT_MIME_TYPES, ensureRealmFolder, readRealmDataUrl, registerRealmFiles, writeRealmBase64 } from '../src/backend/realmFiles'
+import { DOCUMENT_MIME_TYPES, ensureRealmFolder, readRealmChunk, readRealmDataUrl, registerRealmFiles, writeRealmBase64 } from '../src/backend/realmFiles'
 import { drawingSettings } from '../src/settings'
 import type { RawScene } from '../src/sceneSerialization'
 
@@ -192,6 +192,45 @@ describe('backend realm image access', () => {
     expect((await readRealmDataUrl(api, 'Assets/a.JPG')).dataURL).toBe('data:image/jpeg;base64,AQID')
   })
 
+  it('joins a large PDF without decoding it again, also when the host returns chunks that end mid group', async () => {
+    const bytes = new Uint8Array(1024 * 1024 * 3 + 2).map((_, index) => (index * 7) % 256)
+    const { api } = storage({ 'Docs/press.pdf': bytes })
+    const reads = (api.storage.readBytes as unknown as ReturnType<typeof vi.fn>)
+    const original = reads.getMockImplementation()!
+    reads.mockImplementation((location: unknown, options: { offset: number; maxBytes: number }) => original(location, { ...options, maxBytes: Math.min(options.maxBytes, 1000 * 1000) }))
+    const atob = vi.spyOn(globalThis, 'atob')
+    const btoa = vi.spyOn(globalThis, 'btoa')
+    const pdf = await readRealmDataUrl(api, 'Docs/press.pdf', DOCUMENT_MIME_TYPES)
+    expect(pdf.size).toBe(bytes.length)
+    expect(Buffer.from(pdf.dataURL.split(',')[1], 'base64').equals(Buffer.from(bytes))).toBe(true)
+    expect(atob).not.toHaveBeenCalled()
+    expect(btoa).not.toHaveBeenCalled()
+    atob.mockRestore(); btoa.mockRestore()
+  })
+
+  it('reads a PDF one chunk per call in whole base64 groups, and refuses other files, bad offsets and files past 32 MB', async () => {
+    const bytes = new Uint8Array(1024 * 1024 + 7).map((_, index) => (index * 13) % 256)
+    const { api } = storage({ 'Docs/press.pdf': bytes, 'Docs/a.png': new Uint8Array([1]) })
+    const parts: Buffer[] = []
+    let offset = 0
+    let calls = 0
+    for (;;) {
+      const chunk = await readRealmChunk(api, 'Docs/press.pdf', offset)
+      calls++
+      expect(chunk.mimeType).toBe('application/pdf')
+      if (!chunk.done) expect(chunk.base64.endsWith('=')).toBe(false)
+      parts.push(Buffer.from(chunk.base64, 'base64'))
+      if (chunk.done) break
+      offset = chunk.nextOffset
+    }
+    expect(calls).toBe(2)
+    expect(Buffer.concat(parts).equals(Buffer.from(bytes))).toBe(true)
+    await expect(readRealmChunk(api, 'Docs/a.png', 0)).rejects.toThrow('Only PDF files')
+    await expect(readRealmChunk(api, 'Docs/press.pdf', -1)).rejects.toThrow('byte offset')
+    await expect(readRealmChunk(api, 'Docs/press.pdf', 33 * 1024 * 1024)).rejects.toThrow('larger than 32 MB')
+    await expect(readRealmChunk(api, '../press.pdf', 0)).rejects.toThrow('realm-relative')
+  })
+
   it('refuses paths outside the realm, configuration files and non-images', async () => {
     const { api } = storage({})
     for (const path of ['../x.png', '/etc/x.png', '.valley/x.png', 'a//b.png', '', 3]) await expect(readRealmDataUrl(api, path)).rejects.toThrow('realm-relative')
@@ -216,7 +255,7 @@ describe('backend realm image access', () => {
     expect(written['Sketches/2026/']).toBe('dir')
     await expect(ensureRealmFolder(api, '.valley/plugins')).rejects.toThrow('realm-relative')
     const off = registerRealmFiles(api)
-    expect((api.rpc.handle as ReturnType<typeof vi.fn>).mock.calls.map(([method]) => method)).toEqual(['realm.ensureFolder', 'realm.readDataUrl', 'realm.readDocumentDataUrl', 'realm.writeBase64'])
+    expect((api.rpc.handle as ReturnType<typeof vi.fn>).mock.calls.map(([method]) => method)).toEqual(['realm.ensureFolder', 'realm.readDataUrl', 'realm.readDocumentChunk', 'realm.writeBase64'])
     off()
   })
 })
