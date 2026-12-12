@@ -199,7 +199,7 @@ function setup(files: Record<string, string>, options: { settings?: Record<strin
   const api = mock.api as ValleyPluginApi
   const entries = Object.keys(files).map((relPath, index) => ({ relPath, mtimeMs: index }))
   Object.assign(api.index, { observe: vi.fn(async () => ({ read: async () => ({ status: 'ready', version: null, count: entries.length, reset: false, missing: [], next: null, entries }), dispose: async () => {} })) })
-  const call = vi.fn(async (method: string, payload: { path: string }) => method === 'realm.readDocumentChunk' ? { base64: 'JVBERg==', nextOffset: 4, done: true } : { mimeType: 'image/png', dataURL: `data:image/png;base64,${payload.path}` })
+  const call = vi.fn(async (method: string, payload: { path: string; kind?: string }) => method === 'realm.readFileChunk' && payload.kind === 'document' ? { mimeType: 'application/pdf', base64: 'JVBERg==', nextOffset: 4, done: true } : method === 'realm.readFileChunk' ? { mimeType: 'image/png', base64: payload.path, nextOffset: 1, done: true } : { mimeType: 'image/png', dataURL: `data:image/png;base64,${payload.path}` })
   Object.assign(api.backend, { call })
   Object.assign(api.ui, { readClipboardText: vi.fn(async () => 'Look:\n```py\nprint("hi")\n```') })
   initRuntime(api)
@@ -300,7 +300,7 @@ describe('insert commands', () => {
   it('places chosen PDF pages in a grid, framed and named, each linking to its page', async () => {
     const { mock, call, insertPictures, off } = setup({ 'Docs/Paper.pdf': '%PDF' }, { settings: { pdfGap: 30 } })
     expect(await mock.api.commands.execute('excalidraw:insert-pdf-pages', { path: 'Docs/Paper.pdf', pages: '2-3', columns: 2, lock: true })).toMatchObject({ ok: true, value: { pages: [2, 3] } })
-    expect(call).toHaveBeenCalledWith('realm.readDocumentChunk', { path: 'Docs/Paper.pdf', offset: 0 })
+    expect(call).toHaveBeenCalledWith('realm.readFileChunk', { path: 'Docs/Paper.pdf', offset: 0, kind: 'document' })
     const [[pictures, layout]] = insertPictures.mock.calls as unknown as [[{ element: { link: string; customData: Record<string, unknown> } }[], Record<string, unknown>]]
     expect(pictures.map((picture) => picture.element.link)).toEqual(['[[Docs/Paper.pdf#page=2]]', '[[Docs/Paper.pdf#page=3]]'])
     expect(pictures[1].element.customData).toMatchObject({ realmFile: 'Docs/Paper.pdf', pdfPage: 3 })

@@ -3,7 +3,8 @@ import { compressToBase64 } from 'lz-string'
 import type { PluginBackendApi, ValleyPluginApi } from '@valley/plugin-sdk'
 import { EMPTY_MARKDOWN_DRAWING, embeddedFileTarget, frontmatterKeyProblem, frontmatterProperties, isMarkdownDrawingPath, parseMarkdownDrawing, serializeMarkdownDrawing, setFrontmatterProperty } from '../src/markdownDrawing'
 import { isDrawingPath, readScene, realmFileImage, realmFileOf, svgDataUrl, writeScene } from '../src/formats'
-import { DOCUMENT_MIME_TYPES, ensureRealmFolder, readRealmChunk, readRealmDataUrl, registerRealmFiles, writeRealmBase64 } from '../src/backend/realmFiles'
+import { DOCUMENT_MIME_TYPES, REALM_FILE_LIMIT, ensureRealmFolder, readRealmChunk, registerRealmFiles, writeRealmBase64 } from '../src/backend/realmFiles'
+import { readRealmImage } from '../src/inserts/pictures'
 import { drawingSettings } from '../src/settings'
 import type { RawScene } from '../src/sceneSerialization'
 
@@ -123,13 +124,13 @@ describe('Markdown drawings through the plugin formats', () => {
 
   it('loads listed realm images through the backend and keeps a placeholder for missing ones', async () => {
     const call = vi.fn(async (_method: string, payload: { path: string }) => {
-      if (payload.path === 'Assets/photo.png') return { mimeType: 'image/png', dataURL: pixel, size: 8 }
+      if (payload.path === 'Assets/photo.png') return { mimeType: 'image/png', base64: pixel.split(',')[1], nextOffset: 8, done: true }
       throw new Error('missing')
     })
     const content = foreignDrawing([image('i1', 'f1'), image('i2', 'f2')], { embedded: '## Embedded Files\nf1: [[photo]]\nf2: [[gone.png]]\n\n' })
     const read = await readScene('Plan.excalidraw.md', content, document, sessionApi(call))
-    expect(call).toHaveBeenCalledWith('realm.readDataUrl', { path: 'Assets/photo.png' })
-    expect(call).toHaveBeenCalledWith('realm.readDataUrl', { path: 'gone.png' })
+    expect(call).toHaveBeenCalledWith('realm.readFileChunk', { path: 'Assets/photo.png', offset: 0, kind: 'image' })
+    expect(call).toHaveBeenCalledWith('realm.readFileChunk', { path: 'gone.png', offset: 0, kind: 'image' })
     expect(read.files).toEqual({ f1: { id: 'f1', mimeType: 'image/png', dataURL: pixel, created: 0 } })
   })
 
@@ -182,31 +183,54 @@ describe('backend realm image access', () => {
     return { api: api as unknown as PluginBackendApi, written }
   }
 
+  // The frame's side: backend calls go to the handlers the backend registered.
+  function frame(api: PluginBackendApi) {
+    const handlers = new Map<string, (payload: unknown) => unknown>()
+    ;(api.rpc.handle as unknown as ReturnType<typeof vi.fn>).mockImplementation((method: string, handler: (payload: unknown) => unknown) => { handlers.set(method, handler); return () => {} })
+    registerRealmFiles(api)
+    const call = vi.fn(async (method: string, payload: unknown) => handlers.get(method)!(payload))
+    return { sessionApi: { backend: { call } } as unknown as ValleyPluginApi, call }
+  }
+
   it('reads an image in chunks as a data URL, also when chunks end mid base64 group', async () => {
     const bytes = new Uint8Array(1024 * 1024 * 2 + 5).map((_, index) => index % 251)
     const { api } = storage({ 'Assets/big.png': bytes, 'Assets/a.JPG': new Uint8Array([1, 2, 3]) })
-    const big = await readRealmDataUrl(api, 'Assets/big.png')
+    const { sessionApi } = frame(api)
+    const big = await readRealmImage(sessionApi, 'Assets/big.png')
     expect(big.mimeType).toBe('image/png')
-    expect(big.size).toBe(bytes.length)
     expect(Buffer.from(big.dataURL.split(',')[1], 'base64').equals(Buffer.from(bytes))).toBe(true)
-    expect((await readRealmDataUrl(api, 'Assets/a.JPG')).dataURL).toBe('data:image/jpeg;base64,AQID')
+    expect((await readRealmImage(sessionApi, 'Assets/a.JPG')).dataURL).toBe('data:image/jpeg;base64,AQID')
   })
 
-  it('joins a large PDF without decoding it again, also when the host returns chunks that end mid group', async () => {
+  it('joins a large image without decoding it again, also when the host returns chunks that end mid group', async () => {
     const bytes = new Uint8Array(1024 * 1024 * 3 + 2).map((_, index) => (index * 7) % 256)
-    const { api } = storage({ 'Docs/press.pdf': bytes })
+    const { api } = storage({ 'Assets/press.webp': bytes })
     const reads = (api.storage.readBytes as unknown as ReturnType<typeof vi.fn>)
     const original = reads.getMockImplementation()!
     reads.mockImplementation((location: unknown, options: { offset: number; maxBytes: number }) => original(location, { ...options, maxBytes: Math.min(options.maxBytes, 1000 * 1000) }))
+    const { sessionApi } = frame(api)
     const atob = vi.spyOn(globalThis, 'atob')
     const btoa = vi.spyOn(globalThis, 'btoa')
-    const pdf = await readRealmDataUrl(api, 'Docs/press.pdf', DOCUMENT_MIME_TYPES)
-    expect(pdf.size).toBe(bytes.length)
-    expect(Buffer.from(pdf.dataURL.split(',')[1], 'base64').equals(Buffer.from(bytes))).toBe(true)
+    const image = await readRealmImage(sessionApi, 'Assets/press.webp')
+    expect(Buffer.from(image.dataURL.split(',')[1], 'base64').equals(Buffer.from(bytes))).toBe(true)
     expect(atob).not.toHaveBeenCalled()
     expect(btoa).not.toHaveBeenCalled()
     atob.mockRestore(); btoa.mockRestore()
   })
+
+  it('reads an image just under 32 MB whole, one bounded chunk per backend call, and refuses one past the limit', async () => {
+    const near = new Uint8Array(REALM_FILE_LIMIT - 1).map((_, index) => (index * 31) % 256)
+    const { api } = storage({ 'Assets/near.png': near, 'Assets/over.png': new Uint8Array(REALM_FILE_LIMIT + 4) })
+    const { sessionApi, call } = frame(api)
+    const image = await readRealmImage(sessionApi, 'Assets/near.png')
+    const base64 = image.dataURL.slice('data:image/png;base64,'.length)
+    expect(base64.length).toBe(Math.ceil(near.length / 3) * 4)
+    expect(Buffer.from(base64, 'base64').equals(Buffer.from(near))).toBe(true)
+    const results = await Promise.all(call.mock.results.map((result) => result.value as Promise<{ base64: string }>))
+    expect(results.length).toBeGreaterThan(40)
+    expect(Math.max(...results.map((result) => result.base64.length))).toBeLessThanOrEqual(1024 * 1024)
+    await expect(readRealmImage(sessionApi, 'Assets/over.png')).rejects.toThrow('larger than 32 MB')
+  }, 60_000)
 
   it('reads a PDF one chunk per call in whole base64 groups, and refuses other files, bad offsets and files past 32 MB', async () => {
     const bytes = new Uint8Array(1024 * 1024 + 7).map((_, index) => (index * 13) % 256)
@@ -215,7 +239,7 @@ describe('backend realm image access', () => {
     let offset = 0
     let calls = 0
     for (;;) {
-      const chunk = await readRealmChunk(api, 'Docs/press.pdf', offset)
+      const chunk = await readRealmChunk(api, 'Docs/press.pdf', offset, DOCUMENT_MIME_TYPES)
       calls++
       expect(chunk.mimeType).toBe('application/pdf')
       if (!chunk.done) expect(chunk.base64.endsWith('=')).toBe(false)
@@ -225,26 +249,30 @@ describe('backend realm image access', () => {
     }
     expect(calls).toBe(2)
     expect(Buffer.concat(parts).equals(Buffer.from(bytes))).toBe(true)
-    await expect(readRealmChunk(api, 'Docs/a.png', 0)).rejects.toThrow('Only PDF files')
-    await expect(readRealmChunk(api, 'Docs/press.pdf', -1)).rejects.toThrow('byte offset')
-    await expect(readRealmChunk(api, 'Docs/press.pdf', 33 * 1024 * 1024)).rejects.toThrow('larger than 32 MB')
-    await expect(readRealmChunk(api, '../press.pdf', 0)).rejects.toThrow('realm-relative')
+    await expect(readRealmChunk(api, 'Docs/a.png', 0, DOCUMENT_MIME_TYPES)).rejects.toThrow('Only PDF files')
+    await expect(readRealmChunk(api, 'Docs/press.pdf', -1, DOCUMENT_MIME_TYPES)).rejects.toThrow('byte offset')
+    await expect(readRealmChunk(api, 'Docs/press.pdf', 33 * 1024 * 1024, DOCUMENT_MIME_TYPES)).rejects.toThrow('larger than 32 MB')
+    await expect(readRealmChunk(api, '../press.pdf', 0, DOCUMENT_MIME_TYPES)).rejects.toThrow('realm-relative')
   })
 
   it('refuses paths outside the realm, configuration files and non-images', async () => {
     const { api } = storage({})
-    for (const path of ['../x.png', '/etc/x.png', '.valley/x.png', 'a//b.png', '', 3]) await expect(readRealmDataUrl(api, path)).rejects.toThrow('realm-relative')
-    await expect(readRealmDataUrl(api, 'Notes/a.md')).rejects.toThrow('Only image files')
+    for (const path of ['../x.png', '/etc/x.png', '.valley/x.png', 'a//b.png', '', 3]) await expect(readRealmChunk(api, path, 0)).rejects.toThrow('realm-relative')
+    await expect(readRealmChunk(api, 'Notes/a.md', 0)).rejects.toThrow('Only image files')
     await expect(writeRealmBase64(api, '../out.png', 'AAAA')).rejects.toThrow('realm-relative')
     await expect(writeRealmBase64(api, 'out.png', 'not base64!')).rejects.toThrow('base64')
   })
 
   it('reads a PDF as a document but never as a picture, and nothing else as a document', async () => {
     const { api } = storage({ 'Docs/Paper.PDF': new Uint8Array([37, 80, 68, 70]), 'Assets/a.png': new Uint8Array([1]) })
-    expect((await readRealmDataUrl(api, 'Docs/Paper.PDF', DOCUMENT_MIME_TYPES)).dataURL).toBe('data:application/pdf;base64,JVBERg==')
-    await expect(readRealmDataUrl(api, 'Docs/Paper.PDF')).rejects.toThrow('Only image files')
-    await expect(readRealmDataUrl(api, 'Assets/a.png', DOCUMENT_MIME_TYPES)).rejects.toThrow('Only PDF files')
-    await expect(readRealmDataUrl(api, '../Paper.pdf', DOCUMENT_MIME_TYPES)).rejects.toThrow('realm-relative')
+    expect(await readRealmChunk(api, 'Docs/Paper.PDF', 0, DOCUMENT_MIME_TYPES)).toEqual({ mimeType: 'application/pdf', base64: 'JVBERg==', nextOffset: 4, done: true })
+    await expect(readRealmChunk(api, 'Docs/Paper.PDF', 0)).rejects.toThrow('Only image files')
+    await expect(readRealmChunk(api, 'Assets/a.png', 0, DOCUMENT_MIME_TYPES)).rejects.toThrow('Only PDF files')
+    await expect(readRealmChunk(api, '../Paper.pdf', 0, DOCUMENT_MIME_TYPES)).rejects.toThrow('realm-relative')
+    const { call } = frame(api)
+    expect(await call('realm.readFileChunk', { path: 'Docs/Paper.PDF', offset: 0, kind: 'document' })).toMatchObject({ mimeType: 'application/pdf' })
+    await expect(call('realm.readFileChunk', { path: 'Docs/Paper.PDF', offset: 0, kind: 'image' })).rejects.toThrow('Only image files')
+    await expect(call('realm.readFileChunk', { path: 'Docs/Paper.PDF', offset: 0 })).rejects.toThrow('Only image files')
   })
 
   it('writes base64 bytes, creates folders and registers the RPC methods', async () => {
@@ -255,7 +283,7 @@ describe('backend realm image access', () => {
     expect(written['Sketches/2026/']).toBe('dir')
     await expect(ensureRealmFolder(api, '.valley/plugins')).rejects.toThrow('realm-relative')
     const off = registerRealmFiles(api)
-    expect((api.rpc.handle as ReturnType<typeof vi.fn>).mock.calls.map(([method]) => method)).toEqual(['realm.ensureFolder', 'realm.readDataUrl', 'realm.readDocumentChunk', 'realm.writeBase64'])
+    expect((api.rpc.handle as ReturnType<typeof vi.fn>).mock.calls.map(([method]) => method)).toEqual(['realm.ensureFolder', 'realm.readFileChunk', 'realm.writeBase64'])
     off()
   })
 })
@@ -282,7 +310,7 @@ describe('realm files shown inside drawings', () => {
   })
 
   it('reads images through the backend and renders drawings as SVG pictures', async () => {
-    const call = vi.fn(async () => ({ mimeType: 'image/png', dataURL: pixel }))
+    const call = vi.fn(async () => ({ mimeType: 'image/png', base64: pixel.split(',')[1], nextOffset: 8, done: true }))
     island.render.mockReset().mockResolvedValue(svgBlob('<rect/>'))
     const api = realmApi({ 'Inner.excalidraw': JSON.stringify(scene([box('b')])) }, call)
     expect(await realmFileImage(api, 'A.png')).toEqual({ mimeType: 'image/png', dataURL: pixel })

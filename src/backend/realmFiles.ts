@@ -23,32 +23,11 @@ function realmPath(raw: unknown): string {
   return raw
 }
 
-/** Read a realm image (or, with `types`, a document) as a data URL for the drawing's file store. */
-export async function readRealmDataUrl(api: Pick<PluginBackendApi, 'storage'>, rawPath: unknown, types: Record<string, string> = IMAGE_MIME_TYPES): Promise<{ mimeType: string; dataURL: string; size: number }> {
-  const path = realmPath(rawPath)
-  const mimeType = imageMimeType(path, types)
-  if (!mimeType) throw new Error(types === IMAGE_MIME_TYPES ? 'Only image files can be placed in a drawing.' : 'Only PDF files can be placed as pages.')
-  const grant = await api.storage.open({ area: 'realm', path, kind: 'file', mode: 'read' })
-  try {
-    const location = { handle: grant.handle, path: '' }
-    const chunks: string[] = []
-    let offset = 0
-    for (;;) {
-      const chunk = await api.storage.readBytes(location, { offset, maxBytes: CHUNK })
-      let { base64, nextOffset } = chunk
-      // A chunk that ended mid 3-byte group drops its padded last group and reads those bytes again, so joining never re-encodes.
-      if (!chunk.done && base64.endsWith('=') && base64.length > 4) { nextOffset -= base64.endsWith('==') ? 1 : 2; base64 = base64.slice(0, -4) }
-      chunks.push(base64)
-      offset = nextOffset
-      if (offset > REALM_FILE_LIMIT) throw new Error(`The ${types === IMAGE_MIME_TYPES ? 'image' : 'file'} is larger than 32 MB.`)
-      if (chunk.done) break
-    }
-    return { mimeType, dataURL: `data:${mimeType};base64,${chunks.join('')}`, size: offset }
-  } finally { await api.storage.close(grant.handle).catch(() => {}) }
-}
-
-/** Read one chunk of a realm document (a PDF): the frontend joins the chunks, so a large file never sits whole in the backend. */
-export async function readRealmChunk(api: Pick<PluginBackendApi, 'storage'>, rawPath: unknown, rawOffset: unknown, types: Record<string, string> = DOCUMENT_MIME_TYPES): Promise<{ mimeType: string; base64: string; nextOffset: number; done: boolean }> {
+/**
+ * Read one chunk of a realm image or document (a PDF): the frontend joins the chunks, so a large file never sits whole
+ * in the backend, whose sandbox cannot hold one as a single string.
+ */
+export async function readRealmChunk(api: Pick<PluginBackendApi, 'storage'>, rawPath: unknown, rawOffset: unknown, types: Record<string, string> = IMAGE_MIME_TYPES): Promise<{ mimeType: string; base64: string; nextOffset: number; done: boolean }> {
   const path = realmPath(rawPath)
   const mimeType = imageMimeType(path, types)
   if (!mimeType) throw new Error(types === IMAGE_MIME_TYPES ? 'Only image files can be placed in a drawing.' : 'Only PDF files can be placed as pages.')
@@ -60,6 +39,7 @@ export async function readRealmChunk(api: Pick<PluginBackendApi, 'storage'>, raw
     const chunk = await api.storage.readBytes({ handle: grant.handle, path: '' }, { offset, maxBytes: CHUNK })
     let { base64, nextOffset } = chunk
     if (!chunk.done && base64.endsWith('=') && base64.length > 4) { nextOffset -= base64.endsWith('==') ? 1 : 2; base64 = base64.slice(0, -4) }
+    if (nextOffset > REALM_FILE_LIMIT) throw new Error(`The ${types === IMAGE_MIME_TYPES ? 'image' : 'file'} is larger than 32 MB.`)
     return { mimeType, base64, nextOffset, done: chunk.done }
   } finally { await api.storage.close(grant.handle).catch(() => {}) }
 }
@@ -86,8 +66,10 @@ export async function ensureRealmFolder(api: Pick<PluginBackendApi, 'storage'>, 
 export function registerRealmFiles(api: PluginBackendApi): () => void {
   const offs = [
     api.rpc.handle('realm.ensureFolder', (payload) => ensureRealmFolder(api, (payload as { path?: unknown } | null)?.path)),
-    api.rpc.handle('realm.readDataUrl', (payload) => readRealmDataUrl(api, (payload as { path?: unknown } | null)?.path)),
-    api.rpc.handle('realm.readDocumentChunk', (payload) => { const input = payload as { path?: unknown; offset?: unknown } | null; return readRealmChunk(api, input?.path, input?.offset) }),
+    api.rpc.handle('realm.readFileChunk', (payload) => {
+      const input = payload as { path?: unknown; offset?: unknown; kind?: unknown } | null
+      return readRealmChunk(api, input?.path, input?.offset, input?.kind === 'document' ? DOCUMENT_MIME_TYPES : IMAGE_MIME_TYPES)
+    }),
     api.rpc.handle('realm.writeBase64', (payload) => { const input = payload as { path?: unknown; base64?: unknown } | null; return writeRealmBase64(api, input?.path, input?.base64) })
   ]
   return () => offs.forEach((off) => off())

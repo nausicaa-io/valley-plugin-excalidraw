@@ -66,7 +66,7 @@ export async function notePicture(api: ValleyPluginApi, path: string, owner = do
   const image = async (target: string): Promise<string | null> => {
     let resolved = target
     try { resolved = api.workspace.resolveWikilink(target) ?? target } catch { resolved = target }
-    const read = await api.backend.call<{ dataURL: string }>('realm.readDataUrl', { path: resolved }).catch(() => null)
+    const read = await readRealmImage(api, resolved).catch(() => null)
     return read?.dataURL ?? null
   }
   const style = { width: settings.noteWidth, maxHeight: settings.noteMaxHeight, font: settings.noteFont, fontSize: settings.noteFontSize, color: settings.noteColor, background: settings.noteBackground, border: settings.noteBorder, css: css.replace(/<\/?style[^>]*>/gi, '') }
@@ -74,16 +74,31 @@ export async function notePicture(api: ValleyPluginApi, path: string, owner = do
   return { mimeType: 'image/svg+xml', dataURL: svgPictureUrl(svg), width, height }
 }
 
-// A PDF comes over in chunks: the backend's sandbox cannot hold a large file as one string.
-async function readDocument(api: ValleyPluginApi, path: string): Promise<Uint8Array> {
-  const parts: Uint8Array[] = []
+type FileChunk = { mimeType: string; base64: string; nextOffset: number; done: boolean }
+
+// Realm images and PDFs come over in chunks of whole base64 groups: the backend's sandbox cannot hold a large file as one string.
+async function readRealmChunks(api: ValleyPluginApi, path: string, kind: 'image' | 'document'): Promise<{ mimeType: string; parts: string[] }> {
+  const parts: string[] = []
+  let mimeType = ''
   let offset = 0
   for (;;) {
-    const chunk = await api.backend.call<{ base64: string; nextOffset: number; done: boolean }>('realm.readDocumentChunk', { path, offset })
-    parts.push(Uint8Array.from(atob(chunk.base64), (char) => char.charCodeAt(0)))
-    if (chunk.done || chunk.nextOffset <= offset) break
+    const chunk = await api.backend.call<FileChunk>('realm.readFileChunk', { path, offset, kind })
+    mimeType = chunk.mimeType
+    parts.push(chunk.base64)
+    if (chunk.done || !(chunk.nextOffset > offset)) break
     offset = chunk.nextOffset
   }
+  return { mimeType, parts }
+}
+
+/** A realm image as a data URL for the drawing's file store; the chunks join as they are. */
+export async function readRealmImage(api: ValleyPluginApi, path: string): Promise<{ mimeType: string; dataURL: string }> {
+  const { mimeType, parts } = await readRealmChunks(api, path, 'image')
+  return { mimeType, dataURL: `data:${mimeType};base64,${parts.join('')}` }
+}
+
+async function readDocument(api: ValleyPluginApi, path: string): Promise<Uint8Array> {
+  const parts = (await readRealmChunks(api, path, 'document')).parts.map((base64) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)))
   const bytes = new Uint8Array(parts.reduce((size, part) => size + part.length, 0))
   parts.reduce((at, part) => { bytes.set(part, at); return at + part.length }, 0)
   return bytes

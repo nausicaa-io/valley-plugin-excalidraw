@@ -5,7 +5,7 @@ import { uiText } from './localization'
 import { embeddedFileTarget, embeddedFormula, embeddedPage, isMarkdownDrawingPath, parseMarkdownDrawing, serializeMarkdownDrawing } from './markdownDrawing'
 import { drawingSettings } from './settings'
 import { api as pluginApi } from './runtime'
-import { isNotePath, isPdfPath, latexPicture, notePicture, pdfPagePicture } from './inserts/pictures'
+import { isNotePath, isPdfPath, latexPicture, notePicture, pdfPagePicture, readRealmImage } from './inserts/pictures'
 
 export const DRAWING_EXTENSIONS = ['.excalidraw.md', '.excalidraw', '.excalidraw.json', '.excalidraw.svg']
 const ELEMENT_TYPES = new Set(['rectangle', 'diamond', 'ellipse', 'embeddable', 'iframe', 'image', 'frame', 'magicframe', 'text', 'line', 'arrow', 'freedraw'])
@@ -99,7 +99,7 @@ export async function realmFileImage(sessionApi: ValleyPluginApi, path: string, 
   try {
     if (isPdfPath(path)) return await pdfPagePicture(sessionApi, path, page ?? 1, owner)
     if (isNotePath(path)) return await notePicture(sessionApi, path, owner)
-    if (!isDrawingPath(path)) return await sessionApi.backend.call<RealmImage>('realm.readDataUrl', { path })
+    if (!isDrawingPath(path)) return await readRealmImage(sessionApi, path)
     if (depth >= NESTING_LIMIT) return null
     const content = await sessionApi.realm.readFile(path)
     if (content === null || content === undefined) return null
