@@ -67,6 +67,14 @@
       "icon": "image-plus",
       "description": "Formulas, notes and PDF pages placed in drawings as pictures.",
       "descriptionKey": "settings.section.inserts.description"
+    },
+    {
+      "id": "links",
+      "label": "Links",
+      "labelKey": "settings.section.links",
+      "icon": "link",
+      "description": "Previews of the notes and files a drawing links to.",
+      "descriptionKey": "settings.section.links.description"
     }
   ],
   "settingsSchema": {
@@ -490,6 +498,26 @@
         "default": false,
         "description": "Lock placed pages so drawing on top of them does not move them.",
         "descriptionKey": "settings.pdfLock.description"
+      },
+      {
+        "key": "linkPreviewWithoutKey",
+        "label": "Preview links on hover",
+        "labelKey": "settings.linkPreviewWithoutKey",
+        "type": "boolean",
+        "section": "links",
+        "default": false,
+        "description": "Show the preview card when the pointer rests on a linked element, without holding Cmd or Ctrl.",
+        "descriptionKey": "settings.linkPreviewWithoutKey.description"
+      },
+      {
+        "key": "secondOrderLinks",
+        "label": "Second-order links",
+        "labelKey": "settings.secondOrderLinks",
+        "type": "boolean",
+        "section": "links",
+        "default": true,
+        "description": "List the notes and drawings that link to a previewed file.",
+        "descriptionKey": "settings.secondOrderLinks.description"
       }
     ]
   },

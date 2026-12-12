@@ -231,6 +231,10 @@ export interface MountOptions {
   onLibraryChange?(items: readonly unknown[]): void
   /** The user panned or zoomed. */
   onViewport?(view: { scrollX: number; scrollY: number; zoom: number }): void
+  /** The link under the pointer while Cmd/Ctrl is held (always with `previewWithoutKey`), for a preview card; null when it leaves. */
+  onLinkHover?(link: { href: string; elementId: string; clientX: number; clientY: number } | null): void
+  /** Preview links on plain hover, without Cmd/Ctrl. */
+  previewWithoutKey?(): boolean
   /** A hyperlink on an element was activated; `href` is its raw link string. */
   onLinkOpen(href: string, preventDefault: () => void, elementId?: string, nativeEvent?: { metaKey?: boolean; ctrlKey?: boolean }): void
 }
@@ -442,7 +446,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   }
   const toast = (message: string) => { if (!disposed) imp?.setToast({ message, closable: true, duration: 5000 }) }
   const offRealmSave = opts.realmSave ? registerRealmSaver(host, opts.realmSave, toast) : () => {}
-  const offTextLinks = installTextLinks(host, () => disposed ? null : imp as unknown as ToolsApi | null, (href, elementId, newTab) => { if (!disposed) opts.onLinkOpen(href, () => {}, elementId, { metaKey: newTab, ctrlKey: newTab }) })
+  const offTextLinks = installTextLinks(host, () => disposed ? null : imp as unknown as ToolsApi | null, (href, elementId, newTab) => { if (!disposed) opts.onLinkOpen(href, () => {}, elementId, { metaKey: newTab, ctrlKey: newTab }) }, opts.onLinkHover ? { withoutKey: () => !!opts.previewWithoutKey?.(), show: (link) => { if (!disposed) opts.onLinkHover?.(link) } } : undefined)
   render()
 
   return {

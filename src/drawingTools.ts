@@ -352,7 +352,9 @@ export function textLinkAt(element: TextElement, x: number, y: number, measure?:
  * Open links written in text elements: Cmd/Ctrl+click in the editor (Shift adds a new tab), a plain click in view mode
  * (Cmd/Ctrl adds a new tab). Holding the modifier over a linked text shows a pointer and the link as the tooltip.
  */
-export function installTextLinks(host: HTMLElement, api: () => ToolsApi | null, open: (href: string, elementId: string, newTab: boolean) => void): () => void {
+/** Where a link preview follows the pointer: the link under it (in a text or on an element) and the pointer position, or null. */
+export interface LinkPreviewHook { withoutKey(): boolean; show(link: { href: string; elementId: string; clientX: number; clientY: number } | null): void }
+export function installTextLinks(host: HTMLElement, api: () => ToolsApi | null, open: (href: string, elementId: string, newTab: boolean) => void, preview?: LinkPreviewHook): () => void {
   const doc = host.ownerDocument, view = doc.defaultView!
   const context = doc.createElement('canvas').getContext?.('2d') ?? null
   const fontFamilies: Record<number, string> = { 1: 'Virgil', 2: 'Helvetica', 3: 'Cascadia', 5: 'Excalifont', 6: 'Nunito', 7: 'Lilita One', 8: 'Comic Shanns', 9: 'Liberation Sans' }
@@ -380,7 +382,29 @@ export function installTextLinks(host: HTMLElement, api: () => ToolsApi | null, 
     tip.style.left = `${Math.min(clientX - box.left + 14, Math.max(0, box.width - tip.offsetWidth - 8))}px`
     tip.style.top = `${clientY - box.top + 18}px`
   }
+  // The link a preview shows: a text link under the pointer, else the link of the element (or of a label's shape) there.
+  let previewed: string | null = null
+  const previewAt = (event: PointerEvent) => {
+    if (!preview) return
+    const imp = api()
+    let found: { href: string; id: string } | null = null
+    if (imp && !event.buttons && (preview.withoutKey() || event.metaKey || event.ctrlKey)) {
+      found = linkAt(event.clientX, event.clientY)
+      if (!found) {
+        const state = imp.getAppState(), zoom = state.zoom.value, elements = imp.getSceneElements()
+        const x = (event.clientX - state.offsetLeft) / zoom - state.scrollX, y = (event.clientY - state.offsetTop) / zoom - state.scrollY
+        const hit = elementAtPoint(elements.filter((element) => element.type !== 'frame' && element.type !== 'magicframe'), x, y, 2 / zoom) as (ToolElement & { link?: string | null; containerId?: string | null }) | null
+        const owner = hit && !hit.link && hit.containerId ? elements.find((element) => element.id === hit.containerId) as (ToolElement & { link?: string | null }) | undefined : hit
+        if (owner?.link) found = { href: owner.link, id: owner.id }
+      }
+    }
+    const key = found ? `${found.id}\n${found.href}` : null
+    if (key === previewed) return
+    previewed = key
+    preview.show(found ? { href: found.href, elementId: found.id, clientX: event.clientX, clientY: event.clientY } : null)
+  }
   const onMove = (event: PointerEvent) => {
+    previewAt(event)
     const viewMode = api()?.getAppState().viewModeEnabled
     if (event.buttons || !(viewMode || event.metaKey || event.ctrlKey)) { if (hovered) hover(false); return }
     const link = linkAt(event.clientX, event.clientY)
@@ -399,6 +423,8 @@ export function installTextLinks(host: HTMLElement, api: () => ToolsApi | null, 
     open(link.href, link.id, viewMode ? modifier : event.shiftKey)
   }
   const onKeyUp = (event: KeyboardEvent) => { if (hovered && (event.key === 'Meta' || event.key === 'Control')) hover(false) }
+  const onLeave = () => { if (previewed !== null) { previewed = null; preview?.show(null) } }
+  host.addEventListener('pointerleave', onLeave)
   host.addEventListener('pointermove', onMove, true)
   host.addEventListener('pointerdown', onDown, true)
   doc.addEventListener('keyup', onKeyUp, true)
@@ -406,6 +432,7 @@ export function installTextLinks(host: HTMLElement, api: () => ToolsApi | null, 
     host.removeEventListener('pointermove', onMove, true)
     host.removeEventListener('pointerdown', onDown, true)
     doc.removeEventListener('keyup', onKeyUp, true)
+    host.removeEventListener('pointerleave', onLeave)
     hover(false)
   }
 }

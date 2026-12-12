@@ -334,5 +334,17 @@
   "excalidraw.agent.unknownEnd": "{{field}} names {{ref}}, which is neither a new element's ref nor an element of the drawing.",
   "excalidraw.agent.unknownElement": "The drawing has no element {{id}}. Describe it again for current ids.",
   "excalidraw.agent.noDrawing": "Open a drawing or give its path.",
-  "excalidraw.agent.notDrawing": "That path is not an Excalidraw drawing."
+  "excalidraw.agent.notDrawing": "That path is not an Excalidraw drawing.",
+  "settings.section.links": "Links",
+  "settings.section.links.description": "Previews of the notes and files a drawing links to.",
+  "settings.linkPreviewWithoutKey": "Preview links on hover",
+  "settings.linkPreviewWithoutKey.description": "Show the preview card when the pointer rests on a linked element, without holding Cmd or Ctrl.",
+  "settings.secondOrderLinks": "Second-order links",
+  "settings.secondOrderLinks.description": "List the notes and drawings that link to a previewed file.",
+  "excalidraw.linkPreview.label": "Link preview",
+  "excalidraw.linkPreview.web": "Web address: opens in the browser.",
+  "excalidraw.linkPreview.missing": "Not created yet: a click creates this note.",
+  "excalidraw.linkPreview.loading": "Looking for links…",
+  "excalidraw.linkPreview.linkedFrom": "Linked from {{count}}",
+  "excalidraw.linkPreview.more": "{{count}} more"
 }

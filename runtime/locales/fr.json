@@ -334,5 +334,17 @@
   "excalidraw.agent.unknownEnd": "{{field}} désigne {{ref}}, qui n’est ni un nouvel élément ni un élément du dessin.",
   "excalidraw.agent.unknownElement": "Le dessin n’a pas d’élément {{id}}. Décrivez-le à nouveau pour obtenir les identifiants actuels.",
   "excalidraw.agent.noDrawing": "Ouvrez un dessin ou indiquez son chemin.",
-  "excalidraw.agent.notDrawing": "Ce chemin n’est pas un dessin Excalidraw."
+  "excalidraw.agent.notDrawing": "Ce chemin n’est pas un dessin Excalidraw.",
+  "settings.section.links": "Liens",
+  "settings.section.links.description": "Aperçus des notes et fichiers vers lesquels pointe un dessin.",
+  "settings.linkPreviewWithoutKey": "Aperçu des liens au survol",
+  "settings.linkPreviewWithoutKey.description": "Afficher la carte d’aperçu quand le pointeur s’arrête sur un élément lié, sans maintenir Cmd ou Ctrl.",
+  "settings.secondOrderLinks": "Liens de second ordre",
+  "settings.secondOrderLinks.description": "Lister les notes et dessins qui pointent vers le fichier affiché.",
+  "excalidraw.linkPreview.label": "Aperçu du lien",
+  "excalidraw.linkPreview.web": "Adresse web : s’ouvre dans le navigateur.",
+  "excalidraw.linkPreview.missing": "Pas encore créée : un clic crée cette note.",
+  "excalidraw.linkPreview.loading": "Recherche des liens…",
+  "excalidraw.linkPreview.linkedFrom": "Lié depuis {{count}}",
+  "excalidraw.linkPreview.more": "{{count}} de plus"
 }

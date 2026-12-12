@@ -91,6 +91,15 @@ A link or a search hit into a drawing (`[[Sketch.excalidraw#^frame=Intro]]`, `#^
 
 Drawings are part of the realm's link graph. Element links and the `[[links]]` in text of a JSON drawing (`.excalidraw`) are read by Valley's link index, as a Markdown drawing's are: the drawing's Links tab in Properties lists them (unresolved ones apart), each target shows the drawing among its backlinks, and the graph draws the edges. A drawing's own Backlinks tab lists every note and drawing that links or embeds it, including links that name it by a path end such as `![[readfiles/Shapes.excalidraw]]`. Opening a backlink that comes from a drawing selects and shows the elements holding that link. This needs Valley with plugin SDK 8.19.
 
+**Link previews.** Hold Cmd/Ctrl and rest the pointer on a linked element, or on a link inside a text, to see a card beside it:
+- A note shows as rendered text: only the section of the heading the link names (`[[Note#Heading]]`), or the paragraph of its block (`[[Note#^block]]`). A drawing, picture, PDF or other realm file is shown by Valley's own preview. Click its title to open it; Cmd/Ctrl-click opens it in a new tab.
+- Below the preview, **Linked from** lists the other notes and drawings that link to the same file (second-order links), each one click away.
+- A link to a note that does not exist yet says so, and a web address shows the address.
+
+The card stays while the pointer is on it. It closes when the pointer leaves it, on a click anywhere else, when the drawing loses focus, or with Escape. Two settings, in **Settings → Excalidraw → Links**, change this:
+- **Preview links on hover** shows the card without holding Cmd/Ctrl.
+- **Second-order links** (on by default) hides the backlinks list when switched off.
+
 ### Details, the Excalidraw tab and search
 
 - **Footer and Info.** With a drawing open the status bar shows its backlinks, words and characters (the words and characters of all its texts), like a note's. The footer's details menu adds elements, selected elements, frames, images, links, zoom, the active tool, the save state and the time of the last save; pick any of them for the footer. The same figures appear in the Info tab of the right panel.

@@ -30,6 +30,7 @@ import { popoverAnchor } from './popoverAnchor'
 import { styleSettings, withGridDefaults } from './drawingStyle'
 import { libraryFile, type LibraryFile } from './libraryFile'
 import { drawingSettings } from './settings'
+import { LinkPreviewCard, linkPreviewSettings, useHoveredLink } from './LinkPreview'
 import { adoptDrawingDraft, claimDrawingDraftOwner, drawingDraft, saveDrawingDraft, registerDrawingSession, pendingDrawingView, notifyDrawing, subscribeDrawing } from './session'
 
 const AUTOSAVE_MS = 600
@@ -69,6 +70,9 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
   const draftOwner = mountedView?.mountId ?? instanceId.current
   const sessionApi = api
   const hostRef = React.useRef<HTMLDivElement>(null)
+  const hoveredLink = useHoveredLink()
+  const hoverLink = React.useRef(hoveredLink.hover)
+  hoverLink.current = hoveredLink.hover
   const handleRef = React.useRef<EditorHandle | null>(null)
   const lastContent = React.useRef('')
   const lastScene = React.useRef('')
@@ -406,6 +410,8 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         },
         acceptsNativeRequest: acceptsNativeDrawingRequest,
         onNativeRequest: mountedView ? request => executeNativeDrawingRequest(sessionApi, mountedView, request) : undefined,
+        onLinkHover: (link) => hoverLink.current(link),
+        previewWithoutKey: () => linkPreviewSettings(sessionApi).withoutKey,
         onLinkOpen: (href, preventDefault, elementId, nativeEvent) => { if (!mountedView) { openLink(href, relPath, preventDefault, nativeEvent); return }; preventDefault(); const external = !parseRealmLink(href); void executeDrawingViewCallback(sessionApi, mountedView, external ? 'element-link-external-open' : 'element-link-realm-open', { elementId, link: href, ...(external ? {} : { newTab: nativeEvent ? sessionApi.ui.hasModKey(nativeEvent as { metaKey: boolean; ctrlKey: boolean }) : false }) }).catch(reason => { errorRef.current = String(reason); setError(errorRef.current) }) }
       })
       // The tab may have been torn down while the library lazy-loaded.
@@ -693,7 +699,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
     {showText && <pre ref={failureText} className="excalidraw-load-error-text" tabIndex={0}>{loadFailure.text.split('\n').map((line, index) => <span key={index} className={index + 1 === loadFailure.line ? 'excalidraw-load-error-mark' : undefined}>{`${String(index + 1).padStart(4)}  ${line}\n`}</span>)}</pre>}
   </div>
   const noticeCard = notice && !error && !loadFailure && <div className="excalidraw-notice" role="status">{notice}<button onClick={() => setNotice('')}>{uiText('excalidraw.action.dismiss')}</button></div>
-  return <><div ref={hostRef} className="excalidraw-editor" data-native-history />{failureCard}{noticeCard}{error && !loadFailure && <div className="excalidraw-save-error" role="alert">{error}<button onClick={() => { if (mountedView) void executeDrawingViewCallback(sessionApi, mountedView, 'retry-save').catch(() => {}); else { const json = handleRef.current?.serialize(); if (json) void flush(json).catch(() => {}) } }}>{uiText('excalidraw.action.retry')}</button><button onClick={() => void reloadDisk()}>{uiText('excalidraw.action.reload')}</button></div>}</>
+  return <><div ref={hostRef} className="excalidraw-editor" data-native-history />{hoveredLink.link && <LinkPreviewCard pluginApi={sessionApi} fromPath={relPath} link={hoveredLink.link} secondOrder={linkPreviewSettings(sessionApi).secondOrder} onKeep={hoveredLink.keep} onClose={hoveredLink.close} />}{failureCard}{noticeCard}{error && !loadFailure && <div className="excalidraw-save-error" role="alert">{error}<button onClick={() => { if (mountedView) void executeDrawingViewCallback(sessionApi, mountedView, 'retry-save').catch(() => {}); else { const json = handleRef.current?.serialize(); if (json) void flush(json).catch(() => {}) } }}>{uiText('excalidraw.action.retry')}</button><button onClick={() => void reloadDisk()}>{uiText('excalidraw.action.reload')}</button></div>}</>
 }
 
 /** The file view: a live editor in a tab, a static preview where a note embeds the drawing (`embedded`). */

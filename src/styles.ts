@@ -238,6 +238,17 @@ body .excalidraw-tooltip--visible { animation: excalidraw-tooltip-in 140ms ease-
 .excalidraw-text-link-hover .excalidraw__canvas.interactive { cursor:pointer !important; }
 .excalidraw-realm-embed { width: 100%; height: 100%; overflow: hidden; background: Canvas; color: CanvasText; }
 .excalidraw-text-link-tip { position:absolute; z-index:20; max-width:min(360px, calc(100% - 16px)); padding:6px 9px; border-radius:6px; background:var(--tooltip-bg, #262629); color:#fff; font:var(--small-font-size, 12px)/1.4 system-ui, sans-serif; overflow-wrap:anywhere; box-shadow:0 3px 12px rgb(0 0 0 / 18%); pointer-events:none; }
+.excalidraw-link-preview { position:fixed; z-index:1001; width:min(380px, calc(100vw - 16px)); box-sizing:border-box; max-height:min(560px, calc(100vh - 16px)); display:flex; flex-direction:column; overflow:hidden; background:var(--container-color, var(--island-bg-color, Canvas)); color:var(--text-color, CanvasText); border:1px solid var(--border-color, rgba(127,127,127,.3)); border-radius:var(--radius-md, 8px); box-shadow:0 8px 28px rgba(0,0,0,.28); font:var(--small-font-size, 12px)/1.4 system-ui, sans-serif; }
+.excalidraw-link-preview-head { flex:none; display:flex; flex-direction:column; gap:2px; padding:8px 10px; text-align:left; border:0; border-bottom:1px solid var(--border-color, rgba(127,127,127,.3)); background:transparent; color:inherit; font:inherit; }
+.excalidraw-link-preview-open { cursor:pointer; }
+.excalidraw-link-preview-open:hover { background:var(--hover-bg, rgba(127,127,127,.12)); }
+.excalidraw-link-preview-title { font-weight:600; overflow-wrap:anywhere; }
+.excalidraw-link-preview-note { opacity:.7; overflow-wrap:anywhere; }
+.excalidraw-link-preview-body { position:relative; height:300px; overflow:hidden; }
+.excalidraw-link-preview-links { display:flex; flex-direction:column; gap:2px; padding:6px 10px 8px; border-top:1px solid var(--border-color, rgba(127,127,127,.3)); max-height:160px; overflow:auto; }
+.excalidraw-link-preview-links-head { flex:none; opacity:.7; padding-bottom:2px; }
+.excalidraw-link-preview-links button { flex:none; text-align:left; padding:2px 4px; border:0; border-radius:4px; background:transparent; color:var(--link-color, inherit); font:inherit; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.excalidraw-link-preview-links button:hover { background:var(--hover-bg, rgba(127,127,127,.12)); }
 .excalidraw-load-error button, .excalidraw-notice button, .excalidraw-save-error button { padding:var(--space-1) var(--space-3);font:inherit;color:var(--text-color);background:var(--hover-bg);border:1px solid var(--border-color);border-radius:var(--radius-sm);cursor:pointer;flex:none; }
 .excalidraw-load-error button:hover, .excalidraw-notice button:hover, .excalidraw-save-error button:hover { background:var(--button-hover-bg); }
 .excalidraw-load-error-actions { display:flex;gap:var(--space-2);flex-wrap:wrap; }

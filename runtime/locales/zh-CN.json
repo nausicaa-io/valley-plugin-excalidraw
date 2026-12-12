@@ -334,5 +334,17 @@
   "excalidraw.agent.unknownEnd": "{{field}} 指向 {{ref}}，它既不是新元素也不是绘图中的元素。",
   "excalidraw.agent.unknownElement": "绘图中没有元素 {{id}}。请重新描述以获取当前 ID。",
   "excalidraw.agent.noDrawing": "请打开一个绘图或提供其路径。",
-  "excalidraw.agent.notDrawing": "该路径不是 Excalidraw 绘图。"
+  "excalidraw.agent.notDrawing": "该路径不是 Excalidraw 绘图。",
+  "settings.section.links": "链接",
+  "settings.section.links.description": "绘图所链接的笔记和文件的预览。",
+  "settings.linkPreviewWithoutKey": "悬停时预览链接",
+  "settings.linkPreviewWithoutKey.description": "指针停在带链接的元素上时显示预览卡片，无需按住 Cmd 或 Ctrl。",
+  "settings.secondOrderLinks": "二级链接",
+  "settings.secondOrderLinks.description": "列出链接到所预览文件的笔记和绘图。",
+  "excalidraw.linkPreview.label": "链接预览",
+  "excalidraw.linkPreview.web": "网址：在浏览器中打开。",
+  "excalidraw.linkPreview.missing": "尚未创建：点击即可创建此笔记。",
+  "excalidraw.linkPreview.loading": "正在查找链接…",
+  "excalidraw.linkPreview.linkedFrom": "被 {{count}} 个链接",
+  "excalidraw.linkPreview.more": "还有 {{count}} 个"
 }

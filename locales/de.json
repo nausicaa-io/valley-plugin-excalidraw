@@ -346,5 +346,17 @@
   "excalidraw.agent.unknownEnd": "{{field}} nennt {{ref}}, das weder ein neues Element noch ein Element der Zeichnung ist.",
   "excalidraw.agent.unknownElement": "Die Zeichnung hat kein Element {{id}}. Beschreibe sie erneut für aktuelle IDs.",
   "excalidraw.agent.noDrawing": "Öffne eine Zeichnung oder gib ihren Pfad an.",
-  "excalidraw.agent.notDrawing": "Dieser Pfad ist keine Excalidraw-Zeichnung."
+  "excalidraw.agent.notDrawing": "Dieser Pfad ist keine Excalidraw-Zeichnung.",
+  "settings.section.links": "Links",
+  "settings.section.links.description": "Vorschauen der Notizen und Dateien, auf die eine Zeichnung verlinkt.",
+  "settings.linkPreviewWithoutKey": "Links beim Darüberfahren zeigen",
+  "settings.linkPreviewWithoutKey.description": "Die Vorschau erscheint, wenn der Zeiger auf einem verlinkten Element ruht, ohne Cmd oder Ctrl zu halten.",
+  "settings.secondOrderLinks": "Links zweiter Ordnung",
+  "settings.secondOrderLinks.description": "Die Notizen und Zeichnungen auflisten, die auf eine gezeigte Datei verlinken.",
+  "excalidraw.linkPreview.label": "Linkvorschau",
+  "excalidraw.linkPreview.web": "Webadresse: öffnet sich im Browser.",
+  "excalidraw.linkPreview.missing": "Noch nicht erstellt: Ein Klick erstellt diese Notiz.",
+  "excalidraw.linkPreview.loading": "Links werden gesucht …",
+  "excalidraw.linkPreview.linkedFrom": "Verlinkt von {{count}}",
+  "excalidraw.linkPreview.more": "{{count}} weitere"
 }
