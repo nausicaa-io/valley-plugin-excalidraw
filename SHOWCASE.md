@@ -15,6 +15,7 @@ Select any element to change its colour, font, size, alignment, opacity or layer
 ## Part of your notes
 
 - Link elements and words inside texts to notes with `[[wikilinks]]`, down to a heading or a block.
+- Choose how texts show what they hold: links without brackets or with a small prefix, `- [ ]` tasks as boxes. The file keeps the Markdown, and every picture of the drawing looks the same.
 - Hold Cmd/Ctrl over a link to preview the note, drawing or file it points to, with the notes that link to it in turn.
 - Embed a drawing, or just one frame, area or element of it, in a note, and let it follow every change.
 - Drawings take part in the link graph, Properties, bookmarks and search like any other file; the Excalidraw tab lists a drawing's outline, links, backlinks and figures.

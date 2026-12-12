@@ -2,7 +2,7 @@
 
 Excalidraw whiteboard for Markdown drawings (.excalidraw.md), .excalidraw, .excalidraw.json and editable .excalidraw.svg files: freehand drawing, shapes, arrows and text on an infinite canvas. Embed drawings, or one frame, group or area of a drawing, in notes as images (`![[Sketch.excalidraw#^frame=Intro|400]]` or an excalidraw code block), and link elements to notes with [[wikilinks]].
 
-This repository owns the plugin’s interface, behavior, dependencies, schemas, tests, translations, and compiled releases. It uses Valley manifest API 5 and the injected SDK 6.
+This repository owns the plugin’s interface, behavior, dependencies, schemas, tests, translations, and compiled releases. It uses Valley manifest API 5 and the injected SDK 8 (vendored 8.18.0).
 
 This is an external plugin and is not bundled with Valley. An installed copy lives in the realm's `.valley/plugins/packages/github/excalidraw/` (installed from GitHub) or `.valley/plugins/packages/local/excalidraw/` (installed from a local package). Core and external installations run with the same sandbox, permissions, and SDK/IPC contract. Ordinary realm documents and saved plugin data (`.valley/plugins/data/excalidraw/`) keep their existing locations.
 
