@@ -36,6 +36,7 @@ export function createSceneSerialization(read: () => SceneValues, encode: (scene
   let json: string | null = null
   let needsRead = true
   let disposed = false
+  let version = 0
   const observe = (scene: SceneValues): void => {
     if (disposed) return
     const next: unknown[][] = []
@@ -52,14 +53,20 @@ export function createSceneSerialization(read: () => SceneValues, encode: (scene
       next.push([id, ...(file && typeof file === 'object' ? Object.entries(file).flat() : [file])])
     }
     if (!fingerprint || next.length !== fingerprint.length || next.some((row, index) =>
-      row.length !== fingerprint![index].length || row.some((value, column) => value !== fingerprint![index][column]))) json = null
+      row.length !== fingerprint![index].length || row.some((value, column) => value !== fingerprint![index][column]))) { json = null; version++ }
     fingerprint = next
     current = scene
     needsRead = false
   }
   return {
     observe,
-    invalidate(): void { if (!disposed) { json = null; needsRead = true } },
+    invalidate(): void { if (!disposed) { json = null; needsRead = true; version++ } },
+    /** The scene as last observed and a number that changes whenever its saved content may have: views and selections leave it. */
+    current(): { scene: SceneValues; version: number } | null {
+      if (disposed) return null
+      if (needsRead) observe(read())
+      return current && { scene: current, version }
+    },
     serialize(): string {
       if (disposed) return ''
       if (needsRead) observe(read())

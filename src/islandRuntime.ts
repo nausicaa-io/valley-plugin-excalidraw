@@ -1,3 +1,4 @@
+import { drawingStats, type DrawingStats } from './drawingStats'
 import type { ComponentProps } from 'react'
 import { configureFontAssets } from './fontAssets'
 let assetBase = ''
@@ -36,6 +37,8 @@ export interface EditorHandle {
   fitToContent(): void
   /** True while a gesture or a text edit is under way (typing, drawing, dragging, resizing), when a save would interrupt it. */
   busy?(): boolean
+  /** What the drawing holds (counted again only after its content changed) and the tool in hand. */
+  details?(): { stats: DrawingStats; tool: string }
   /** Select the elements and bring them into view (zoomed to fit, never past 100 %); false when none of them exists. */
   revealElements(ids: string[]): boolean
   setLanguage(language: string): void
@@ -259,6 +262,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     if (!native) throw new Error('The pinned Excalidraw native action bridge is unavailable. Rebuild its owning plugin.')
     return native
   }
+  let stats: DrawingStats | null = null, statsVersion = -1
   const serialization = createSceneSerialization(
     () => ({ elements: imp!.getSceneElements(), appState: imp!.getAppState() as unknown as Record<string, unknown>, files: imp!.getFiles() }),
     ({ elements, appState, files }) => withStyle(serializeAsJSON(elements as Parameters<typeof serializeAsJSON>[0], appState, files as Parameters<typeof serializeAsJSON>[2], 'local'), appState)
@@ -417,6 +421,11 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     },
     restoreView,
     fitToContent,
+    details() {
+      const now = serialization.current()
+      if (now && (!stats || now.version !== statsVersion)) { stats = drawingStats(now.scene.elements); statsVersion = now.version }
+      return { stats: stats ?? drawingStats([]), tool: (imp?.getAppState() as { activeTool?: { type?: string } } | undefined)?.activeTool?.type ?? 'selection' }
+    },
     busy() {
       const state = imp?.getAppState()
       return !!state && !!(state.editingTextElement || state.newElement || state.multiElement || state.selectionElement || state.isResizing || state.isRotating || state.cursorButton === 'down')

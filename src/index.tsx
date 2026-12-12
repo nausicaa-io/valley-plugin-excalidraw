@@ -10,10 +10,12 @@
  * navigate to realm notes. The Excalidraw React library renders on its own bundled
  * React root inside `island.ts` (never the host instance).
  */
-import type { ValleyPluginApi, ValleyPluginModule } from '@valley/plugin-sdk'
+import { SEARCH_RESULT_ACTION_V1, type ValleyPluginApi, type ValleyPluginModule } from '@valley/plugin-sdk'
+import { createDrawingSearchAction, startDrawingSearch } from './drawingSearch'
 import { initRuntime } from './runtime'
 import { injectStyles } from './styles'
 import { registerDrawingSurfaces } from './surfaces'
+import { registerDrawingDetails } from './details'
 import { registerExcalidrawCommands } from './commands'
 import { registerExcalidrawFence } from './fence'
 import { disposeExcalidrawStyles } from './island'
@@ -38,6 +40,9 @@ export function register(api: ValleyPluginApi): () => void {
   const offExport = registerExportCommands(api)
   const offInsert = registerInsertCommands(api)
   const offSurfaces = registerDrawingSurfaces(api)
+  const offDetails = registerDrawingDetails(api)
+  const offSearchAction = api.interop.extensions.provide(SEARCH_RESULT_ACTION_V1, createDrawingSearchAction(api))
+  const offSearch = startDrawingSearch(api)
   const offActions = registerDrawingActions(api)
   const offFence = registerExcalidrawFence()
 
@@ -48,6 +53,9 @@ export function register(api: ValleyPluginApi): () => void {
     void flushViews(api).finally(() => forgetViewMemory(api))
     offCommands()
     offSurfaces()
+    offDetails()
+    offSearchAction()
+    offSearch()
     offActions()
     offFence()
     disposeExcalidrawStyles()

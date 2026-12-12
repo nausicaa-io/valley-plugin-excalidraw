@@ -252,6 +252,11 @@
       "version": "1.0.0"
     },
     {
+      "id": "workspace.details",
+      "version": "1.0.0",
+      "kind": "extension"
+    },
+    {
       "id": "workspace.surface",
       "version": "1.0.0",
       "kind": "extension"
@@ -264,6 +269,11 @@
     {
       "id": "workspace.bookmark",
       "kind": "service",
+      "version": "1.0.0"
+    },
+    {
+      "id": "search.resultAction",
+      "kind": "extension",
       "version": "1.0.0"
     }
   ],
@@ -730,5 +740,110 @@
     "largeDataOperations": [
       "workflow.execute"
     ]
-  }
+  },
+  "datasets": [
+    {
+      "id": "drawing_files",
+      "store": "cache",
+      "version": 1,
+      "title": "Indexed drawings",
+      "titleKey": "excalidraw.dataset.files",
+      "primaryKey": [
+        "path"
+      ],
+      "columns": {
+        "path": {
+          "type": "text"
+        },
+        "mtimeMs": {
+          "type": "real"
+        }
+      }
+    },
+    {
+      "id": "drawing_text",
+      "store": "cache",
+      "version": 1,
+      "title": "Drawing text",
+      "titleKey": "excalidraw.dataset.text",
+      "primaryKey": [
+        "path",
+        "elementId"
+      ],
+      "columns": {
+        "path": {
+          "type": "text"
+        },
+        "elementId": {
+          "type": "text"
+        },
+        "position": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "text"
+        },
+        "text": {
+          "type": "text"
+        },
+        "frame": {
+          "type": "text",
+          "nullable": true
+        }
+      },
+      "indexes": [
+        {
+          "id": "path",
+          "columns": [
+            "path"
+          ]
+        }
+      ],
+      "relations": [
+        {
+          "kind": "logical",
+          "column": "path"
+        }
+      ]
+    }
+  ],
+  "searchSources": [
+    {
+      "id": "drawing-text",
+      "label": "Excalidraw",
+      "labelKey": "manifest.name",
+      "source": "dataset",
+      "dataset": "excalidraw.drawing_text",
+      "fields": [
+        "text",
+        "frame"
+      ],
+      "mode": "keyword",
+      "default": true,
+      "display": [
+        "path"
+      ],
+      "pathField": "path",
+      "cardKind": "drawing-text",
+      "hintKey": "excalidraw.search.hint",
+      "presentation": {
+        "titleField": "path",
+        "titleFormat": "filename",
+        "subtitleField": "frame",
+        "subtitleFallbackField": "path",
+        "snippetFields": [
+          "text"
+        ],
+        "tagFields": [],
+        "inlineTagFields": [
+          "text"
+        ],
+        "groupField": "path",
+        "recordIdFields": [
+          "path",
+          "elementId"
+        ]
+      }
+    }
+  ]
 }

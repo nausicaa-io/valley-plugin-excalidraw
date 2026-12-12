@@ -2,11 +2,16 @@ import type { FileBaseline } from '@valley/plugin-sdk/types'
 import type { MountedPluginView, ValleyPluginApi } from '@valley/plugin-sdk'
 import type { RawScene, EditorHandle } from './island'
 import { api } from './runtime'
+import type { DrawingStats } from './drawingStats'
 export type DrawingView = ReturnType<EditorHandle['getView']>
 export interface DrawingSession {
   get(): { revision: string; scene: RawScene; view: DrawingView; error: string; sceneRevision?: string; viewRevision?: string; ready?: boolean; uncertain?: boolean; blocked?: boolean }
   commit(scene: RawScene, revision: string, beforeWrite?: () => Promise<void>, beforeApply?: () => void): Promise<void>
   restore(view: Partial<DrawingView>): void
+  /** The footer and Info figures of this open drawing; cheap enough to read on every change. */
+  details?(): DrawingDetails
+  /** Select these elements and bring them into view; false when none of them is in the drawing. */
+  reveal?(ids: string[]): boolean
   controls?: EditorHandle['controls']
   action?(name: string, value: unknown, beforePerform: () => void, beforeApply: () => void, beforeEffect?: () => Promise<void>): Promise<void>
   tool?: EditorHandle['tool']
@@ -24,6 +29,7 @@ export interface DrawingSession {
   persistence?(): Promise<{ diskRevision: string; draftRevision: string; dirty: boolean; uncertain: boolean; error: string }>
   lifecycle?(action: 'reload-disk' | 'retry-save', diskRevision: string, draftRevision: string, beforeEffect: () => Promise<void>, beforeApply: () => void): Promise<void>
 }
+export interface DrawingDetails { stats: DrawingStats; tool: string; selected: number; zoom: number; status: 'saved' | 'unsaved' | 'saving' | 'error'; savedAt: number | null }
 export interface DrawingDraft { json: string; baseline: FileBaseline | null; error: string; uncertain?: boolean }
 interface DrawingState {
   sessions: Map<string, DrawingSession>

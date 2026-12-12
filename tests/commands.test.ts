@@ -194,6 +194,15 @@ describe('explicit drawing updates', () => {
     } finally { release(); saveDrawingDraft('Board.excalidraw', 'reopened', null); saveDrawingDraft('Board.excalidraw', 'second', null) }
   })
 
+  it('names the drawing as the file Properties inspects, so Info, Links and Backlinks describe it', () => {
+    const mock = setup()
+    const off = registerDrawingSurfaces(mock.api)
+    const surface = mock.api.interop.extensions.providers(PLUGIN_SURFACE_V1)[0].extension
+    expect(surface.getSnapshot('Board.excalidraw')).toMatchObject({ title: 'Board.excalidraw', filePath: 'Board.excalidraw', view: { v: 1, path: 'Board.excalidraw' } })
+    expect(surface.getSnapshot('Notes/Today.md').filePath).toBeUndefined()
+    off()
+  })
+
   it('restores a background view without changing focus and refuses deleted selections', async () => {
     const mock = setup()
     const off = registerDrawingSurfaces(mock.api)

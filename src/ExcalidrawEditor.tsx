@@ -377,6 +377,13 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
           return { revision, get scene() { return scene ??= JSON.parse(revision) as RawScene }, view, error: errorRef.current, sceneRevision: editorSnapshot().revision, viewRevision: `excalidraw-view:${mountedView?.mountId ?? relPath}:${mountedView?.generation ?? 0}:${viewSequence}`, ready: !saving.current && !uncertain.current, uncertain: uncertain.current, blocked: Boolean(fenced.current || controlling.current) }
         },
         restore: (view) => { if (!live.current || disposed || fenced.current) throw new Error(uiText('excalidraw.error.changed')); handle.restoreView(view) },
+        reveal: handle.revealElements ? (ids) => { active(); return handle.revealElements!(ids) } : undefined,
+        details: handle.details ? () => {
+          active()
+          const { stats, tool } = handle.details!(), view = handle.getView()
+          const status = errorRef.current ? 'error' as const : saving.current ? 'saving' as const : dirty.current ? 'unsaved' as const : 'saved' as const
+          return { stats, tool, selected: view.selectedIds.length, zoom: view.zoom, status, savedAt: baseline.current?.mtimeMs ?? null }
+        } : undefined,
         controls: handle.controls ? () => { active(); return handle.controls!() } : undefined,
         action: handle.nativeAction ? async (name, value, beforePerform, beforeApply, beforeEffect) => {
           active()
