@@ -1,3 +1,4 @@
+import { freePlace, occupiedBoxes } from './inserts/placement'
 import { drawingStats, type DrawingStats } from './drawingStats'
 import type { ComponentProps } from 'react'
 import { configureFontAssets } from './fontAssets'
@@ -81,6 +82,8 @@ export interface EditorHandle {
 
 /** A picture to place: its data, the size it is placed at, and its element's link and custom data. */
 export interface InsertedPicture { file: { dataURL: string; mimeType: string }; width: number; height: number; element: { link?: string | null; customData?: Record<string, unknown> } }
+/** Room between a framed picture and its frame, in scene units. */
+export const FRAME_PADDING = 32
 export interface PictureLayout { columns: number; gap: number; frames?: string[]; lock?: boolean }
 
 export interface RealmSave {
@@ -408,12 +411,20 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   const render = () => root.render(createElement(Excalidraw, { ...props, renderTopRightUI: ((mobile: boolean, appState: { viewModeEnabled?: boolean }) => renderTools(mobile, appState)) as ExcalidrawProps['renderTopRightUI'], langCode }))
   tools = installDrawingTools(host, () => disposed ? null : imp as unknown as ToolsApi | null, lib as unknown as ToolsLibrary, toolText, () => { if (!disposed) render() })
   const presentation = installPresentation(host, () => disposed ? null : imp as unknown as PresentationApi | null, CaptureUpdateAction.NEVER, presentationText, () => { if (!disposed) opts.onChange() })
+  const sceneView = () => { const state = imp!.getAppState(), zoom = state.zoom.value; return { x: -state.scrollX, y: -state.scrollY, width: state.width / zoom, height: state.height / zoom } }
+  // New content goes beside what is already in view, never on top of it.
+  const placeFree = (size: { width: number; height: number }) => freePlace(size, sceneView(), occupiedBoxes(imp!.getSceneElements()))
+  // Content placed outside the view (a crowded view) is scrolled to.
+  const reveal = (box: { x: number; y: number; width: number; height: number }, created: readonly unknown[]) => {
+    const view = sceneView()
+    if (box.x < view.x || box.y < view.y || box.x + box.width > view.x + view.width || box.y + box.height > view.y + view.height) imp?.scrollToContent?.(created as Parameters<ImperativeApi['scrollToContent']>[0], { animate: false })
+  }
   const addCentered = (partial: Record<string, unknown> & { width: number; height: number }): string => {
-    const state = imp!.getAppState(), zoom = state.zoom.value
     const id = randomId()
-    const x = Math.round(-state.scrollX + state.width / zoom / 2 - partial.width / 2), y = Math.round(-state.scrollY + state.height / zoom / 2 - partial.height / 2)
+    const { x, y } = placeFree(partial)
     const [created] = restoreElements([{ id, x, y, angle: 0, ...partial }] as unknown as Parameters<typeof restoreElements>[0], null, { repairBindings: true })
     flushSync(() => imp?.updateScene({ elements: [...imp!.getSceneElementsIncludingDeleted(), created], appState: { selectedElementIds: { [id]: true } }, captureUpdate: CaptureUpdateAction.IMMEDIATELY } as unknown as Parameters<ImperativeApi['updateScene']>[0]))
+    reveal({ x, y, width: partial.width, height: partial.height }, [created])
     serialization.invalidate()
     opts.onChange()
     return id
@@ -526,22 +537,25 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       imp.addFiles(pictures.map((picture, index) => ({ id: fileIds[index], mimeType: picture.file.mimeType, dataURL: picture.file.dataURL, created: Date.now() })) as unknown as Parameters<ImperativeApi['addFiles']>[0])
       const columns = Math.max(1, Math.min(layout.columns || 1, pictures.length)), gap = Math.max(0, layout.gap), framed = layout.frames?.length === pictures.length
       const cell = { width: Math.max(...pictures.map((picture) => picture.width)), height: Math.max(...pictures.map((picture) => picture.height)) }
-      const rows = Math.ceil(pictures.length / columns), titleSpace = framed ? 24 : 0
-      const total = { width: columns * cell.width + (columns - 1) * gap, height: rows * (cell.height + titleSpace) + (rows - 1) * gap }
-      const state = imp.getAppState(), zoom = state.zoom.value
-      const left = Math.round(-state.scrollX + state.width / zoom / 2 - total.width / 2), top = Math.round(-state.scrollY + state.height / zoom / 2 - total.height / 2)
+      // A frame leaves room around its page: the page's link icon sits in that margin, clear of the next frame's title.
+      const rows = Math.ceil(pictures.length / columns), titleSpace = framed ? 24 : 0, pad = framed ? FRAME_PADDING : 0
+      const span = { width: cell.width + pad * 2, height: cell.height + pad * 2 }
+      const total = { width: columns * span.width + (columns - 1) * gap, height: rows * (span.height + titleSpace) + (rows - 1) * gap }
+      const { x: left, y: top } = placeFree(total)
       const group = pictures.length > 1 && !framed ? [randomId()] : []
       const partials: Record<string, unknown>[] = []
       pictures.forEach((picture, index) => {
-        const x = left + (index % columns) * (cell.width + gap), y = top + Math.floor(index / columns) * (cell.height + titleSpace + gap) + titleSpace
+        const frameX = left + (index % columns) * (span.width + gap), frameY = top + Math.floor(index / columns) * (span.height + titleSpace + gap) + titleSpace
+        const x = frameX + pad, y = frameY + pad
         const id = randomId(), frameId = framed ? randomId() : null
         partials.push({ id, type: 'image', fileId: fileIds[index], status: 'saved', scale: [1, 1], x, y, width: picture.width, height: picture.height, angle: 0, groupIds: group, frameId, locked: !!layout.lock, ...picture.element, link: picture.element.link ?? null })
         // A frame follows its children in the scene.
-        if (frameId) partials.push({ id: frameId, type: 'frame', name: layout.frames![index], x, y, width: picture.width, height: picture.height, angle: 0, locked: !!layout.lock, strokeColor: '#bbb', backgroundColor: 'transparent' })
+        if (frameId) partials.push({ id: frameId, type: 'frame', name: layout.frames![index], x: frameX, y: frameY, width: picture.width + pad * 2, height: picture.height + pad * 2, angle: 0, locked: !!layout.lock, strokeColor: '#bbb', backgroundColor: 'transparent' })
       })
       const created = restoreElements(partials as unknown as Parameters<typeof restoreElements>[0], null, { repairBindings: true })
       const ids = created.filter((element) => element.type === 'image').map((element) => element.id)
       flushSync(() => imp?.updateScene({ elements: [...imp!.getSceneElementsIncludingDeleted(), ...created], appState: { selectedElementIds: layout.lock ? {} : Object.fromEntries(ids.map((id) => [id, true])) }, captureUpdate: CaptureUpdateAction.IMMEDIATELY } as unknown as Parameters<ImperativeApi['updateScene']>[0]))
+      reveal({ x: left, y: top, ...total }, created)
       serialization.invalidate()
       opts.onChange()
       return ids
@@ -565,19 +579,23 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     insertShapes(shapes, size) {
       if (disposed || !imp) throw new Error('The drawing is not open.')
       if (!shapes.length) return []
-      const state = imp.getAppState(), zoom = state.zoom.value
-      const left = Math.round(-state.scrollX + state.width / zoom / 2 - size.width / 2), top = Math.round(-state.scrollY + state.height / zoom / 2 - size.height / 2)
       const group = shapes.length > 1 ? [randomId()] : []
-      const created = restoreElements(shapes.map((shape) => {
+      const drawn = restoreElements(shapes.map((shape) => {
         const { text, fontSize, fontFamily, points, roundness, ...rest } = shape
         return {
-          ...rest, id: randomId(), x: left + shape.x, y: top + shape.y, angle: 0, groupIds: group, fillStyle: 'solid', roughness: 0, strokeStyle: 'solid',
+          ...rest, id: randomId(), x: shape.x, y: shape.y, angle: 0, groupIds: group, fillStyle: 'solid', roughness: 0, strokeStyle: 'solid',
           roundness: roundness ?? null,
           ...(points ? { points, lastCommittedPoint: null, startBinding: null, endBinding: null, startArrowhead: null, endArrowhead: null } : {}),
           ...(text !== undefined ? { text, originalText: text, fontSize, fontFamily, textAlign: 'left', verticalAlign: 'top', containerId: null, autoResize: true, lineHeight: 1.25 } : {})
         }
       }) as unknown as Parameters<typeof restoreElements>[0], null, { repairBindings: true })
+      // Placed by what the shapes really cover (strokes and measured text can reach past the SVG's own size).
+      const covered = occupiedBoxes(drawn), minX = Math.min(0, ...covered.map((box) => box.x)), minY = Math.min(0, ...covered.map((box) => box.y))
+      const extent = { width: Math.max(size.width, ...covered.map((box) => box.x + box.width)) - minX, height: Math.max(size.height, ...covered.map((box) => box.y + box.height)) - minY }
+      const spot = placeFree(extent), left = spot.x - minX, top = spot.y - minY
+      const created = drawn.map((element) => ({ ...element, x: element.x + left, y: element.y + top })) as typeof drawn
       flushSync(() => imp?.updateScene({ elements: [...imp!.getSceneElementsIncludingDeleted(), ...created], appState: { selectedElementIds: Object.fromEntries(created.map((element) => [element.id, true])), ...(group.length ? { selectedGroupIds: { [group[0]]: true } } : {}) }, captureUpdate: CaptureUpdateAction.IMMEDIATELY } as unknown as Parameters<ImperativeApi['updateScene']>[0]))
+      reveal({ ...spot, ...extent }, created)
       serialization.invalidate()
       opts.onChange()
       return created.map((element) => element.id)

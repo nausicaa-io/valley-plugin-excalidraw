@@ -275,4 +275,49 @@ describe('drawing island serialization lifecycle', () => {
     expect(changed).toHaveBeenCalled()
     handle.unmount()
   })
+
+  it('places inserts free of what is already drawn and frames PDF pages with room for their link icons', async () => {
+    let elements: any[] = [{ id: 'old', type: 'rectangle', x: 150, y: 120, width: 300, height: 160, isDeleted: false }]
+    const state = { viewBackgroundColor: '#fff', scrollX: 0, scrollY: 0, zoom: { value: 1 }, width: 1600, height: 1000, isLoading: false }
+    const scrollToContent = vi.fn()
+    library.api = {
+      getSceneElements: () => elements.filter((element) => !element.isDeleted), getSceneElementsIncludingDeleted: () => elements, getAppState: () => state, getFiles: () => ({}), addFiles: vi.fn(),
+      updateScene: vi.fn((scene) => { elements = scene.elements ?? elements; Object.assign(state, scene.appState ?? {}) }), setToast: vi.fn(), scrollToContent
+    }
+    library.serialize.mockReset().mockImplementation(() => '{}')
+    const host = document.createElement('div')
+    document.body.append(host)
+    let handle!: Awaited<ReturnType<typeof mountEditor>>
+    await act(async () => { handle = await mountEditor(host, { initialData: { elements: [] }, onChange: vi.fn(), onLinkOpen: vi.fn() }) })
+    const picture = (width: number, height: number, link: string) => ({ file: { mimeType: 'image/png', dataURL: 'data:image/png;base64,AA==' }, width, height, element: { link, customData: {} } })
+    const box = (element: any) => ({ x: element.x, y: element.y, width: element.width, height: element.height })
+    const apart = (a: any, b: any) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+
+    let pages: string[] = []
+    act(() => { pages = handle.insertPictures!([picture(300, 400, '[[Docs/P.pdf#page=1]]'), picture(300, 400, '[[Docs/P.pdf#page=2]]')], { columns: 2, gap: 20, frames: ['P – page 1', 'P – page 2'] }) })
+    const frames = elements.filter((element) => element.type === 'frame')
+    expect(frames).toHaveLength(2)
+    pages.forEach((id, index) => {
+      const image = elements.find((element) => element.id === id), frame = frames[index]
+      expect(image.frameId).toBe(frame.id)
+      expect(box(frame)).toEqual({ x: image.x - 32, y: image.y - 32, width: 300 + 64, height: 400 + 64 })
+    })
+    // The first page's link icon sits in its frame's margin; the second frame and its title start a gap further on.
+    expect(frames[1].x - (elements.find((element) => element.id === pages[0]).x + 300)).toBe(32 + 20)
+
+    let formula: string[] = []
+    act(() => { formula = handle.insertPictures!([picture(240, 80, '')], { columns: 1, gap: 0 }) })
+    let shapes: string[] = []
+    // The SVG says 120 × 120, but its line reaches 300 to the right: the group is placed by what it really covers.
+    act(() => { shapes = handle.insertShapes!([
+      { type: 'rectangle', x: 0, y: 0, width: 120, height: 120, strokeColor: '#000', backgroundColor: 'transparent' } as never,
+      { type: 'line', x: 0, y: 60, width: 300, height: 0, points: [[0, 0], [300, 0]], strokeColor: '#000', backgroundColor: 'transparent' } as never
+    ], { width: 120, height: 120 }) })
+    const groupBox = (() => { const members = elements.filter((element) => shapes.includes(element.id)); const x = Math.min(...members.map((m) => m.x)), y = Math.min(...members.map((m) => m.y)); return { x, y, width: Math.max(...members.map((m) => m.x + m.width)) - x, height: Math.max(...members.map((m) => m.y + m.height)) - y } })()
+    expect(groupBox.width).toBe(300)
+    const placed = [box(elements[0]), ...frames.map(box), box(elements.find((element) => element.id === formula[0])), groupBox]
+    for (let a = 0; a < placed.length; a++) for (let b = a + 1; b < placed.length; b++) expect(apart(placed[a], placed[b])).toBe(true)
+    expect(scrollToContent).not.toHaveBeenCalled()
+    handle.unmount()
+  })
 })

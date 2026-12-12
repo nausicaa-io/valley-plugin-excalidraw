@@ -16,6 +16,7 @@ import { listRealmEntries } from './realmIndex'
 import { noteDrawingEdited, recentlyEditedDrawings } from './recentDrawings'
 import { uiText } from './localization'
 import { linkTarget } from './links'
+import { openAtDrawing } from './popoverAnchor'
 
 export { linkTarget }
 
@@ -103,10 +104,8 @@ const ItemPicker: FC<{ items: PickerItem[]; onPick(key: string): void; placehold
 
 /** Let the user choose one of `items` in a popover with a search field; the chosen key, or null when dismissed. */
 export async function pickItem(api: ValleyPluginApi, items: PickerItem[], texts: { placeholder: string; empty: string; title?: string }): Promise<string | null> {
-  const view = document.defaultView
-  const target = { x: Math.round((view?.innerWidth ?? 800) / 2), y: Math.round((view?.innerHeight ?? 600) / 4) }
   let chosen: string | null = null
-  await api.ui.openPopover((ctx) => <ItemPicker items={items} placeholder={texts.placeholder} empty={texts.empty} onPick={(key) => { chosen = key; ctx.close() }} />, target, { width: 440, ariaLabel: texts.title ?? uiText('excalidraw.picker.title'), className: 'excalidraw-picker-panel' })
+  await openAtDrawing(api, 440, (target) => api.ui.openPopover((ctx) => <ItemPicker items={items} placeholder={texts.placeholder} empty={texts.empty} onPick={(key) => { chosen = key; ctx.close() }} />, target, { width: 440, ariaLabel: texts.title ?? uiText('excalidraw.picker.title'), className: 'excalidraw-picker-panel' }))
   return chosen
 }
 

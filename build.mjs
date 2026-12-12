@@ -26,7 +26,15 @@ export default async function ({ root, outDir }) {
   await fs.copyFile(path.join(katex, 'LICENSE'), path.join(outDir, 'assets/katex/LICENSE'))
   await fs.mkdir(path.join(outDir, 'assets/marked'), { recursive: true })
   await fs.copyFile(path.join(path.dirname(require.resolve('marked/package.json')), 'LICENSE.md'), path.join(outDir, 'assets/marked/LICENSE.md'))
-  await fs.cp(path.join(root, 'vendor/pdfjs'), path.join(outDir, 'assets/pdfjs'), { recursive: true })
+  // pdf.js data (CMaps, standard fonts, image decoders) ships as base64 modules: the plugin's assets load by import, not fetch.
+  const pdfData = /\.(bcmap|pfb|wasm)$/
+  await fs.cp(path.join(root, 'vendor/pdfjs'), path.join(outDir, 'assets/pdfjs'), { recursive: true, filter: (file) => !pdfData.test(file) })
+  for (const folder of ['cmaps', 'standard_fonts', 'wasm']) {
+    for (const file of (await fs.readdir(path.join(root, 'vendor/pdfjs', folder))).filter((name) => pdfData.test(name))) {
+      const data = await fs.readFile(path.join(root, 'vendor/pdfjs', folder, file))
+      await fs.writeFile(path.join(outDir, 'assets/pdfjs', folder, `${file}.js`), `export default ${escapePublicationNames(JSON.stringify(data.toString('base64')))};\n`)
+    }
+  }
   let fontExportPatches = 0
   const plugins = [{ name: 'plugin-owned-fonts', setup(builder) {
       builder.onLoad({ filter: /[\\/]browser-fs-access[\\/]dist[\\/]file-save-[^\\/]+\.js$/ }, async ({ path: file }) => ({ contents: patchNativeEffects(await fs.readFile(file, 'utf8'), path.basename(file), JSON.parse(await fs.readFile(path.join(path.dirname(file), '../package.json'), 'utf8')).version), loader: 'js', resolveDir: path.dirname(file) }))

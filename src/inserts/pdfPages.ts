@@ -24,12 +24,44 @@ export function parsePageRange(text: string, count: number): number[] {
 export interface PdfPage { page: number; dataURL: string; width: number; height: number }
 interface PdfJs {
   GlobalWorkerOptions: { workerPort: unknown; workerSrc: string }
-  getDocument(source: { data: Uint8Array; isEvalSupported: boolean; useSystemFonts: boolean; disableFontFace: boolean; enableXfa: boolean; stopAtErrors: boolean }): PdfLoading
+  getDocument(source: PdfSource): PdfLoading
 }
+interface PdfSource {
+  data: Uint8Array; isEvalSupported: boolean; useSystemFonts: boolean; disableFontFace: boolean; enableXfa: boolean; stopAtErrors: boolean
+  cMapUrl: string; cMapPacked: boolean; standardFontDataUrl: string; wasmUrl: string; useWorkerFetch: boolean; BinaryDataFactory: new () => PdfData
+}
+interface PdfData { fetch(request: { kind: string; filename: string }): Promise<Uint8Array> }
+const DATA_FOLDERS: Record<string, string> = { cMapUrl: 'cmaps', standardFontDataUrl: 'standard_fonts', wasmUrl: 'wasm' }
 interface PdfLoading { promise: Promise<PdfDocument>; destroy(): Promise<void> }
 interface PdfDocument { numPages: number; getPage(page: number): Promise<{ getViewport(options: { scale: number }): { width: number; height: number }; render(options: { canvas: HTMLCanvasElement; canvasContext: CanvasRenderingContext2D; viewport: unknown; background?: string }): { promise: Promise<void> }; cleanup(): void }> }
 
-const open = (pdfjs: PdfJs, bytes: Uint8Array): PdfLoading => pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false, useSystemFonts: true, disableFontFace: false, enableXfa: false, stopAtErrors: false })
+/**
+ * PDF.js's CMaps (text in fonts a PDF does not embed, such as CJK), standard fonts and JPEG 2000 / JBIG2 decoders, read
+ * from the bundled base64 modules: the plugin's assets load by import, not fetch.
+ */
+export function bundledPdfData(assetBase: string, load: (url: string) => Promise<{ default: string }> = (url) => import(/* @vite-ignore */ url)): new () => PdfData {
+  return class {
+    async fetch({ kind, filename }: { kind: string; filename: string }): Promise<Uint8Array> {
+      const folder = DATA_FOLDERS[kind]
+      if (!folder || /^Liberation/.test(filename) || !/^[\w.-]+$/.test(filename)) throw new Error(`No bundled PDF data ${kind} ${filename}.`)
+      const text = atob((await load(`${assetBase}pdfjs/${folder}/${filename}.js`)).default)
+      const bytes = new Uint8Array(text.length)
+      for (let index = 0; index < text.length; index++) bytes[index] = text.charCodeAt(index)
+      return bytes
+    }
+  }
+}
+
+/**
+ * Fonts a PDF names but does not embed come from the bundled standard fonts; the sans family (its font files are
+ * OFL-licensed and not bundled) falls back to the system's sans-serif.
+ */
+export const pdfSource = (bytes: Uint8Array, assetBase: string): PdfSource => ({
+  data: bytes.slice(), isEvalSupported: false, useSystemFonts: false, disableFontFace: false, enableXfa: false, stopAtErrors: false,
+  cMapUrl: `${assetBase}pdfjs/cmaps/`, cMapPacked: true, standardFontDataUrl: `${assetBase}pdfjs/standard_fonts/`, wasmUrl: `${assetBase}pdfjs/wasm/`,
+  useWorkerFetch: false, BinaryDataFactory: bundledPdfData(assetBase)
+})
+const open = (pdfjs: PdfJs, bytes: Uint8Array, assetBase: string): PdfLoading => pdfjs.getDocument(pdfSource(bytes, assetBase))
 
 let library: Promise<PdfJs> | null = null
 /** PDF.js from the plugin's assets, with its worker in a background thread when the frame allows one. */
@@ -53,7 +85,7 @@ function loadPdfJs(assetBase: string, owner: Document): Promise<PdfJs> {
 /** The page count of the PDF in `bytes`. */
 export async function pdfPageCount(bytes: Uint8Array, assetBase: string, owner: Document): Promise<number> {
   const pdfjs = await loadPdfJs(assetBase, owner)
-  const loading = open(pdfjs, bytes)
+  const loading = open(pdfjs, bytes, assetBase)
   try { return (await loading.promise).numPages } finally { await loading.destroy() }
 }
 
@@ -63,7 +95,7 @@ export async function pdfPageCount(bytes: Uint8Array, assetBase: string, owner: 
  */
 export async function renderPdfPages(bytes: Uint8Array, pages: number[], scale: number, assetBase: string, owner: Document): Promise<PdfPage[]> {
   const pdfjs = await loadPdfJs(assetBase, owner)
-  const loading = open(pdfjs, bytes)
+  const loading = open(pdfjs, bytes, assetBase)
   try {
     const document = await loading.promise
     const rendered: PdfPage[] = []

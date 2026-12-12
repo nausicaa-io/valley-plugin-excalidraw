@@ -34,6 +34,8 @@ export interface DrawingSession {
   insertRealmFile?(path: string, as: 'image' | 'embed'): Promise<void>
   /** The document this drawing is shown in: pictures that need layout (formulas, notes, SVG files) are drawn there. */
   owner?(): Document
+  /** A point in this drawing for a form opened from the palette: the pointer when it is over the drawing, else near the top. */
+  popoverAnchor?(width: number): HTMLElement | null
   /** Place pictures (formulas, code blocks, notes, PDF pages) in this drawing; the new elements' ids. */
   insertPictures?(pictures: InsertedPicture[], layout: PictureLayout): Promise<string[]>
   /** Give picture element `id` a new picture (an edited formula or code block). */

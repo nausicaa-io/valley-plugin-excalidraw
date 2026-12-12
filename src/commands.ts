@@ -11,6 +11,7 @@ import { EMPTY_MARKDOWN_DRAWING, isMarkdownDrawingPath } from './markdownDrawing
 import { drawingSettings, newDrawingName } from './settings'
 import { listRealmFiles } from './realmIndex'
 import { uiText } from './localization'
+import { openAtDrawing } from './popoverAnchor'
 
 const resultText = { type: 'string', maxLength: 16777216 }
 const resultNumber = { type: 'number' }
@@ -56,13 +57,11 @@ const extensionOf = (path: string): string => ['.excalidraw.md', '.excalidraw.js
 
 /** Let the user choose one of a template folder's drawings; null when dismissed. */
 async function chooseTemplate(api: ValleyPluginApi, folder: string, templates: string[]): Promise<string | null> {
-  const view = document.defaultView
-  const target = { x: Math.round((view?.innerWidth ?? 800) / 2), y: Math.round((view?.innerHeight ?? 600) / 3) }
   const items = [{ id: '', label: uiText('excalidraw.template.blank') }, { type: 'separator' as const }, ...templates.map((path) => {
     const name = path.slice(path.lastIndexOf('/') + 1)
     return { id: path, label: name.slice(0, name.length - extensionOf(name).length), description: path.slice(folder.length + 1, path.length - name.length - 1) || undefined }
   })]
-  return api.ui.openMenu(items, target)
+  return openAtDrawing(api, 280, (target) => api.ui.openMenu(items, target))
 }
 
 /** The content a new drawing at `relPath` starts with: the configured template converted to its format, else an empty drawing. */

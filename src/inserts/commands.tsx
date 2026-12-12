@@ -19,6 +19,7 @@ import { fencedCode } from './codeImage'
 import { codePicture, isNotePath, isPdfPath, isPlainSvgPath, latexPicture, notePicture, pdfPageTotal, pdfPictures, pictureSource } from './pictures'
 import { parsePageRange } from './pdfPages'
 import { linkTarget } from '../links'
+import { openAtDrawing } from '../popoverAnchor'
 
 type Fail = (message: string, code?: string) => never
 const fail: Fail = (message, code = 'INVALID_INPUT') => { throw refused(message, code) }
@@ -32,10 +33,6 @@ function openDrawing(api: ValleyPluginApi) {
   return { drawing: drawing!, session: session!, owner: session!.owner?.() ?? document }
 }
 
-function centerTarget() {
-  const view = document.defaultView
-  return { x: Math.round((view?.innerWidth ?? 800) / 2), y: Math.round((view?.innerHeight ?? 600) / 5) }
-}
 
 interface SourceFormProps {
   title: string
@@ -95,7 +92,7 @@ export const SourceForm: FC<SourceFormProps> = ({ title, initial, language: init
 
 async function askSource(api: ValleyPluginApi, props: Omit<SourceFormProps, 'onSubmit' | 'onCancel'>): Promise<{ text: string; language: string } | null> {
   let chosen: { text: string; language: string } | null = null
-  await api.ui.openPopover((ctx) => <SourceForm {...props} onSubmit={(text, language) => { chosen = { text, language }; ctx.close() }} onCancel={() => ctx.close()} />, centerTarget(), { width: 520, ariaLabel: props.title, className: 'excalidraw-insert-panel' })
+  await openAtDrawing(api, 520, (target) => api.ui.openPopover((ctx) => <SourceForm {...props} onSubmit={(text, language) => { chosen = { text, language }; ctx.close() }} onCancel={() => ctx.close()} />, target, { width: 520, ariaLabel: props.title, className: 'excalidraw-insert-panel' }))
   return chosen
 }
 
@@ -264,7 +261,7 @@ export function registerPictureCommands(api: ValleyPluginApi): () => void {
       // From the palette a form asks for the pages and layout; the CLI names them (or takes the settings).
       if (input.path === undefined) {
         let chosen: PdfOptions | null = null
-        await api.ui.openPopover((ctx) => <PdfForm name={pdf.split('/').pop()!} count={count} initial={options} onSubmit={(next) => { chosen = next; ctx.close() }} onCancel={() => ctx.close()} />, centerTarget(), { width: 380, ariaLabel: uiText('excalidraw.insert.pdf.title'), className: 'excalidraw-insert-panel' })
+        await openAtDrawing(api, 380, (target) => api.ui.openPopover((ctx) => <PdfForm name={pdf.split('/').pop()!} count={count} initial={options} onSubmit={(next) => { chosen = next; ctx.close() }} onCancel={() => ctx.close()} />, target, { width: 380, ariaLabel: uiText('excalidraw.insert.pdf.title'), className: 'excalidraw-insert-panel' }))
         if (!chosen) fail(uiText('excalidraw.insert.cancelled'), 'CANCELLED')
         options = chosen!
       }

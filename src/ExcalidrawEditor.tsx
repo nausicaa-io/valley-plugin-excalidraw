@@ -26,6 +26,7 @@ import type { MountedPluginView, PluginEditorSnapshot } from '@valley/plugin-sdk
 import type { JumpAnchor } from '@valley/plugin-sdk/types'
 import { acceptsNativeDrawingRequest, executeNativeDrawingRequest, executeDrawingViewCallback } from './actions'
 import { uiText } from './localization'
+import { popoverAnchor } from './popoverAnchor'
 import { adoptDrawingDraft, claimDrawingDraftOwner, drawingDraft, saveDrawingDraft, registerDrawingSession, pendingDrawingView, notifyDrawing, subscribeDrawing } from './session'
 
 const AUTOSAVE_MS = 600
@@ -108,6 +109,17 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
   // A frontmatter edit waiting for the next save: it is applied to the file the save writes, with the scene as it is then.
   const frontmatterEdit = React.useRef<((content: string) => string) | null>(null)
   const draftRevision = React.useRef({ source: '', revision: 0 })
+  // Where the pointer last was over the drawing: forms opened from the palette appear there.
+  const pointerAt = React.useRef<{ x: number; y: number } | null>(null)
+  React.useEffect(() => {
+    const host = hostRef.current
+    if (!host) return
+    const move = (event: PointerEvent) => { pointerAt.current = { x: event.clientX, y: event.clientY } }
+    const leave = () => { pointerAt.current = null }
+    host.addEventListener('pointermove', move, true)
+    host.addEventListener('pointerleave', leave)
+    return () => { host.removeEventListener('pointermove', move, true); host.removeEventListener('pointerleave', leave) }
+  }, [])
   const [error, setError] = React.useState('')
   const errorRef = React.useRef('')
   // A drawing that never loaded offers no save: only its text, the default app and another read.
@@ -455,6 +467,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
           await handle.insertImage?.(image, { link: `[[${linkTarget(sessionApi, path)}]]`, customData: { realmFile: path } }, isDrawingPath(path) ? 800 : 640)
         },
         owner: () => hostRef.current?.ownerDocument ?? document,
+        popoverAnchor: (width) => hostRef.current ? popoverAnchor(hostRef.current, pointerAt.current, width) : null,
         insertPictures: async (pictures, layout) => { active(); if (!handle.insertPictures) throw new Error(uiText('excalidraw.insert.noDrawing')); return handle.insertPictures(pictures, layout) },
         replacePicture: async (id, picture) => { active(); if (!handle.replacePicture) throw new Error(uiText('excalidraw.insert.noDrawing')); handle.replacePicture(id, picture) },
         insertShapes: async (shapes, size) => { active(); if (!handle.insertShapes) throw new Error(uiText('excalidraw.insert.noDrawing')); return handle.insertShapes(shapes, size) },
