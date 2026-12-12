@@ -1,7 +1,7 @@
 export interface OutlineItem { id: string; label: string }
-export interface OutlineFrame extends OutlineItem { named: boolean; items: OutlineItem[] }
-export interface OutlineLink extends OutlineItem { link: string }
-export interface OutlineImage extends OutlineItem { mimeType: string; realmFile: string | null }
+interface OutlineFrame extends OutlineItem { named: boolean; items: OutlineItem[] }
+interface OutlineLink extends OutlineItem { link: string }
+interface OutlineImage extends OutlineItem { mimeType: string; realmFile: string | null }
 export interface DrawingOutline { frames: OutlineFrame[]; loose: OutlineItem[]; links: OutlineLink[]; images: OutlineImage[] }
 
 type Element = { id?: unknown; type?: unknown; isDeleted?: unknown; frameId?: unknown; containerId?: unknown; name?: unknown; text?: unknown; originalText?: unknown; link?: unknown; fileId?: unknown; customData?: unknown }

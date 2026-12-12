@@ -11,7 +11,7 @@ const PENDING_BYTES = 32 * 1024 * 1024
 const PENDING_ENTRIES = 32
 const RETIRED = 'Drawing preview is no longer active'
 /** A read or render that has not settled by then gives its slot back, so one stuck task cannot stall every preview. */
-export const PREVIEW_TASK_TIMEOUT_MS = 20_000
+const PREVIEW_TASK_TIMEOUT_MS = 20_000
 const ACTIVE_CHECK_MS = 1_000
 
 function createQueue() {

@@ -10,7 +10,7 @@ export interface LatexImage { svg: string; width: number; height: number }
 export class LatexError extends Error {}
 
 /** Size of formula text, in pixels: about the size of the drawing's normal text. */
-export const LATEX_FONT_SIZE = 28
+const LATEX_FONT_SIZE = 28
 const COLOR = '#1e1e1e'
 const PADDING = 6
 const STYLE_ID = 'valley-excalidraw-katex'

@@ -47,7 +47,7 @@ interface SourceFormProps {
 }
 
 /** A text field with a live preview: the formula or code drawn the way it will appear in the drawing. */
-export const SourceForm: FC<SourceFormProps> = ({ title, initial, language: initialLanguage, submit, placeholder, preview, onSubmit, onCancel }) => {
+const SourceForm: FC<SourceFormProps> = ({ title, initial, language: initialLanguage, submit, placeholder, preview, onSubmit, onCancel }) => {
   const [text, setText] = React.useState(initial)
   const [language, setLanguage] = React.useState(initialLanguage ?? '')
   const [picture, setPicture] = React.useState<{ src?: string; error?: string }>({})
@@ -96,10 +96,10 @@ async function askSource(api: ValleyPluginApi, props: Omit<SourceFormProps, 'onS
   return chosen
 }
 
-export interface PdfOptions { pages: string; columns: number; scale: number; frames: boolean; lock: boolean }
+interface PdfOptions { pages: string; columns: number; scale: number; frames: boolean; lock: boolean }
 
 /** Which pages of a PDF to place, how many in a row, how sharp, framed and locked. */
-export const PdfForm: FC<{ name: string; count: number; initial: PdfOptions; onSubmit(options: PdfOptions): void; onCancel(): void }> = ({ name, count, initial, onSubmit, onCancel }) => {
+const PdfForm: FC<{ name: string; count: number; initial: PdfOptions; onSubmit(options: PdfOptions): void; onCancel(): void }> = ({ name, count, initial, onSubmit, onCancel }) => {
   const [options, setOptions] = React.useState(initial)
   const set = (patch: Partial<PdfOptions>) => setOptions((current) => ({ ...current, ...patch }))
   let error = ''

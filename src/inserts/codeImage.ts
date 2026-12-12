@@ -4,7 +4,7 @@
  * the rest of the drawing).
  */
 
-export type TokenKind = 'plain' | 'keyword' | 'string' | 'comment' | 'number' | 'type' | 'tag' | 'attribute'
+type TokenKind = 'plain' | 'keyword' | 'string' | 'comment' | 'number' | 'type' | 'tag' | 'attribute'
 export interface Token { text: string; kind: TokenKind }
 
 interface Grammar { keywords: Set<string>; types?: Set<string>; line?: string[]; block?: [string, string][]; strings: string[]; markup?: boolean; caseless?: boolean }

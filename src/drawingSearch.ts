@@ -5,7 +5,7 @@ import { revealInDrawing } from './DrawingPanel'
 
 export const DRAWING_TEXT_DATASET = 'drawing_text'
 export const DRAWING_FILES_DATASET = 'drawing_files'
-export const DRAWING_TEXT_CARD = 'drawing-text'
+const DRAWING_TEXT_CARD = 'drawing-text'
 const MAX_TEXT = 20_000
 const MAX_RECORDS = 5_000
 const PAGE = 1_000

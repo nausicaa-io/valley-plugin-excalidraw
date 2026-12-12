@@ -30,7 +30,7 @@ export async function drawingBacklinks(pluginApi: Pick<ValleyPluginApi, 'documen
 }
 
 /** Open a drawing element's link: a realm link in Valley (creating a missing note like a click on the canvas), else through the link handlers. */
-export function openElementLink(pluginApi: ValleyPluginApi, href: string, fromPath: string): void {
+function openElementLink(pluginApi: ValleyPluginApi, href: string, fromPath: string): void {
   const link = parseRealmLink(href)
   if (!link) { void pluginApi.links.open(href); return }
   const destination = realmLinkDestination(pluginApi, link, fromPath)
@@ -51,7 +51,7 @@ export function revealInDrawing(pluginApi: ValleyPluginApi, path: string, ids: s
  * Change a Markdown drawing's frontmatter. An open drawing saves the edit together with what is on its canvas, so
  * neither unsaved strokes nor the edit get lost; a closed one is changed on disk, refused if the file changed meanwhile.
  */
-export async function updateDrawingFrontmatter(pluginApi: Pick<ValleyPluginApi, 'realm'>, path: string, edit: (content: string) => string): Promise<void> {
+async function updateDrawingFrontmatter(pluginApi: Pick<ValleyPluginApi, 'realm'>, path: string, edit: (content: string) => string): Promise<void> {
   const session = drawingSession(path)
   if (session?.frontmatter) return session.frontmatter(edit)
   const file = await pluginApi.realm.readFileBaseline(path)

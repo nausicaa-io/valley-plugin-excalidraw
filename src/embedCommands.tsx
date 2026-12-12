@@ -20,14 +20,14 @@ import { openAtDrawing } from './popoverAnchor'
 
 export { linkTarget }
 
-export type Placement = 'current' | 'tab' | 'right'
+type Placement = 'current' | 'tab' | 'right'
 
 const folderOf = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 
-export const embedLink = (api: Pick<ValleyPluginApi, 'workspace'>, path: string): string => `![[${linkTarget(api, path)}]]`
+const embedLink = (api: Pick<ValleyPluginApi, 'workspace'>, path: string): string => `![[${linkTarget(api, path)}]]`
 
-export function openDrawing(api: ValleyPluginApi, path: string, placement: Placement): void {
+function openDrawing(api: ValleyPluginApi, path: string, placement: Placement): void {
   if (placement === 'right') api.workspace.openFile(path, undefined, { split: 'right' })
   else api.workspace.openFile(path, undefined, placement === 'tab' ? { newTab: true } : undefined)
 }
@@ -49,14 +49,14 @@ async function insertEmbed(api: ValleyPluginApi, path: string): Promise<string> 
 }
 
 /** Drawings in the realm, most recently changed first. */
-export async function realmDrawings(api: Pick<ValleyPluginApi, 'index'>): Promise<string[]> {
+async function realmDrawings(api: Pick<ValleyPluginApi, 'index'>): Promise<string[]> {
   const entries = await listRealmEntries(api, '', isDrawingPath, 5000, true)
   return entries.sort((left, right) => right.mtimeMs - left.mtimeMs || left.relPath.localeCompare(right.relPath)).map((entry) => entry.relPath)
 }
 
 /** The drawing last created or saved in this session that still exists, else the most recently changed one in the realm.
  *  A drawing made a moment ago may not be indexed yet, so a recent path the index lacks counts once the realm has it. */
-export async function lastEditedDrawing(api: ValleyPluginApi): Promise<string | null> {
+async function lastEditedDrawing(api: ValleyPluginApi): Promise<string | null> {
   const all = await realmDrawings(api)
   const known = new Set(all)
   for (const path of [...recentlyEditedDrawings()].reverse()) {
@@ -133,7 +133,7 @@ async function createAndOpen(api: ValleyPluginApi, placement: Placement) {
 }
 
 /** Create a drawing next to the active note (or in the drawing folder), embed it at the caret and open it to the right. */
-export async function createAndEmbed(api: ValleyPluginApi, ctx: CommandContext) {
+async function createAndEmbed(api: ValleyPluginApi, ctx: CommandContext) {
   const note = activeNote(api)
   const { relPath, baseline, content } = await createDrawingFile(api, drawingSettings(api).drawingFolder || folderOf(note))
   const revert = guardedCreatedFileRevert(api.realm, relPath, content, baseline, 'Create Excalidraw drawing')

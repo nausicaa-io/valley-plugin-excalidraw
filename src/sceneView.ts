@@ -12,7 +12,7 @@
  */
 import type { RawScene } from './sceneSerialization'
 
-export type SceneViewKind = 'element' | 'group' | 'area' | 'frame' | 'clippedframe' | 'heading'
+type SceneViewKind = 'element' | 'group' | 'area' | 'frame' | 'clippedframe' | 'heading'
 export interface SceneViewSpec { kind: SceneViewKind; ref: string; padding: number | null }
 export interface SceneView {
   scene: RawScene

@@ -27,7 +27,7 @@
 import { compressToBase64, decompressFromBase64 } from 'lz-string'
 import { SCENE_SOURCE, type RawScene } from './sceneSerialization'
 
-export const MARKDOWN_DRAWING_EXTENSION = '.excalidraw.md'
+const MARKDOWN_DRAWING_EXTENSION = '.excalidraw.md'
 export const DRAWING_FRONTMATTER_KEY = 'excalidraw-plugin'
 const COMPRESSED_LINE = 256
 

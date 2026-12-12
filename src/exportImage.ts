@@ -7,7 +7,7 @@ import { normalizeRelPathOpt } from '@valley/plugin-sdk/paths'
 import type { RawScene } from './sceneSerialization'
 
 export type ExportFormat = 'png' | 'svg'
-export type AutoExport = 'off' | ExportFormat | 'both'
+type AutoExport = 'off' | ExportFormat | 'both'
 
 export interface ExportOptions {
   format: ExportFormat

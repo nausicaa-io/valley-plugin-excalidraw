@@ -2,7 +2,7 @@
  * Put realm files into the open drawing: an image or another drawing as a picture that follows its file, or any file
  * (a note, a PDF, …) as an embedded preview. From the palette with a file picker, or from the CLI with `path`.
  */
-import type { PluginCommand, ValleyPluginApi } from '@valley/plugin-sdk'
+import type { ValleyPluginApi } from '@valley/plugin-sdk'
 import { normalizeRelPathOpt } from '@valley/plugin-sdk/paths'
 import { refused } from './commands'
 import { pickDrawing } from './embedCommands'

@@ -11,7 +11,7 @@ import { listRealmEntries } from './realmIndex'
 import { uiText } from './localization'
 
 type Element = Record<string, unknown> & { id: string; type: string; x: number; y: number; width: number; height: number }
-export type ShapeType = 'rectangle' | 'ellipse' | 'diamond' | 'text' | 'arrow' | 'line' | 'frame'
+type ShapeType = 'rectangle' | 'ellipse' | 'diamond' | 'text' | 'arrow' | 'line' | 'frame'
 export interface ShapeSpec {
   type: ShapeType
   ref?: string
@@ -294,7 +294,7 @@ const number = (description: string) => ({ type: 'number', minimum: -1e7, maximu
 const size = (description: string) => ({ type: 'number', minimum: 0, maximum: 1e6, description })
 const pathField = string('Realm-relative drawing path (.excalidraw, .excalidraw.md or .excalidraw.svg). Defaults to the drawing in the active tab.', 1024)
 const revisionField = { type: 'string', description: 'The revision `inspect` returned; the edit is refused when the drawing changed since. Leave out to edit the current state.' }
-export const shapeSchema = object({
+const shapeSchema = object({
   type: { enum: SHAPES, description: 'rectangle, ellipse, diamond, text, arrow, line or frame.' },
   ref: string('A name for this new element that arrows (from/to) and frames (children) in the same call can use.', 100),
   x: number('Left edge. Leave x and y out to place it after the previous shape.'), y: number('Top edge.'),
@@ -307,7 +307,7 @@ export const shapeSchema = object({
   to: string('Arrow or line end: the ref of a new element or the id of an existing one.', 100),
   children: { type: 'array', maxItems: MAX_ITEMS, items: { type: 'string', maxLength: 100 }, description: 'Frame members: refs of new elements or ids of existing ones.' }
 }, ['type'])
-export const changeSchema = object({
+const changeSchema = object({
   id: string('Element id from inspect.', 100), text: string('New label, text or frame name; an empty label removes the words.'),
   x: number('New left edge.'), y: number('New top edge.'), width: size('New width.'), height: size('New height.'),
   link: { type: ['string', 'null'], maxLength: 2000, description: 'New link; null or "" removes it.' },

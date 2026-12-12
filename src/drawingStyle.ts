@@ -10,12 +10,12 @@ import { isDrawingPath } from './formats'
 import { pickItem } from './embedCommands'
 import type { RawScene } from './island'
 
-export type StrokeStyle = 'solid' | 'dashed' | 'dotted'
+type StrokeStyle = 'solid' | 'dashed' | 'dotted'
 export interface Pen { name: string; color: string; width: number; style: StrokeStyle; roughness: number; opacity: number }
 export interface StyleSettings { gridOnOpen: boolean; gridStep: number; pens: Pen[] }
 
 export const DEFAULT_PENS = 'Fine pen: #1e1e1e, 1, solid, 0, 100\nMarker: #1971c2, 4, solid, 1, 100\nHighlighter: #ffd43b, 16, solid, 0, 40'
-export const DEFAULT_GRID_STEP = 5
+const DEFAULT_GRID_STEP = 5
 const STYLES: readonly StrokeStyle[] = ['solid', 'dashed', 'dotted']
 const COLOR = /^(#[0-9a-f]{3,8}|[a-z]{3,20}|transparent)$/i
 

@@ -61,7 +61,7 @@ export function repointLinks(text: string, from: string, to: string): { text: st
 
 type Converted = { path: string; from: string; links: number; notes: string[] }
 
-export async function convertDrawing(api: ValleyPluginApi, path: string, to: DrawingFormat) {
+async function convertDrawing(api: ValleyPluginApi, path: string, to: DrawingFormat) {
   const target = convertedPath(path, to)
   if (!target) throw refused(isDrawingPath(path) ? uiText('excalidraw.convert.same') : uiText('excalidraw.convert.notDrawing'), 'INVALID_INPUT')
   if (await api.realm.fileInfo(target)) throw refused(uiText('excalidraw.convert.exists', { path: target }), 'CONFLICT')

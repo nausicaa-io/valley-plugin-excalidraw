@@ -1,7 +1,7 @@
 import type { ValleyPluginApi } from '@valley/plugin-sdk'
 import { DEFAULT_LIBRARY_PATH } from './libraryFile'
 
-export type DrawingFormat = '.excalidraw' | '.excalidraw.md'
+type DrawingFormat = '.excalidraw' | '.excalidraw.md'
 /** How drawings are shown: in the app's theme, or always light or dark. Saved drawings are the same either way. */
 export type DrawingTheme = 'app' | 'light' | 'dark'
 
@@ -24,7 +24,7 @@ export interface DrawingSettings {
   libraryPath: string
 }
 
-export const DEFAULT_DRAWING_SETTINGS: DrawingSettings = {
+const DEFAULT_DRAWING_SETTINGS: DrawingSettings = {
   newDrawingFormat: '.excalidraw.md',
   drawingFolder: '',
   drawingTemplate: '',

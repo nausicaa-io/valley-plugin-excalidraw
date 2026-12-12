@@ -26,7 +26,7 @@ const exportInputSchema = {
   additionalProperties: false
 }
 
-export function parseExportInput(raw: unknown): ExportInput {
+function parseExportInput(raw: unknown): ExportInput {
   if (raw === undefined || raw === null) return {}
   if (typeof raw !== 'object' || Array.isArray(raw)) throw refused('Expected export options.', 'INVALID_INPUT')
   const input = raw as Record<string, unknown>
@@ -49,7 +49,7 @@ function targetDrawing(api: ValleyPluginApi, path: string | undefined): string {
 }
 
 /** Export `path` (or the active drawing) as `format` with the export settings, overridden by `input`. */
-export async function exportImageCommand(api: ValleyPluginApi, format: ExportFormat, input: ExportInput): Promise<{ path: string }> {
+async function exportImageCommand(api: ValleyPluginApi, format: ExportFormat, input: ExportInput): Promise<{ path: string }> {
   const drawing = targetDrawing(api, input.path)
   const { scene } = await readDrawing(api, drawing)
   const settings = exportSettings(api)
