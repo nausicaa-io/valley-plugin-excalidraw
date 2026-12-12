@@ -89,3 +89,19 @@ describe('drawing library file', () => {
     expect(drawingSettings({ settings: { get: () => ({ libraryPath: '' }) } } as never).libraryPath).toBe('')
   })
 })
+
+describe('drawing library folder', () => {
+  it('creates the missing folder with the first item', async () => {
+    const { realm, state } = fakeRealm(null)
+    let folders: string[] = [], ready = false
+    const write = realm.writeFileGuarded
+    realm.writeFileGuarded = async (path, content, expected) => ready ? write(path, content, expected) : { ok: false, reason: 'error' }
+    const backend = { call: async (_name: string, input: { path: string }) => { folders.push(input.path); ready = true } }
+    const file = libraryFile({ realm, backend } as never, DEFAULT_LIBRARY_PATH)
+    await file.load()
+    await file.save([item('a')])
+    expect(folders).toEqual(['Excalidraw/Libraries'])
+    expect(state.writes).toHaveLength(1)
+    folders = []
+  })
+})

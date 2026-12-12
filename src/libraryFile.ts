@@ -41,8 +41,8 @@ export interface LibraryFile {
 }
 
 /** The drawing library kept as one realm file, shared by every drawing. */
-export function libraryFile(api: Pick<ValleyPluginApi, 'realm'>, path: string): LibraryFile {
-  let last: string | null = null, writable = false, disposed = false
+export function libraryFile(api: Pick<ValleyPluginApi, 'realm'> & Partial<Pick<ValleyPluginApi, 'backend'>>, path: string): LibraryFile {
+  let last: string | null = null, writable = false, disposed = false, folderEnsured = !path.includes('/')
   let queue: Promise<unknown> = Promise.resolve()
   const listeners = new Set<(items: LibraryEntry[]) => void>()
   const read = async () => {
@@ -62,7 +62,13 @@ export function libraryFile(api: Pick<ValleyPluginApi, 'realm'>, path: string): 
         content = serializeLibrary(next)
         if (content === current.text) { last = content; return next }
       }
-      const result = await api.realm.writeFileGuarded(path, content, current.baseline)
+      let result = await api.realm.writeFileGuarded(path, content, current.baseline)
+      // The library's folder is created with its first item.
+      if (!result.ok && result.reason === 'error' && !current.baseline && !folderEnsured && api.backend) {
+        folderEnsured = true
+        await api.backend.call('realm.ensureFolder', { path: path.slice(0, path.lastIndexOf('/')) })
+        result = await api.realm.writeFileGuarded(path, content, current.baseline)
+      }
       if (result.ok) { last = content; return next }
       if (result.reason !== 'conflict') throw new Error(`The drawing library could not be saved to ${path}.`)
       current = await read()

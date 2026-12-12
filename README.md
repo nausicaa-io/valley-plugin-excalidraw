@@ -117,6 +117,17 @@ All of these render offline inside the plugin; none of them needs the network. A
 - In Markdown drawings (`.excalidraw.md`) a one-line formula is stored as its LaTeX (`id: $$e=mc^2$$`) and a PDF page as `id: [[Docs/Paper.pdf#page=2]]` under `## Embedded Files`, both drawn again on open; code pictures and multi-line formulas keep their picture in the drawing data. Excalidraw files (`.excalidraw`) keep every picture with its source in `customData`.
 - From the CLI every command takes its input directly and opens no form: `{"tex": "…"}`, `{"code": "…", "language": "ts"}`, `{"path": "Notes/Plan.md"}`, `{"path": "Docs/Paper.pdf", "pages": "1-3", "columns": 3, "scale": 2, "frames": true, "lock": false}` (missing options come from the settings), `{"path": "Icons/logo.svg"}`, and `edit-picture` `{"id": "…", "tex": "…"}` or `{"code": "…"}`.
 
+### Image tools
+
+The stock image tools crop a picture (double-click it, or Crop image in its menu). Four commands work on the selected pictures, or on the picture named by `id` from the CLI; each is one undo step:
+
+| Command | What it does |
+| --- | --- |
+| Excalidraw: Reset image to 100 % size | back to the picture's own size, keeping its middle: the cropped part's size for a cropped picture, the placed size for a formula, code block, note or PDF page |
+| Excalidraw: Reset image aspect ratio | the picture's own proportions at its current width |
+| Excalidraw: Duplicate image with its own copy | a copy with a new element and its own copy of the picture data, placed free of the drawing, so the two never share an edit of the data |
+| Excalidraw: Annotate image in a new drawing | writes `<picture name> annotated` (in the new-drawing format) next to the drawing, with the picture locked at the size it is shown, and opens it in a new tab. The original picture then shows that drawing and follows it, so whatever is drawn over the picture appears in place |
+
 ### Searching, presenting and full screen
 
 - **Excalidraw: Search in drawing…** lists every text, frame name and link in the open drawing, with the frame each sits in; type to narrow it and pick one to select it and bring it into view. From the CLI `query` finds every element that contains all its words (any case) and selects them all: `valley run excalidraw:find --input-json '{"query":"budget"}'` returns the matching element ids.

@@ -74,12 +74,19 @@ export interface EditorHandle {
   insertPictures?(pictures: InsertedPicture[], layout: PictureLayout): string[]
   /** Give the picture element `id` a new picture and size, keeping its middle where it was. */
   replacePicture?(id: string, picture: InsertedPicture): void
+  /**
+   * Change elements as one undo step: `edit` gets the live elements and the drawing's files and returns the elements to
+   * write (changed or new, by id), files to add and what to select; the ids written.
+   */
+  editElements?(edit: ElementEdit): string[]
   /** Add imported shapes (their positions relative to the import's top left) at the middle of the view as one group. */
   insertShapes?(shapes: ImportedElement[], size: { width: number; height: number }): string[]
   /** Tear the island down (unmounts its React root). */
   unmount(): void
 }
 
+export interface ElementEditResult { elements: Record<string, unknown>[]; files?: { id: string; mimeType: string; dataURL: string }[]; select?: string[] }
+export type ElementEdit = (elements: readonly Record<string, unknown>[], files: Readonly<Record<string, { mimeType: string; dataURL: string }>>, place: (size: { width: number; height: number }) => { x: number; y: number }) => ElementEditResult
 /** A picture to place: its data, the size it is placed at, and its element's link and custom data. */
 export interface InsertedPicture { file: { dataURL: string; mimeType: string }; width: number; height: number; element: { link?: string | null; customData?: Record<string, unknown> } }
 /** Room between a framed picture and its frame, in scene units. */
@@ -579,6 +586,22 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       flushSync(() => imp?.updateScene({ elements: elements.map((element) => element.id === id ? next : element), appState: { selectedElementIds: { [id]: true } }, captureUpdate: CaptureUpdateAction.IMMEDIATELY } as unknown as Parameters<ImperativeApi['updateScene']>[0]))
       serialization.invalidate()
       opts.onChange()
+    },
+    editElements(edit) {
+      if (disposed || !imp) throw new Error('The drawing is not open.')
+      const all = imp.getSceneElementsIncludingDeleted()
+      const live = all.filter((element) => !element.isDeleted) as unknown as Record<string, unknown>[]
+      const result = edit(live, imp.getFiles() as unknown as Record<string, { mimeType: string; dataURL: string }>, placeFree)
+      if (!result.elements.length) return []
+      if (result.files?.length) imp.addFiles(result.files.map((file) => ({ ...file, created: Date.now() })) as unknown as Parameters<ImperativeApi['addFiles']>[0])
+      const written = restoreElements(result.elements.map((element) => ({ ...element, version: Number(element.version ?? 1) + 1, versionNonce: Math.floor(Math.random() * 2 ** 31), updated: Date.now() })) as unknown as Parameters<typeof restoreElements>[0], null, { repairBindings: true })
+      const byId = new Map(written.map((element) => [element.id, element]))
+      const next = [...all.map((element) => byId.get(element.id) ?? element), ...written.filter((element) => !all.some((existing) => existing.id === element.id))]
+      const select = result.select ?? written.map((element) => element.id)
+      flushSync(() => imp?.updateScene({ elements: next, appState: { selectedElementIds: Object.fromEntries(select.map((id) => [id, true])) }, captureUpdate: CaptureUpdateAction.IMMEDIATELY } as unknown as Parameters<ImperativeApi['updateScene']>[0]))
+      serialization.invalidate()
+      opts.onChange()
+      return written.map((element) => element.id)
     },
     insertShapes(shapes, size) {
       if (disposed || !imp) throw new Error('The drawing is not open.')

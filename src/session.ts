@@ -1,7 +1,7 @@
 import type { FileBaseline } from '@valley/plugin-sdk/types'
 import type { MountedPluginView, ValleyPluginApi } from '@valley/plugin-sdk'
 import type { RawScene, EditorHandle } from './island'
-import type { InsertedPicture, PictureLayout } from './islandRuntime'
+import type { ElementEdit, InsertedPicture, PictureLayout } from './islandRuntime'
 import type { ImportedElement } from './inserts/svgImport'
 import { api } from './runtime'
 import type { DrawingStats } from './drawingStats'
@@ -40,6 +40,8 @@ export interface DrawingSession {
   insertPictures?(pictures: InsertedPicture[], layout: PictureLayout): Promise<string[]>
   /** Give picture element `id` a new picture (an edited formula or code block). */
   replacePicture?(id: string, picture: InsertedPicture): Promise<void>
+  /** Change or add elements as one undo step (see EditorHandle.editElements); the ids written. */
+  editElements?(edit: ElementEdit): Promise<string[]>
   /** Place shapes imported from an SVG file as one group; the new elements' ids. */
   insertShapes?(shapes: ImportedElement[], size: { width: number; height: number }): Promise<string[]>
   persistence?(): Promise<{ diskRevision: string; draftRevision: string; dirty: boolean; uncertain: boolean; error: string }>

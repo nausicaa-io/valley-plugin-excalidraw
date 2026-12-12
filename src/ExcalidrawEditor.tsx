@@ -488,6 +488,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         popoverAnchor: (width) => hostRef.current ? popoverAnchor(hostRef.current, pointerAt.current, width) : null,
         insertPictures: async (pictures, layout) => { active(); if (!handle.insertPictures) throw new Error(uiText('excalidraw.insert.noDrawing')); return handle.insertPictures(pictures, layout) },
         replacePicture: async (id, picture) => { active(); if (!handle.replacePicture) throw new Error(uiText('excalidraw.insert.noDrawing')); handle.replacePicture(id, picture) },
+        editElements: async (edit) => { active(); if (!handle.editElements) throw new Error(uiText('excalidraw.insert.noDrawing')); return handle.editElements(edit) },
         insertShapes: async (shapes, size) => { active(); if (!handle.insertShapes) throw new Error(uiText('excalidraw.insert.noDrawing')); return handle.insertShapes(shapes, size) },
         persistence,
         lifecycle: async (action, diskRevision, draftRevision, beforeEffect, beforeApply) => {

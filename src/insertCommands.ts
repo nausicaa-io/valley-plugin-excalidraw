@@ -11,6 +11,7 @@ import { uiText } from './localization'
 import { listRealmEntries } from './realmIndex'
 import { drawingSession } from './session'
 import { registerPictureCommands } from './inserts/commands'
+import { registerImageCommands } from './inserts/imageTools'
 
 const IMAGE_FILE = /\.(png|jpe?g|gif|webp|svg|avif|bmp|ico)$/i
 
@@ -66,7 +67,8 @@ export function registerInsertCommands(api: ValleyPluginApi): () => void {
   const offs = [
     register('insert-picture', 'Excalidraw: Insert image or drawing from the realm', 'excalidraw.command.insert.picture', 'image'),
     register('insert-file', 'Excalidraw: Insert any file from the realm', 'excalidraw.command.insert.file', 'embed'),
-    registerPictureCommands(api)
+    registerPictureCommands(api),
+    registerImageCommands(api)
   ]
   return () => { for (const off of offs.reverse()) off() }
 }

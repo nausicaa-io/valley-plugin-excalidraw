@@ -276,6 +276,35 @@ describe('drawing island serialization lifecycle', () => {
     handle.unmount()
   })
 
+  it('changes and adds elements as one undo step, with new picture data', async () => {
+    let elements: any[] = [{ id: 'pic', type: 'image', fileId: 'f1', x: 0, y: 0, width: 100, height: 50, isDeleted: false, version: 3 }, { id: 'gone', type: 'rectangle', x: 0, y: 0, width: 1, height: 1, isDeleted: true }]
+    const state = { viewBackgroundColor: '#fff', scrollX: 0, scrollY: 0, zoom: { value: 1 }, width: 1600, height: 1000, isLoading: false }
+    const addFiles = vi.fn(), updateScene = vi.fn((scene) => { elements = scene.elements ?? elements; Object.assign(state, scene.appState ?? {}) })
+    library.api = { getSceneElements: () => elements.filter((element) => !element.isDeleted), getSceneElementsIncludingDeleted: () => elements, getAppState: () => state, getFiles: () => ({ f1: { mimeType: 'image/png', dataURL: 'data:,' } }), addFiles, updateScene, setToast: vi.fn() }
+    library.serialize.mockReset().mockImplementation(() => '{}')
+    const host = document.createElement('div')
+    document.body.append(host)
+    let handle!: Awaited<ReturnType<typeof mountEditor>>
+    await act(async () => { handle = await mountEditor(host, { initialData: { elements: [] }, onChange: vi.fn(), onLinkOpen: vi.fn() }) })
+    let ids: string[] = []
+    act(() => { ids = handle.editElements!((live, files, place) => {
+      expect(live.map((element) => element.id)).toEqual(['pic'])
+      expect(Object.keys(files)).toEqual(['f1'])
+      const spot = place({ width: 100, height: 50 })
+      return { elements: [{ ...live[0], width: 200 }, { ...live[0], id: 'copy', fileId: 'f2', ...spot }], files: [{ id: 'f2', mimeType: 'image/png', dataURL: 'data:,' }] }
+    }) })
+    expect(ids).toEqual(['pic', 'copy'])
+    expect(addFiles.mock.calls[0][0][0]).toMatchObject({ id: 'f2' })
+    expect(elements.map((element) => element.id)).toEqual(['pic', 'gone', 'copy'])
+    expect(elements[0]).toMatchObject({ width: 200, version: 4 })
+    const copy = elements[2]
+    expect(copy.x + copy.width <= 0 || copy.x >= 200 || copy.y + copy.height <= 0 || copy.y >= 50).toBe(true)
+    expect(updateScene.mock.calls.at(-1)![0].captureUpdate).toBeDefined()
+    expect(state).toMatchObject({ selectedElementIds: { pic: true, copy: true } })
+    act(() => { expect(handle.editElements!(() => ({ elements: [] }))).toEqual([]) })
+    handle.unmount()
+  })
+
   it('places inserts free of what is already drawn and frames PDF pages with room for their link icons', async () => {
     let elements: any[] = [{ id: 'old', type: 'rectangle', x: 150, y: 120, width: 300, height: 160, isDeleted: false }]
     const state = { viewBackgroundColor: '#fff', scrollX: 0, scrollY: 0, zoom: { value: 1 }, width: 1600, height: 1000, isLoading: false }
