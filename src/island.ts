@@ -9,6 +9,8 @@ export type { EditorHandle, MountOptions, PreviewOptions, RawScene } from './isl
 
 type Island = Pick<typeof import('./islandRuntime'), 'configureAssets' | 'mountEditor' | 'renderPreviewSvg' | 'renderExportImage' | 'decodeDrawingSvg' | 'encodeDrawingSvg'>
 const islands = new WeakMap<Document, WeakMap<ValleyPluginApi, Promise<Island>>>()
+/** The drawing runtime script must load within this; a frame torn down mid-load settles at once. */
+export const ISLAND_LOAD_TIMEOUT_MS = 20_000
 
 function loadIsland(document: Document, sessionApi = api): Promise<Island> {
   const sessions = islands.get(document) ?? new WeakMap<ValleyPluginApi, Promise<Island>>()
@@ -17,17 +19,33 @@ function loadIsland(document: Document, sessionApi = api): Promise<Island> {
   if (existing) return existing
   const assetBase = sessionApi.assets.url('')
   const pending = new Promise<Island>((resolve, reject) => {
+    const view = document.defaultView
+    if (!view) { sessions.delete(sessionApi); reject(new Error('Drawing frame is gone')); return }
     const script = document.createElement('script')
+    let settled = false
+    const settle = (island: Island | null, error?: string): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timeout)
+      view.removeEventListener('pagehide', gone)
+      script.remove()
+      if (island) { resolve(island); return }
+      // Forget the failed load so the next preview or editor in this frame starts a fresh one.
+      if (sessions.get(sessionApi) === pending) sessions.delete(sessionApi)
+      reject(new Error(error))
+    }
+    const gone = (): void => settle(null, 'Drawing frame was closed while the drawing runtime loaded')
+    const timeout = setTimeout(() => settle(null, 'Drawing runtime took too long to load'), ISLAND_LOAD_TIMEOUT_MS)
+    view.addEventListener('pagehide', gone)
     script.type = 'module'
     script.src = sessionApi.assets.url('island.js')
     script.onload = () => {
-      const island = (document.defaultView as unknown as { valleyExcalidrawIsland?: Island })?.valleyExcalidrawIsland
-      if (!island) { sessions.delete(sessionApi); script.remove(); reject(new Error('Drawing runtime did not initialize')); return }
+      const island = (view as unknown as { valleyExcalidrawIsland?: Island }).valleyExcalidrawIsland
+      if (!island) { settle(null, 'Drawing runtime did not initialize'); return }
       island.configureAssets(assetBase)
-      script.remove()
-      resolve(island)
+      settle(island)
     }
-    script.onerror = () => { sessions.delete(sessionApi); script.remove(); reject(new Error('Unable to load drawing runtime')) }
+    script.onerror = () => settle(null, 'Unable to load drawing runtime')
     document.head.appendChild(script)
   })
   sessions.set(sessionApi, pending)

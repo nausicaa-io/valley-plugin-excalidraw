@@ -72,13 +72,14 @@ describe('drawing embed lifecycle', () => {
   })
 
   it('renders its own translated error when a preview cannot load', async () => {
-    island.preview.mockRejectedValueOnce(new Error('Unavailable drawing runtime'))
+    // Every attempt fails: the first try and both retries (see drawingPreviewRetry.test.tsx).
+    island.preview.mockRejectedValueOnce(new Error('Unavailable drawing runtime')).mockRejectedValueOnce(new Error('Unavailable drawing runtime')).mockRejectedValueOnce(new Error('Unavailable drawing runtime'))
     const { host, dispose } = await mountFence()
     try {
-      await waitFor(() => expect(host.textContent).toContain('Could not load this drawing.'))
+      await waitFor(() => expect(host.textContent).toContain('Could not load this drawing.'), { timeout: 8_000 })
       expect(host.querySelector('svg')).toBeNull()
     } finally { dispose() }
-  })
+  }, 12_000)
 
   it('refreshes only its changed drawing and retains its originating navigation API', async () => {
     island.preview.mockImplementation(async (scene: RawScene) => {

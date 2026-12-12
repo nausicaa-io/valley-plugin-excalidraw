@@ -9,6 +9,9 @@ const RETAINED_ENTRIES = 32
 const PENDING_BYTES = 32 * 1024 * 1024
 const PENDING_ENTRIES = 32
 const RETIRED = 'Drawing preview is no longer active'
+/** A read or render that has not settled by then gives its slot back, so one stuck task cannot stall every preview. */
+export const PREVIEW_TASK_TIMEOUT_MS = 20_000
+const ACTIVE_CHECK_MS = 1_000
 
 function createQueue() {
   type Task = { bytes: number; active(): boolean; run(): Promise<unknown>; resolve(value: unknown): void; reject(reason: unknown): void }
@@ -22,7 +25,19 @@ function createQueue() {
       bytes -= task.bytes
       if (!task.active()) { task.reject(new Error(RETIRED)); continue }
       running++
-      void task.run().then(task.resolve, task.reject).finally(() => { running--; pump() })
+      let done = false
+      const finish = (settle: () => void): void => {
+        if (done) return
+        done = true
+        clearTimeout(timeout); clearInterval(check)
+        running--
+        settle()
+        pump()
+      }
+      // A task whose consumers all left, or that never settles (a torn-down frame), frees its slot without waiting for it.
+      const timeout = setTimeout(() => finish(() => task.reject(new Error('Drawing preview timed out'))), PREVIEW_TASK_TIMEOUT_MS)
+      const check = setInterval(() => { if (disposed || !task.active()) finish(() => task.reject(new Error(RETIRED))) }, ACTIVE_CHECK_MS)
+      void task.run().then((value) => finish(() => task.resolve(value)), (reason: unknown) => finish(() => task.reject(reason)))
     }
   }
   return {

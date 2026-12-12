@@ -211,3 +211,32 @@ describe('shared drawing previews', () => {
     second.release(); owner.dispose()
   })
 })
+
+describe('stalled drawing previews', () => {
+  it('frees the slot of a render whose consumers left, or that never settles, so later previews still load', async () => {
+    vi.useFakeTimers()
+    try {
+      const mock = createMockValleyApi({ manifest: { id: 'excalidraw' }, files: { 'A.excalidraw': content('a'), 'B.excalidraw': content('b'), 'C.excalidraw': content('c') } })
+      const render = vi.fn((scene: { elements: { id: string }[] }) => scene.elements[0].id === 'c' ? Promise.resolve(svg('c')) : new Promise<SVGSVGElement | null>(() => {}))
+      const owner = createDrawingPreviews(mock.api, render as never)
+      const a = owner.acquire('A.excalidraw', false, document, () => {})
+      const b = owner.acquire('B.excalidraw', false, document, () => {})
+      const loadA = a.load().catch((error: Error) => error.message)
+      const loadB = b.load().catch((error: Error) => error.message)
+      await vi.advanceTimersByTimeAsync(10)
+      expect(render).toHaveBeenCalledTimes(2)
+      const c = owner.acquire('C.excalidraw', false, document, () => {})
+      let loaded: SVGSVGElement | null | undefined
+      void c.load().then((value) => { loaded = value })
+      await vi.advanceTimersByTimeAsync(10)
+      expect(loaded).toBeUndefined()
+      a.release()
+      await vi.advanceTimersByTimeAsync(1_100)
+      expect(await loadA).toBe('Drawing preview is no longer active')
+      expect(loaded?.getAttribute('aria-label')).toBe('c')
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(await loadB).toBe('Drawing preview timed out')
+      b.release(); c.release(); owner.dispose()
+    } finally { vi.useRealTimers() }
+  })
+})

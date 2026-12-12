@@ -21,6 +21,9 @@ import { isDrawingPath } from './formats'
 import { watchDrawingTheme } from './drawingTheme'
 
 /** Resolve the `file:` ref (wikilink or path, optionally `#^frame=…` and a `|alias`) to a realm drawing path and view. */
+
+export const PREVIEW_RETRIES = 2
+export const PREVIEW_RETRY_MS = 1_500
 export function resolveTarget(ref: string, sessionApi: ValleyPluginApi): { target: string | null; view: string } {
   const inner = ref.replace(/^!?\[\[/, '').replace(/\]\]$/, '').split('|')[0].trim()
   const hash = inner.indexOf('#')
@@ -55,7 +58,9 @@ export const DrawingPreview: FC<DrawingPreviewProps> = ({ target, reference, vie
   const [darkMode, setDarkMode] = React.useState(false)
   const [appDark, setAppDark] = React.useState(false)
   const [state, setState] = React.useState<'loading' | 'ready' | 'empty' | 'missing' | 'error'>('loading')
+  const [attempt, setAttempt] = React.useState(0)
   const [revision, invalidate] = React.useReducer((value: number) => value + 1, 0)
+  React.useEffect(() => { setAttempt(0) }, [target, view, revision])
 
   React.useEffect(() => {
     const host = hostRef.current
@@ -91,6 +96,7 @@ export const DrawingPreview: FC<DrawingPreviewProps> = ({ target, reference, vie
       setState('missing')
       return
     }
+    let retry: ReturnType<typeof setTimeout> | undefined
     const request = previews.acquire(target, darkMode, preview.ownerDocument, invalidate, view)
     void request.load().then((svg) => {
       if (cancelled) return
@@ -103,13 +109,19 @@ export const DrawingPreview: FC<DrawingPreviewProps> = ({ target, reference, vie
       } else {
         setState('empty')
       }
-    }).catch(() => { if (!cancelled) setState('error') })
+    }).catch(() => {
+      if (cancelled) return
+      // A load that failed or timed out (a frame closed mid-load, a stalled render) is tried again before it shows as an error.
+      if (attempt < PREVIEW_RETRIES) retry = setTimeout(() => setAttempt((n) => n + 1), PREVIEW_RETRY_MS * (attempt + 1))
+      else setState('error')
+    })
     return () => {
       cancelled = true
+      clearTimeout(retry)
       request.release()
       preview.replaceChildren()
     }
-  }, [visible, target, view, darkMode, revision, previews, align])
+  }, [visible, target, view, darkMode, revision, previews, align, attempt])
 
   const onOpen = React.useCallback((e?: React.MouseEvent | React.KeyboardEvent) => {
     if (target) sessionApi.workspace.openFile(target, undefined, { newTab: e ? sessionApi.ui.hasModKey(e) : false })

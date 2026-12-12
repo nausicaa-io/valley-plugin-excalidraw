@@ -62,6 +62,8 @@ New Tab has a "New drawing" entry (Cmd/Ctrl-click opens it in a new tab), and th
 
 `![[Sketch.excalidraw]]` (any of the four formats) shows the drawing as a static image inside the note: no second editor, no autosave, and it follows the drawing as it changes. A click, or Enter on the focused image, opens the drawing (Cmd/Ctrl-click in a new tab). The ```` ```excalidraw ```` code block renders the same image (`file: [[Sketch]]`, `height: 400`).
 
+Images render when they scroll into view, at most two at a time. One that cannot load within 20 seconds (or whose note was closed while it loaded) gives its place to the next and is tried twice more before it shows *Could not load this drawing.*, so one stuck drawing never holds up the others.
+
 Options after `|` size and place the image: a number (`|400`) or `WxH` (`|600x300`) caps the width, the height comes from the note's embed size; `left`, `center` (default) and `right` align it (`left-wrap` and `right-wrap` are read as `left` and `right`).
 
 The part after `#` shows only part of a drawing, in embeds, the code block's `file:` and links:
