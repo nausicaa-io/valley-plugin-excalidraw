@@ -108,6 +108,22 @@ describe('drawing file formats with the pinned Excalidraw codec', () => {
     expect(salvageScene('{"type":"excalidraw","elements":[]}').dropped).toBe(0)
   })
 
+  it('reads a Markdown drawing exactly as the same scene in a plain drawing file, salvage included', async () => {
+    const scene = { type: 'excalidraw', version: 2, source: 'test', elements: [
+      { id: 'box', type: 'rectangle', x: 0, y: 0, width: 10, height: 10, boundElements: [{ id: 'gone', type: 'arrow' }] },
+      { id: 'gone', type: 'arrow', x: 'wide', y: 0 },
+      { id: 'note', type: 'text', x: 1, y: 2, width: 3, height: 4, text: 'Ünïcode \u2028 line', originalText: 'Ünïcode \u2028 line', containerId: 'missing' },
+      null
+    ], appState: { viewBackgroundColor: '#ffffff', gridSize: null }, files: {} }
+    const json = JSON.stringify(scene, null, 2)
+    const markdown = `---\nexcalidraw-plugin: parsed\n---\n# Excalidraw Data\n\n## Drawing\n\`\`\`json\n${json}\n\`\`\`\n%%\n`
+    const plain = await readSceneReport('Same.excalidraw', json)
+    const fromMarkdown = await readSceneReport('Same.excalidraw.md', markdown)
+    expect(fromMarkdown.dropped).toBe(2)
+    expect(JSON.stringify(fromMarkdown)).toBe(JSON.stringify(plain))
+    await expect(readSceneReport('Not.excalidraw.md', '# Excalidraw Data\n\n## Drawing\n```json\n{"type":"excalidraw","elements":{}}\n```\n')).rejects.toBeInstanceOf(InvalidDrawingError)
+  })
+
   it('names the line where a truncated drawing stops being JSON', () => {
     const content = '{\n  "type": "excalidraw",\n  "elements": [\n    { "id": "a", "type": "text", "x"'
     let caught: unknown

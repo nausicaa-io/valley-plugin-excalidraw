@@ -25,11 +25,15 @@ function sceneObject(content: string): { scene: Record<string, unknown> | null; 
     const match = /position (\d+)/.exec(String((reason as Error)?.message))
     return { scene: null, position: match ? Number(match[1]) : content.length }
   }
-  if (!scene || typeof scene !== 'object' || Array.isArray(scene)) return { scene: null }
+  return { scene: sceneShape(scene) }
+}
+
+function sceneShape(scene: unknown): Record<string, unknown> | null {
+  if (!scene || typeof scene !== 'object' || Array.isArray(scene)) return null
   const object = scene as Record<string, unknown>
   if (!Array.isArray(object.elements) || (object.type !== undefined && object.type !== 'excalidraw')
-    || ['appState', 'files'].some((key) => object[key] !== undefined && (!object[key] || typeof object[key] !== 'object' || Array.isArray(object[key])))) return { scene: null }
-  return { scene: object }
+    || ['appState', 'files'].some((key) => object[key] !== undefined && (!object[key] || typeof object[key] !== 'object' || Array.isArray(object[key])))) return null
+  return object
 }
 
 /** Why a file could not be read as a drawing; `line` is the 1-based line where its JSON breaks, when it does. */
@@ -55,6 +59,10 @@ export function parseScene(content: string): RawScene {
 export function salvageScene(content: string): { scene: RawScene; dropped: number } {
   const { scene, position } = sceneObject(content)
   if (!scene) throw invalid(content, position)
+  return salvageShape(scene)
+}
+
+function salvageShape(scene: Record<string, unknown>): { scene: RawScene; dropped: number } {
   const all = scene.elements as Array<Record<string, unknown> | null>
   const kept = all.filter(validElement) as Array<Record<string, unknown>>
   if (kept.length === all.length) return { scene: scene as RawScene, dropped: 0 }
@@ -152,7 +160,9 @@ function withPictureSizes(elements: RawScene['elements'], sizes: ReadonlyMap<str
 async function readMarkdownScene(content: string, sessionApi: ValleyPluginApi | undefined, owner: Document, depth: number): Promise<SceneRead> {
   let drawing: ReturnType<typeof parseMarkdownDrawing>
   try { drawing = parseMarkdownDrawing(content) } catch { throw new InvalidDrawingError(uiText('excalidraw.error.markdown')) }
-  const { scene, dropped } = salvageScene(JSON.stringify(drawing.scene))
+  const shape = sceneShape(drawing.scene)
+  if (!shape) throw invalid('')
+  const { scene, dropped } = salvageShape(shape)
   if (!sessionApi) return { scene, dropped }
   const files = { ...(scene.files ?? {}) } as Record<string, Record<string, unknown>>
   const loaded = new Set<string>()

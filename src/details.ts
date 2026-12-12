@@ -12,10 +12,17 @@ const REFRESH_MS = 600
 
 const count = (key: string, value: number, language: string): string => uiText(value === 1 ? `${key}_one` : key, { count: value.toLocaleString(language) })
 
+const savedAtFormats = new Map<string, Intl.DateTimeFormat>()
+const savedAtFormat = (language: string): Intl.DateTimeFormat => {
+  let format = savedAtFormats.get(language)
+  if (!format) savedAtFormats.set(language, format = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }))
+  return format
+}
+
 /** The figures of one open drawing as footer values; `backlinks` is undefined until the link index answered. */
 export function detailValues(details: DrawingDetails, backlinks: number | undefined, language: string): Record<DrawingDetailItem, WorkspaceDetailValue> {
   const { stats } = details
-  const time = details.savedAt === null ? '' : new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(details.savedAt))
+  const time = details.savedAt === null ? '' : savedAtFormat(language).format(new Date(details.savedAt))
   const tool = TOOLS.includes(details.tool) ? uiText(`excalidraw.details.tool.${details.tool}`) : details.tool
   return {
     backlinks: backlinks === undefined ? { available: false } : { text: count('excalidraw.details.backlinks', backlinks, language), value: backlinks },
