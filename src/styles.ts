@@ -7,6 +7,18 @@
 const CSS = `
 .excalidraw-editor { position: absolute; inset: 0; overflow: hidden; }
 .excalidraw-editor .excalidraw { height: 100%; width: 100%; }
+.excalidraw-presentation { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 8px; background: rgba(255,255,255,.92); color: #1b1b1f; box-shadow: 0 1px 6px rgba(0,0,0,.18); opacity: .4; transition: opacity .15s ease; }
+.excalidraw-editor:has(.theme--dark) .excalidraw-presentation { background: rgba(35,35,41,.92); color: #e3e3e8; }
+.excalidraw-presentation:hover, .excalidraw-presentation:focus-within { opacity: 1; }
+.excalidraw-presentation-mask { position: absolute; z-index: 5; pointer-events: none; box-shadow: 0 0 0 200vmax currentColor; }
+.excalidraw-editor:has(.theme--dark) .excalidraw-presentation-mask { filter: invert(93%) hue-rotate(180deg); }
+.excalidraw-presenting .excalidraw :is(.layer-ui__wrapper__footer-left, .layer-ui__wrapper__footer-right, .footer-center, .disable-zen-mode) { display: none !important; }
+.excalidraw-presentation-button { appearance: none; border: 0; background: transparent; color: inherit; width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; }
+.excalidraw-presentation-button:hover { background: rgba(128,128,128,.18); }
+.excalidraw-presentation-button:focus-visible { outline: 2px solid #6965db; outline-offset: 1px; }
+.excalidraw-presentation-counter { min-width: 52px; text-align: center; font: 500 13px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.excalidraw-editor:fullscreen { background: #ffffff; }
+.excalidraw-editor:fullscreen:has(.theme--dark) { background: #121212; }
 .excalidraw-editor .excalidraw .main-menu-trigger { display: none; }
 .excalidraw-editor .excalidraw { anchor-scope: --drawing-tools; }
 .excalidraw-editor .excalidraw .FixedSideContainer_side_top { right: 10px; }

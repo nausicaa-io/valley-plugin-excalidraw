@@ -310,6 +310,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       const handle = await mountEditor(host, {
         initialData: scene,
         toolText: (key) => uiText(`excalidraw.tool.${key}`),
+        presentationText: (key) => uiText(`excalidraw.present.${key}`),
         name: drawingName(relPath),
         exportDefaults: exportSettings(sessionApi),
         renderRealmEmbed: (container, link, element) => {
@@ -406,6 +407,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         nativeControl: handle.nativeControl ? async (form, action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); const thaw = holdInput(host); try { await handle.nativeControl!(form, action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(handle.serialize()); notifyDrawing() } finally { controlling.current = false; thaw(); notifyDrawing() } } : undefined,
         nativeEdit: handle.nativeEdit ? async (action, value, beforeEffect) => { active(); if (controlling.current) throw new Error('The drawing controls are busy.'); window.clearTimeout(saveTimer.current); const thaw = holdInput(host); try { await handle.nativeEdit!(action, value, async () => { await beforeEffect(); controlling.current = true }); active(); await flush(handle.serialize()); notifyDrawing() } catch (reason) { const failure = reason as { outcomeUnknown?: boolean }; if (failure.outcomeUnknown) { uncertain.current = true; errorRef.current = String(reason); setError(errorRef.current); saveDrawingDraft(relPath, draftOwner, { json: handle.serialize(), baseline: baseline.current, error: errorRef.current, uncertain: true }); window.clearTimeout(saveTimer.current) } throw reason } finally { controlling.current = false; thaw(); notifyDrawing() } } : undefined,
         exportDialog: () => handle.openExportDialog?.(),
+        presentation: handle.presentation,
         insertRealmFile: async (path: string, as: 'image' | 'embed') => {
           if (as === 'embed') { handle.insertEmbeddable?.({ link: `[[${linkTarget(sessionApi, path)}]]`, customData: { realmFile: path } }); return }
           const image = await realmFileImage(sessionApi, path, hostRef.current?.ownerDocument ?? document)

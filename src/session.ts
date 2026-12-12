@@ -22,6 +22,8 @@ export interface DrawingSession {
   sidebar?: EditorHandle['sidebar']
   nativeControl?: EditorHandle['nativeControl']
   nativeEdit?: EditorHandle['nativeEdit']
+  /** Frames as slides and full screen of this open drawing. */
+  presentation?: EditorHandle['presentation']
   /** Open the stock image export dialog of this open drawing. */
   exportDialog?(): void
   /** Put a realm file into this drawing: as a picture that follows the file (images, drawings) or as an embedded preview. */

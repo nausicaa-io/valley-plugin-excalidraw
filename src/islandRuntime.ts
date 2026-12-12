@@ -9,6 +9,7 @@ import { flushSync } from 'react-dom'
 import type { NativeBridge, NativeRequest } from './nativeBridge'
 import { renderExport, type ExportLib, type ExportOptions } from './exportImage'
 import { installDrawingTools, installTextLinks, type DrawingTools, type ToolsApi, type ToolsLibrary, type ToolText } from './drawingTools'
+import { installPresentation, type Presentation, type PresentationApi, type PresentationText } from './presentation'
 import excalidrawCss from '@excalidraw/excalidraw/index.css'
 import { createSceneSerialization, withSource, withStyle, type RawScene } from './sceneSerialization'
 export type { RawScene } from './sceneSerialization'
@@ -56,6 +57,8 @@ export interface EditorHandle {
   nativeEdit?(action: string, value: Record<string, unknown>, beforeEffect: () => Promise<void>): Promise<void>
   /** Sticky note, bucket fill and stroke-to-shape (keys N, B, Shift+X and the toolbar buttons). */
   tools?: DrawingTools
+  /** Frames as slides, and full screen (Shift+Alt+P, Shift+Alt+F and the toolbar buttons). */
+  presentation?: Presentation
   /** Open the stock image export dialog. */
   openExportDialog?(): void
   /** Show a short message on the canvas. */
@@ -188,6 +191,8 @@ export interface MountOptions {
   acceptsNativeRequest?(request: NativeRequest): boolean
   /** Labels and messages of the drawing tools, in the user's language. */
   toolText?: ToolText
+  /** Labels and messages of presentation and full screen, in the user's language. */
+  presentationText?: PresentationText
   /** The drawing's name: the stock export dialog shows it and names its files after it. */
   name?: string
   /** Starting values of the stock image export dialog. */
@@ -340,11 +345,14 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   let tools: DrawingTools | undefined, lastTool: string | undefined
   const toolText: ToolText = opts.toolText ?? ((key) => key)
   const toolIcon = (paths: string[]) => createElement('svg', { viewBox: '0 0 24 24', width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, ...paths.map((d, index) => createElement('path', { key: index, d })))
-  const toolButton = (key: 'sticky' | 'bucket' | 'shape', paths: string[], run: () => void, pressed?: boolean) => createElement('button', { key, type: 'button', className: 'excalidraw-valley-tool', 'data-testid': `valley-tool-${key}`, title: toolText(key), 'aria-label': toolText(key), ...(pressed === undefined ? {} : { 'aria-pressed': pressed }), onClick: run }, toolIcon(paths))
+  const presentationText: PresentationText = opts.presentationText ?? ((key) => key)
+  const toolButton = (key: 'sticky' | 'bucket' | 'shape' | 'present' | 'fullscreen', paths: string[], run: () => void, pressed?: boolean) => createElement('button', { key, type: 'button', className: 'excalidraw-valley-tool', 'data-testid': `valley-tool-${key}`, title: key === 'present' ? presentationText('start') : key === 'fullscreen' ? presentationText('fullscreen') : toolText(key), 'aria-label': key === 'present' ? presentationText('start') : key === 'fullscreen' ? presentationText('fullscreen') : toolText(key), ...(pressed === undefined ? {} : { 'aria-pressed': pressed }), onClick: run }, toolIcon(paths))
   const renderTools = (_mobile: boolean, appState: { viewModeEnabled?: boolean }) => appState.viewModeEnabled || !tools ? null : createElement('div', { className: 'excalidraw-valley-tools', role: 'group' },
     toolButton('sticky', ['M5 4h14v10l-6 6H5z', 'M13 20v-6h6'], () => tools?.stickyNote()),
     toolButton('bucket', ['M5 11l7-7 7 7-7 7z', 'M5 11h14', 'M20 15c0 1.5-1 2.5-1 3.5a1 1 0 0 0 2 0c0-1-1-2-1-3.5'], () => tools?.toggleBucket(), tools.bucket),
-    toolButton('shape', ['M4 16c2-6 4-9 7-6s4 4 9-4', 'M14 14h6v6h-6z'], () => tools?.strokeToShape()))
+    toolButton('shape', ['M4 16c2-6 4-9 7-6s4 4 9-4', 'M14 14h6v6h-6z'], () => tools?.strokeToShape()),
+    toolButton('present', ['M4 5h16v11H4z', 'M12 16v4', 'M8 20h8', 'M10 8.5v4l3.5-2z'], () => { if (!presentation?.show()) toast(presentationText('noFrames')) }),
+    toolButton('fullscreen', ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'], () => { void presentation?.toggleFullscreen() }))
   const props: ExcalidrawProps = {
     initialData: opts.initialData as ExcalidrawProps['initialData'],
     handleKeyboardGlobally: true,
@@ -384,6 +392,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   // A fresh top-right renderer each time, so the tool buttons follow the bucket's pressed state.
   const render = () => root.render(createElement(Excalidraw, { ...props, renderTopRightUI: ((mobile: boolean, appState: { viewModeEnabled?: boolean }) => renderTools(mobile, appState)) as ExcalidrawProps['renderTopRightUI'], langCode }))
   tools = installDrawingTools(host, () => disposed ? null : imp as unknown as ToolsApi | null, lib as unknown as ToolsLibrary, toolText, () => { if (!disposed) render() })
+  const presentation = installPresentation(host, () => disposed ? null : imp as unknown as PresentationApi | null, CaptureUpdateAction.NEVER, presentationText, () => { if (!disposed) opts.onChange() })
   const addCentered = (partial: Record<string, unknown> & { width: number; height: number }): string => {
     const state = imp!.getAppState(), zoom = state.zoom.value
     const id = randomId()
@@ -402,6 +411,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   return {
     loaded: whenLoaded,
     tools,
+    presentation,
     serialize(): string {
       // Excalidraw hands out its API from the constructor, before `initialData` is loaded.
       if (!imp || imp.getAppState().isLoading) return ''
@@ -499,6 +509,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       disposed = true
       offRouting?.()
       offClipboard?.()
+      presentation.dispose()
       tools?.dispose()
       offTextLinks()
       offRealmSave()

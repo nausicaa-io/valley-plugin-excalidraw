@@ -100,6 +100,13 @@ Drawings are part of the realm's link graph. Element links and the `[[links]]` i
 - In Markdown drawings (`.excalidraw.md`) inserted pictures are stored as references under `## Embedded Files` (`id: [[Pictures/Map.png]]`), not as copies, so the file stays small and other tools that read the format find the same images.
 - From the CLI both commands take `path` and return it with the drawing it went into: `valley run command:plugin:excalidraw:insert-picture --input-json '{"path":"Pictures/Map.png"}'`. Without `path` the picker opens. The drawing's own undo takes an insertion back.
 
+### Searching, presenting and full screen
+
+- **Excalidraw: Search in drawing…** lists every text, frame name and link in the open drawing, with the frame each sits in; type to narrow it and pick one to select it and bring it into view. From the CLI `query` finds every element that contains all its words (any case) and selects them all: `valley run excalidraw:find --input-json '{"query":"budget"}'` returns the matching element ids.
+- **Excalidraw: Go to frame…** picks a frame by name (unnamed frames are *Frame 1*, *Frame 2*, … in the order they were added) and shows it whole. From the CLI `frame` takes the frame's id or name.
+- **Present frames** (Shift+Alt+P, the present button in the drawing's tool bar, or *Excalidraw: Present frames*) shows the drawing's frames as slides, in the order they were added. Each slide fills the view; the frame outlines and names are hidden and everything outside the slide is covered, so neighbouring frames never show. Right, Down, Space, Enter and Page Down move on; Left, Up, Backspace and Page Up go back; Home and End jump to the first and last slide. The bar at the bottom (previous, slide count, next, full screen, stop) fades until the pointer reaches it. Escape or Shift+Alt+P ends the presentation and puts the view, selection and editing mode back as they were; presenting never changes the drawing. *Excalidraw: Next slide*, *Previous slide* and *Stop presenting* step from the palette or the CLI, and `excalidraw:present` takes `slide` (1-based).
+- **Full screen** (Shift+Alt+F, the full-screen button, or *Excalidraw: Toggle full screen*) lets the drawing fill the whole screen, with or without a presentation; a running presentation re-fits its slide. Escape leaves full screen first and the presentation second. The browser only allows full screen after a click or key in the drawing, so the palette command says to use the key or button when it was started from elsewhere.
+
 ### Exporting images
 
 Exports go into the realm, next to the drawing, named after it: `Boards/Plan.excalidraw.md` exports to `Boards/Plan.png` or `Boards/Plan.svg`.

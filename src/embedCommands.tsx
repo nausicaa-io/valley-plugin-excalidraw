@@ -61,13 +61,15 @@ export async function lastEditedDrawing(api: ValleyPluginApi): Promise<string | 
   return recent ?? all[0] ?? null
 }
 
-const DrawingPicker: FC<{ drawings: string[]; onPick(path: string): void; placeholder: string; empty: string }> = ({ drawings, onPick, placeholder, empty }) => {
+export interface PickerItem { key: string; name: string; detail?: string }
+
+const ItemPicker: FC<{ items: PickerItem[]; onPick(key: string): void; placeholder: string; empty: string }> = ({ items, onPick, placeholder, empty }) => {
   const [query, setQuery] = React.useState('')
   const [active, setActive] = React.useState(0)
   const inputRef = React.useRef<HTMLInputElement>(null)
   React.useEffect(() => { inputRef.current?.focus() }, [])
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const matches = drawings.filter((path) => words.every((word) => path.toLowerCase().includes(word))).slice(0, 50)
+  const matches = items.filter((item) => words.every((word) => `${item.name} ${item.detail ?? ''}`.toLowerCase().includes(word))).slice(0, 50)
   const current = Math.min(active, Math.max(0, matches.length - 1))
   return (
     <div className="excalidraw-picker">
@@ -81,31 +83,33 @@ const DrawingPicker: FC<{ drawings: string[]; onPick(path: string): void; placeh
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown') { event.preventDefault(); setActive(Math.min(current + 1, matches.length - 1)) }
           else if (event.key === 'ArrowUp') { event.preventDefault(); setActive(Math.max(current - 1, 0)) }
-          else if (event.key === 'Enter' && matches[current]) { event.preventDefault(); onPick(matches[current]) }
+          else if (event.key === 'Enter' && matches[current]) { event.preventDefault(); onPick(matches[current].key) }
         }}
       />
       <div className="excalidraw-picker-list" role="listbox">
-        {matches.length ? matches.map((path, index) => {
-          const name = baseName(path)
-          return (
-            <div key={path} role="option" aria-selected={index === current} className={`excalidraw-picker-item${index === current ? ' is-active' : ''}`} onMouseEnter={() => setActive(index)} onMouseDown={(event) => { event.preventDefault(); onPick(path) }}>
-              <span className="excalidraw-picker-name">{name}</span>
-              {folderOf(path) ? <span className="excalidraw-picker-folder">{folderOf(path)}</span> : null}
-            </div>
-          )
-        }) : <div className="excalidraw-picker-empty">{empty}</div>}
+        {matches.length ? matches.map((item, index) => (
+          <div key={item.key} role="option" aria-selected={index === current} className={`excalidraw-picker-item${index === current ? ' is-active' : ''}`} onMouseEnter={() => setActive(index)} onMouseDown={(event) => { event.preventDefault(); onPick(item.key) }}>
+            <span className="excalidraw-picker-name">{item.name}</span>
+            {item.detail ? <span className="excalidraw-picker-folder">{item.detail}</span> : null}
+          </div>
+        )) : <div className="excalidraw-picker-empty">{empty}</div>}
       </div>
     </div>
   )
 }
 
-/** Let the user choose a drawing (or another realm file, with `texts` for the search field); null when dismissed. */
-export async function pickDrawing(api: ValleyPluginApi, drawings: string[], texts?: { placeholder: string; empty: string }): Promise<string | null> {
+/** Let the user choose one of `items` in a popover with a search field; the chosen key, or null when dismissed. */
+export async function pickItem(api: ValleyPluginApi, items: PickerItem[], texts: { placeholder: string; empty: string; title?: string }): Promise<string | null> {
   const view = document.defaultView
   const target = { x: Math.round((view?.innerWidth ?? 800) / 2), y: Math.round((view?.innerHeight ?? 600) / 4) }
   let chosen: string | null = null
-  await api.ui.openPopover((ctx) => <DrawingPicker drawings={drawings} placeholder={texts?.placeholder ?? uiText('excalidraw.picker.placeholder')} empty={texts?.empty ?? uiText('excalidraw.picker.empty')} onPick={(path) => { chosen = path; ctx.close() }} />, target, { width: 440, ariaLabel: uiText('excalidraw.picker.title'), className: 'excalidraw-picker-panel' })
+  await api.ui.openPopover((ctx) => <ItemPicker items={items} placeholder={texts.placeholder} empty={texts.empty} onPick={(key) => { chosen = key; ctx.close() }} />, target, { width: 440, ariaLabel: texts.title ?? uiText('excalidraw.picker.title'), className: 'excalidraw-picker-panel' })
   return chosen
+}
+
+/** Let the user choose a drawing (or another realm file, with `texts` for the search field); null when dismissed. */
+export async function pickDrawing(api: ValleyPluginApi, drawings: string[], texts?: { placeholder: string; empty: string }): Promise<string | null> {
+  return pickItem(api, drawings.map((path) => ({ key: path, name: baseName(path), detail: folderOf(path) })), { placeholder: texts?.placeholder ?? uiText('excalidraw.picker.placeholder'), empty: texts?.empty ?? uiText('excalidraw.picker.empty') })
 }
 
 const pathInput = (optional: boolean) => ({
