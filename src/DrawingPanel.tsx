@@ -62,7 +62,7 @@ export async function updateDrawingFrontmatter(pluginApi: Pick<ValleyPluginApi, 
 
 // The panel draws in the plugin's frame, beyond the host stylesheet: these rules give its rows the look of the host's Properties.
 const PROPERTY_CSS = `
-.excalidraw-property-row { display: grid; grid-template-columns: minmax(74px, 32%) minmax(0, 1fr) 18px; align-items: start; gap: var(--space-2, 8px); padding: 5px var(--space-2, 8px) 5px calc(var(--space-3, 12px) - var(--space-1, 4px)); border-bottom: 1px solid var(--border-light); }
+.excalidraw-property-row { display: grid; grid-template-columns: minmax(74px, min(var(--excalidraw-key-width, 32%), 45%)) minmax(0, 1fr) 18px; align-items: start; gap: var(--space-2, 8px); padding: 5px var(--space-2, 8px) 5px calc(var(--space-3, 12px) - var(--space-1, 4px)); border-bottom: 1px solid var(--border-light); }
 .excalidraw-property-row:hover { background: var(--hover-bg); }
 .excalidraw-property-row input, .excalidraw-property-row textarea { min-width: 0; width: 100%; box-sizing: border-box; margin: 0; border: none; border-radius: var(--radius-sm, 4px); background: transparent; font: inherit; font-size: var(--smaller-font-size); line-height: 18px; outline: none; padding: 0 var(--space-1, 4px); }
 .excalidraw-property-row input { height: 18px; color: var(--text-tertiary); font-weight: var(--font-medium, 500); }
@@ -97,7 +97,7 @@ function PropertyRow({ property, onSave, onRemove, autoFocus }: { property: Fron
     if (event.key === 'Escape') { cancelled.current = true; event.currentTarget.blur() }
   }
   return <div className="excalidraw-property-row" data-testid={`excalidraw-property-${property.key || 'new'}`}>
-    <input className="property-key-input" aria-label={uiText('excalidraw.properties.name')} value={key} disabled={fixed} autoFocus={autoFocus} placeholder={uiText('excalidraw.properties.name')} onChange={(event) => setKey(event.target.value)} onBlur={leave} onKeyDown={keys} />
+    <input className="property-key-input" aria-label={uiText('excalidraw.properties.name')} title={key || undefined} value={key} disabled={fixed} autoFocus={autoFocus} placeholder={uiText('excalidraw.properties.name')} onChange={(event) => setKey(event.target.value)} onBlur={leave} onKeyDown={keys} />
     <textarea className="property-value-input" aria-label={uiText('excalidraw.properties.value', { name: property.key || key })} value={value} disabled={fixed} rows={Math.max(1, value.split('\n').length)} placeholder={uiText('excalidraw.properties.valuePlaceholder')} onChange={(event) => setValue(event.target.value)} onBlur={leave} onKeyDown={keys} />
     {onRemove && !fixed && <button type="button" className="excalidraw-property-remove" aria-label={uiText('excalidraw.properties.remove', { name: property.key })} title={uiText('excalidraw.properties.remove', { name: property.key })} onClick={onRemove}>×</button>}
   </div>
@@ -134,7 +134,8 @@ function FrontmatterGroup({ path, pluginApi }: { path: string; pluginApi: Valley
   }
   return <Group title={uiText('excalidraw.properties.title')} count={properties.length}>
     <style>{PROPERTY_CSS}</style>
-    <div data-testid="excalidraw-properties">
+    {/* The name column fits the longest name (up to 45 % of the panel); a longer one shows whole in its tooltip. */}
+    <div data-testid="excalidraw-properties" style={{ '--excalidraw-key-width': `calc(${Math.max(0, ...properties.map((property) => property.key.length))}ch + 10px)` } as React.CSSProperties}>
       {!properties.length && !adding && <p className="props-info-hint">{uiText('excalidraw.properties.empty')}</p>}
       {properties.map((property) => <PropertyRow key={property.key} property={property} onSave={(next) => change(property.key, next)} onRemove={() => void change(property.key, null)} />)}
       {adding && <PropertyRow property={{ key: '', value: '' }} autoFocus onSave={async (next) => { const ok = await change('', next); if (ok) setAdding(false); return ok }} onRemove={() => setAdding(false)} />}

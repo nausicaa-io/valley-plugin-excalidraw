@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { act } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { clearArea, mountEditor } from '../src/islandRuntime'
+import { clearArea, mountEditor, visibleShare } from '../src/islandRuntime'
 
 const library = vi.hoisted(() => ({ props: null as any, api: null as any, serialize: vi.fn() }))
 vi.mock('@excalidraw/excalidraw/index.css', () => ({ default: '' }))
@@ -123,6 +123,45 @@ describe('drawing island serialization lifecycle', () => {
     // A jump magnifies its small target to fill the canvas, up to 200 %.
     expect(handle.getView()).toMatchObject({ selectedIds: ['far'], zoom: 2, scrollX: -3850, scrollY: -2875 })
     expect(handle.revealElements(['gone'])).toBe(false)
+    handle.unmount()
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1)) })
+    host.remove()
+  })
+
+  it('measures how much of the content a view shows', () => {
+    expect(visibleShare([0, 0, 100, 100], { x: 0, y: 0, width: 200, height: 200 })).toBe(1)
+    expect(visibleShare([0, 0, 100, 100], { x: 50, y: 0, width: 200, height: 200 })).toBe(0.5)
+    expect(visibleShare([0, 0, 100, 100], { x: 500, y: 500, width: 200, height: 200 })).toBe(0)
+    expect(visibleShare([0, 0, 100, 0], { x: -10, y: -10, width: 60, height: 20 })).toBe(0.5)
+  })
+
+  it('frames the content when a restored view or a widened pane shows less than half of it, keeping a zoom that fits', async () => {
+    const elements = [{ id: 'far', type: 'rectangle', x: 4000, y: 3000, width: 100, height: 50 }]
+    let state: Record<string, unknown> = { isLoading: false, width: 800, height: 600, scrollX: 0, scrollY: 0, zoom: { value: 1 }, selectedElementIds: {}, viewModeEnabled: false }
+    library.api = {
+      getSceneElements: () => elements, getAppState: () => state, getFiles: () => ({}),
+      updateScene: vi.fn((scene) => { state = { ...state, ...scene.appState } })
+    }
+    library.serialize.mockReset().mockReturnValue('{}')
+    const host = document.createElement('div')
+    document.body.append(host)
+    let handle!: Awaited<ReturnType<typeof mountEditor>>
+    await act(async () => { handle = await mountEditor(host, { initialData: { elements }, onChange: vi.fn(), onLinkOpen: vi.fn() }) })
+    await act(async () => { library.props.onChange(elements, state, {}); await handle.loaded })
+    handle.restoreView({ zoom: 0.5, scrollX: 0, scrollY: 0 })
+    handle.keepContentInView!()
+    expect(handle.getView()).toMatchObject({ zoom: 0.5, scrollX: -3250, scrollY: -2425 })
+    // A view that shows the content stays as it is.
+    handle.restoreView({ zoom: 0.5, scrollX: -3300, scrollY: -2425 })
+    handle.keepContentInView!()
+    expect(handle.getView()).toMatchObject({ zoom: 0.5, scrollX: -3300, scrollY: -2425 })
+    // Narrow, the content is out of view; widening the pane brings it back.
+    state = { ...state, width: 300, scrollX: -2000, scrollY: -2425 }
+    await act(async () => { library.props.onChange(elements, state, {}) })
+    expect(handle.getView()).toMatchObject({ scrollX: -2000 })
+    state = { ...state, width: 900 }
+    await act(async () => { library.props.onChange(elements, state, {}); await Promise.resolve() })
+    expect(handle.getView()).toMatchObject({ zoom: 0.5, scrollX: -3150, scrollY: -2425 })
     handle.unmount()
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1)) })
     host.remove()

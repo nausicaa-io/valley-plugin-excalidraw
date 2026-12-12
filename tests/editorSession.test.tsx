@@ -29,7 +29,7 @@ beforeEach(() => {
   island.encode.mockReset().mockImplementation(async (scene: RawScene) => svgContent(scene))
   live = original
   view = { selectedIds: [], scrollX: 0, scrollY: 0, zoom: 1, readOnly: false }
-  handle = { serialize: () => JSON.stringify(live), getView: () => view, restoreView: vi.fn((next) => { view = { ...view, ...next } }), fitToContent: vi.fn(), revealElements: vi.fn(() => true), updateScene: vi.fn((scene) => { live = { ...live, ...scene }; options.onChange() }), setLanguage: vi.fn(), setTheme: vi.fn(), unmount: vi.fn() }
+  handle = { serialize: () => JSON.stringify(live), getView: () => view, restoreView: vi.fn((next) => { view = { ...view, ...next } }), fitToContent: vi.fn(), keepContentInView: vi.fn(), revealElements: vi.fn(() => true), updateScene: vi.fn((scene) => { live = { ...live, ...scene }; options.onChange() }), setLanguage: vi.fn(), setTheme: vi.fn(), unmount: vi.fn() }
   island.mount.mockImplementation(async (_host, next: MountOptions) => { options = next; live = next.initialData; return handle })
 })
 
@@ -170,6 +170,9 @@ describe('where a drawing opens', () => {
     render(<ExcalidrawEditor relPath="Board.excalidraw" />)
     await waitFor(() => expect(handle.restoreView).toHaveBeenCalledWith({ scrollX: -120, scrollY: 40, zoom: 0.5 }))
     expect(handle.fitToContent).not.toHaveBeenCalled()
+    // The kept view is checked against this pane: one that shows little of the drawing gives way to its content.
+    await waitFor(() => expect(handle.keepContentInView).toHaveBeenCalled())
+    expect(vi.mocked(handle.keepContentInView!).mock.invocationCallOrder.at(-1)).toBeGreaterThan(vi.mocked(handle.restoreView).mock.invocationCallOrder.at(-1)!)
   })
 
   it('takes jumps into the drawing once its view is placed: element, heading and frame parts', async () => {

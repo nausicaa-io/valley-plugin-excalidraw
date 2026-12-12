@@ -40,6 +40,8 @@ export interface EditorHandle {
   /** Settles once Excalidraw has loaded the initial scene (its API exists before that, and the load replaces the view). */
   loaded?: Promise<void>
   fitToContent(): void
+  /** After a view was restored or the canvas widened: when less than half of the content shows, frame it (keeping the zoom when it fits). */
+  keepContentInView?(): void
   /** True while a gesture or a text edit is under way (typing, drawing, dragging, resizing), when a save would interrupt it. */
   busy?(): boolean
   /** What the drawing holds (counted again only after its content changed) and the tool in hand. */
@@ -271,6 +273,15 @@ export function disposeExcalidrawStyles(): void {
   stylesInjected = false
 }
 
+/** How much of the content's bounding box (`[minX, minY, maxX, maxY]`, scene units) a view shows, from 0 to 1; a line counts by its length. */
+export function visibleShare(bounds: readonly [number, number, number, number], view: { x: number; y: number; width: number; height: number }): number {
+  const [minX, minY, maxX, maxY] = bounds
+  const width = Math.max(1, maxX - minX), height = Math.max(1, maxY - minY)
+  const overlapX = Math.min(minX + width, view.x + view.width) - Math.max(minX, view.x)
+  const overlapY = Math.min(minY + height, view.y + view.height) - Math.max(minY, view.y)
+  return overlapX <= 0 || overlapY <= 0 ? 0 : Math.min(1, overlapX / width) * Math.min(1, overlapY / height)
+}
+
 /** Mount a full, editable Excalidraw canvas into `host`, on its own React root. */
 /** The canvas rectangle, in canvas pixels, that the toolbar, the style panel, an open sidebar and the footer leave clear,
  *  with a small margin; the whole canvas when nothing is drawn over it or the result would be too small to use. */
@@ -356,7 +367,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     if (selected && view.readOnly !== undefined && JSON.stringify(imp.getAppState().selectedElementIds) !== JSON.stringify(selected)) flushSync(() => imp?.updateScene({ appState: { selectedElementIds: selected }, captureUpdate: CaptureUpdateAction.NEVER } as Parameters<ImperativeApi['updateScene']>[0]))
   }
 
-  let pendingFit = false
+  let pendingFit = false, lastWidth = 0
   const fitToContent = (): void => {
     if (disposed) return
     const state = imp?.getAppState()
@@ -366,6 +377,16 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     if (!elements.length) return
     // A small drawing is centred at 100 %, never magnified; a large one shrinks down to the stock 10 % floor.
     frameElements(elements, 1)
+  }
+  const keepContentInView = (): void => {
+    const state = imp?.getAppState()
+    if (disposed || !imp || !loaded || !state?.width || !state.height) return
+    const elements = imp.getSceneElements()
+    if (!elements.length) return
+    const zoom = state.zoom.value, area = clearArea(host, state.width, state.height)
+    const bounds = getCommonBounds(elements as Parameters<typeof getCommonBounds>[0])
+    if (visibleShare(bounds, { x: area.x / zoom - state.scrollX, y: area.y / zoom - state.scrollY, width: area.width / zoom, height: area.height / zoom }) >= 0.5) return
+    frameElements(elements, zoom)
   }
   // Fit elements into the part of the canvas no toolbar, style panel, sidebar or footer covers, so a fitted drawing
   // or a jump target is wholly visible rather than tucked behind the controls drawn over the canvas.
@@ -411,6 +432,10 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       if (tools?.bucket && tool !== lastTool && tool !== 'selection') tools.toggleBucket(false)
       lastTool = tool
       if (pendingFit && loaded && (appState as { width?: number }).width) fitToContent()
+      // A pane widened from narrow (a split closed, the window grown) brings back content its narrow view had lost.
+      const width = (appState as { width?: number }).width ?? 0
+      if (loaded && lastWidth > 0 && width > lastWidth * 1.25) queueMicrotask(keepContentInView)
+      if (width) lastWidth = width
       serialization.observe({ elements, appState: appState as unknown as Record<string, unknown>, files })
       opts.onChange()
     },
@@ -480,6 +505,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     },
     restoreView,
     fitToContent,
+    keepContentInView,
     details() {
       const now = serialization.current()
       if (now && (!stats || now.version !== statsVersion)) { stats = drawingStats(now.scene.elements); statsVersion = now.version }

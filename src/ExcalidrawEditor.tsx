@@ -569,6 +569,8 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         if (disposed) return
         if (view) handle.restoreView(view); else handle.fitToContent?.()
       }
+      // A view kept from a wider (or other) pane that shows little of the drawing here gives way to the content.
+      handle.keepContentInView?.()
       viewReady = true
       // Links and search hits into this drawing (`#^elementId`, `#^frame=…`, `#Heading`) select and show their part.
       const onFileJump = (sessionApi.workspace as { onFileJump?: FileJumpRegistration }).onFileJump

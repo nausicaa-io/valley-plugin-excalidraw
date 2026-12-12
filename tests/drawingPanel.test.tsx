@@ -127,6 +127,10 @@ describe('the Excalidraw tab beside Info', () => {
     // The marker that makes the note a drawing cannot be renamed or removed.
     expect(view.getByTestId('excalidraw-property-excalidraw-plugin').querySelector('input')!.disabled).toBe(true)
     expect(view.getByTestId('excalidraw-property-excalidraw-plugin').querySelector('button')).toBeNull()
+    // The name column is as wide as the longest name (capped at 45 % by the stylesheet), and each name carries its tooltip.
+    expect(list.style.getPropertyValue('--excalidraw-key-width')).toBe('calc(17ch + 10px)')
+    expect(view.getByTestId('excalidraw-property-excalidraw-plugin').querySelector('input')!.title).toBe('excalidraw-plugin')
+    expect(view.container.querySelector('style')!.textContent).toContain('minmax(74px, min(var(--excalidraw-key-width, 32%), 45%))')
     const read = async () => (await api.realm.readFileBaseline('Board.excalidraw.md'))!.content
 
     const status = view.getByTestId('excalidraw-property-status').querySelector('textarea')!
