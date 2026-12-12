@@ -9,7 +9,7 @@ import type { NativeBridge, NativeRequest } from './nativeBridge'
 import { renderExport, type ExportLib, type ExportOptions } from './exportImage'
 import { installDrawingTools, installTextLinks, type DrawingTools, type ToolsApi, type ToolsLibrary, type ToolText } from './drawingTools'
 import excalidrawCss from '@excalidraw/excalidraw/index.css'
-import { createSceneSerialization, type RawScene } from './sceneSerialization'
+import { createSceneSerialization, withStyle, type RawScene } from './sceneSerialization'
 export type { RawScene } from './sceneSerialization'
 
 // `typeof import(...)` is a pure type query (erased at runtime), so these types
@@ -261,7 +261,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   }
   const serialization = createSceneSerialization(
     () => ({ elements: imp!.getSceneElements(), appState: imp!.getAppState() as unknown as Record<string, unknown>, files: imp!.getFiles() }),
-    ({ elements, appState, files }) => serializeAsJSON(elements as Parameters<typeof serializeAsJSON>[0], appState, files as Parameters<typeof serializeAsJSON>[2], 'local')
+    ({ elements, appState, files }) => withStyle(serializeAsJSON(elements as Parameters<typeof serializeAsJSON>[0], appState, files as Parameters<typeof serializeAsJSON>[2], 'local'), appState)
   )
   const languageCodes: Record<string, string> = { en: 'en', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', 'zh-CN': 'zh-CN' }
   let langCode = languageCodes[opts.language ?? 'en'] ?? 'en'

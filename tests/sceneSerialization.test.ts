@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { createSceneSerialization, LOCAL_APP_STATE_KEYS, type RawScene } from '../src/sceneSerialization'
+import { createSceneSerialization, LOCAL_APP_STATE_KEYS, STYLE_APP_STATE_KEYS, withStyle, type RawScene } from '../src/sceneSerialization'
 
 let serializeAsJSON: typeof import('@excalidraw/excalidraw')['serializeAsJSON']
 let defaultState: Record<string, unknown>
+let restoreAppState: typeof import('@excalidraw/excalidraw')['restoreAppState']
 beforeAll(async () => {
   const source = execFileSync(process.execPath, ['--input-type=module', '-e', `
     import { build } from 'esbuild';
@@ -18,6 +19,7 @@ beforeAll(async () => {
   try {
     const library = new Function(`${source}; return pinnedSerializer`)() as Pick<typeof import('@excalidraw/excalidraw'), 'serializeAsJSON' | 'restoreAppState'>
     serializeAsJSON = library.serializeAsJSON
+    restoreAppState = library.restoreAppState
     defaultState = library.restoreAppState({}, null) as unknown as Record<string, unknown>
   } finally { canvas.mockRestore() }
 })
@@ -62,8 +64,27 @@ describe('canonical scene serialization reuse', () => {
       scene = { ...scene, appState: { ...scene.appState, [key]: value } }
       cache.observe(scene)
       expect(cache.serialize()).toBe(encode(scene))
-      expect(serialize).toHaveBeenCalledTimes(LOCAL_APP_STATE_KEYS.includes(key as typeof LOCAL_APP_STATE_KEYS[number]) ? 2 : 1)
+      expect(serialize).toHaveBeenCalledTimes([...LOCAL_APP_STATE_KEYS, ...STYLE_APP_STATE_KEYS].includes(key as typeof LOCAL_APP_STATE_KEYS[number]) ? 2 : 1)
     }
+  })
+
+  it('keeps the style picked last with the drawing, and a drawing reopens with it', () => {
+    const style = { currentItemStrokeColor: '#e03131', currentItemBackgroundColor: '#ffec99', currentItemFillStyle: 'cross-hatch', currentItemStrokeWidth: 4,
+      currentItemStrokeStyle: 'dashed', currentItemRoughness: 2, currentItemOpacity: 60, currentItemFontFamily: 3, currentItemFontSize: 28, currentItemTextAlign: 'center',
+      currentItemStartArrowhead: 'dot', currentItemEndArrowhead: 'triangle', currentItemArrowType: 'elbow', currentItemRoundness: 'sharp' }
+    const tricky = { ...rectangle('label'), type: 'text', text: '\n  "appState": {\n', originalText: 'x' }
+    const scene = { ...original(), elements: [tricky, rectangle()], appState: { ...defaultState, ...style } }
+    const plain = encode(scene), kept = withStyle(plain, scene.appState)
+    const parsed = JSON.parse(kept) as { elements: { text?: string }[]; appState: Record<string, unknown> }
+    expect(parsed.elements[0].text).toBe(tricky.text)
+    expect(Object.keys(parsed.appState).sort()).toEqual([...LOCAL_APP_STATE_KEYS, ...STYLE_APP_STATE_KEYS].sort())
+    const reopened = restoreAppState(parsed.appState as Parameters<typeof restoreAppState>[0], null) as unknown as Record<string, unknown>
+    for (const [key, value] of Object.entries(style)) expect(reopened[key], key).toEqual(value)
+    expect(kept.split('\n').slice(1, 3)).toEqual(plain.split('\n').slice(1, 3))
+    expect(withStyle('{\n  "appState": {}\n}', { currentItemStrokeColor: '#000' })).toBe('{\n  "appState": {\n    "currentItemStrokeColor": "#000"\n  }\n}')
+    expect(JSON.parse(withStyle('{\n  "appState": {}\n}', { currentItemStrokeColor: '#000' }))).toEqual({ appState: { currentItemStrokeColor: '#000' } })
+    expect(withStyle(plain, {})).toBe(plain)
+    expect(withStyle('{"elements":[]}', style)).toBe('{"elements":[]}')
   })
 
   it('invalidates ordered element revisions, deletion, referenced image data and forced replacements', () => {

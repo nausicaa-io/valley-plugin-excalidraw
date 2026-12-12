@@ -5,6 +5,28 @@ export interface RawScene {
 }
 
 export const LOCAL_APP_STATE_KEYS = ['gridSize', 'gridStep', 'gridModeEnabled', 'viewBackgroundColor'] as const
+/** The style the next shape, line or text gets: kept with the drawing, so it reopens with the colours, fill, stroke,
+ *  font and arrowheads last picked in it. Excalidraw reads them back when the drawing loads. */
+export const STYLE_APP_STATE_KEYS = ['currentItemStrokeColor', 'currentItemBackgroundColor', 'currentItemFillStyle', 'currentItemStrokeWidth',
+  'currentItemStrokeStyle', 'currentItemRoughness', 'currentItemOpacity', 'currentItemFontFamily', 'currentItemFontSize', 'currentItemTextAlign',
+  'currentItemStartArrowhead', 'currentItemEndArrowhead', 'currentItemArrowType', 'currentItemRoundness'] as const
+const KEPT_APP_STATE_KEYS = [...LOCAL_APP_STATE_KEYS, ...STYLE_APP_STATE_KEYS]
+const APP_STATE_MARK = '\n  "appState": {'
+
+/** Adds the drawing's current style to the appState of a scene encoded with two-space indentation. Top-level keys sit
+ *  at two spaces after a line break, which no element value can contain, so the mark is the scene's own appState. */
+export function withStyle(json: string, appState: Record<string, unknown>): string {
+  const at = json.indexOf(APP_STATE_MARK)
+  if (at < 0) return json
+  const entries = STYLE_APP_STATE_KEYS.flatMap((key) => {
+    const value = appState[key]
+    return value === undefined || typeof value === 'function' ? [] : [`\n    ${JSON.stringify(key)}: ${JSON.stringify(value)}`]
+  })
+  if (!entries.length) return json
+  const open = at + APP_STATE_MARK.length
+  const empty = json[open] === '}'
+  return json.slice(0, open) + entries.join(',') + (empty ? '\n  ' : ',') + json.slice(open)
+}
 
 type SceneValues = Required<RawScene>
 
@@ -24,7 +46,7 @@ export function createSceneSerialization(read: () => SceneValues, encode: (scene
         element.version === undefined ? raw : null])
       if (!element.isDeleted && typeof element.fileId === 'string') files.add(element.fileId)
     }
-    next.push(LOCAL_APP_STATE_KEYS.map((key) => scene.appState[key]))
+    next.push(KEPT_APP_STATE_KEYS.map((key) => { const value = scene.appState[key]; return value && typeof value === 'object' ? JSON.stringify(value) : value }))
     for (const id of files) {
       const file = scene.files[id]
       next.push([id, ...(file && typeof file === 'object' ? Object.entries(file).flat() : [file])])
