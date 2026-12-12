@@ -200,6 +200,8 @@ describe('explicit drawing updates', () => {
     const surface = mock.api.interop.extensions.providers(PLUGIN_SURFACE_V1)[0].extension
     expect(surface.getSnapshot('Board.excalidraw')).toMatchObject({ title: 'Board.excalidraw', filePath: 'Board.excalidraw', view: { v: 1, path: 'Board.excalidraw' } })
     expect(surface.getSnapshot('Notes/Today.md').filePath).toBeUndefined()
+    // A drawing keeps no history of views: the host's Back and Forward step the tab's files instead of each pan.
+    expect(surface.getSnapshot('Board.excalidraw').navigation).toMatchObject({ canGoBack: false, canGoForward: false })
     off()
   })
 

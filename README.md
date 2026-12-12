@@ -24,7 +24,7 @@ Because text and links are ordinary Markdown, `[[links]]` written in a drawing s
 
 ### Opening drawings
 
-A drawing opens where it was last looked at (scroll and zoom). The plugin keeps that in its own data folder (`views.json`, the 500 most recent drawings), so panning and zooming never change the drawing file. A drawing opened for the first time is fitted to its content: a small one centred at 100 %, a large one zoomed out down to 10 %. The fit uses only the part of the canvas the toolbar, the style panel, an open sidebar and the zoom controls leave clear, so nothing is hidden behind them.
+A drawing opens where it was last looked at (scroll and zoom). The plugin keeps that in its own data folder (`views.json`, the 500 most recent drawings), so panning and zooming never change the drawing file. A drawing opened for the first time is fitted to its content: a small one centred at 100 %, a large one zoomed out down to 10 %. The fit uses only the part of the canvas the toolbar, the style panel, an open sidebar and the zoom controls leave clear, so nothing is hidden behind them. In the narrow layout the fit also keeps clear of the tool rail on the right (reading mode, lock, hand, undo and redo). Back and Forward in the path bar step through the files the tab showed, not through each pan or zoom, and a drawing you come back to shows the part you left it at.
 
 Large drawings stay quick: a drawing of 5,000 elements opens in under a second and one of 18,000 elements (a 10 MB Markdown drawing) in about two. Workspace, bookmark and selection snapshots read only the view and never copy or parse the scene, so panning, zooming and selecting cost the same in a large drawing as in a small one.
 
