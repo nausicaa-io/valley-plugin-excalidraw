@@ -13,7 +13,7 @@ import { createDrawingFile, defaultFolder, refused } from './commands'
 import { isDrawingPath } from './formats'
 import { drawingSettings } from './settings'
 import { listRealmEntries } from './realmIndex'
-import { recentlyEditedDrawings } from './recentDrawings'
+import { noteDrawingEdited, recentlyEditedDrawings } from './recentDrawings'
 import { uiText } from './localization'
 import { linkTarget } from './links'
 
@@ -53,12 +53,15 @@ export async function realmDrawings(api: Pick<ValleyPluginApi, 'index'>): Promis
   return entries.sort((left, right) => right.mtimeMs - left.mtimeMs || left.relPath.localeCompare(right.relPath)).map((entry) => entry.relPath)
 }
 
-/** The drawing last saved in this session that still exists, else the most recently changed one in the realm. */
+/** The drawing last created or saved in this session that still exists, else the most recently changed one in the realm.
+ *  A drawing made a moment ago may not be indexed yet, so a recent path the index lacks counts once the realm has it. */
 export async function lastEditedDrawing(api: ValleyPluginApi): Promise<string | null> {
   const all = await realmDrawings(api)
   const known = new Set(all)
-  const recent = [...recentlyEditedDrawings()].reverse().find((path) => known.has(path))
-  return recent ?? all[0] ?? null
+  for (const path of [...recentlyEditedDrawings()].reverse()) {
+    if (known.has(path) || await api.realm.stat(path).catch(() => null)) return path
+  }
+  return all[0] ?? null
 }
 
 export interface PickerItem { key: string; name: string; detail?: string }
@@ -125,6 +128,7 @@ const embedOutput = { type: 'object', properties: { path: { type: 'string' }, te
 
 async function createAndOpen(api: ValleyPluginApi, placement: Placement) {
   const { relPath, baseline, content } = await createDrawingFile(api, defaultFolder(api))
+  noteDrawingEdited(relPath)
   openDrawing(api, relPath, placement)
   return { value: { relPath }, revert: guardedCreatedFileRevert(api.realm, relPath, content, baseline, 'Create Excalidraw drawing') }
 }
@@ -136,6 +140,7 @@ export async function createAndEmbed(api: ValleyPluginApi, ctx: CommandContext) 
   const revert = guardedCreatedFileRevert(api.realm, relPath, content, baseline, 'Create Excalidraw drawing')
   let text: string
   try { text = await insertEmbed(api, relPath) } catch (error) { await revert.run(ctx).catch(() => {}); throw error }
+  noteDrawingEdited(relPath)
   openDrawing(api, relPath, 'right')
   return { value: { path: relPath, text }, revert }
 }

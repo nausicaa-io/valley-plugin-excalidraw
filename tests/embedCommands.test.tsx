@@ -141,6 +141,18 @@ describe('embedding existing drawings', () => {
     expect(await mock.api.commands.execute('excalidraw:embed-last')).toMatchObject({ ok: true, value: { path: 'Art/A.excalidraw' } })
   })
 
+  it('counts a drawing just made by create-embed or create as the most recent, before the index has it', async () => {
+    const { mock } = setup({ entries: [entry('Art/Old.excalidraw', 99)] })
+    const made = await mock.api.commands.execute('excalidraw:create-embed')
+    expect(made).toMatchObject({ ok: true })
+    const path = (made as { value: { path: string } }).value.path
+    expect(await mock.api.commands.execute('excalidraw:embed-last')).toMatchObject({ ok: true, value: { path } })
+    const tab = await mock.api.commands.execute('excalidraw:create-new-tab')
+    const relPath = (tab as { value: { relPath: string } }).value.relPath
+    expect(relPath).not.toBe(path)
+    expect(await mock.api.commands.execute('excalidraw:embed-last')).toMatchObject({ ok: true, value: { path: relPath } })
+  })
+
   it('copies the embed link of the active drawing', async () => {
     const { mock } = setup({ activePath: 'Art/Sketch.excalidraw.md', entries: [entry('Art/Sketch.excalidraw.md')] })
     expect(await mock.api.commands.execute('excalidraw:copy-embed-link')).toEqual({ ok: true, value: { path: 'Art/Sketch.excalidraw.md', text: '![[Sketch.excalidraw.md]]' } })
