@@ -1,8 +1,8 @@
 import type { ValleyPluginApi } from '@valley/plugin-sdk'
 
 /**
- * How texts on the canvas show their links and task boxes. Only the painted canvas changes: the scene, the file on disk
- * and the text the editor shows while typing keep the Markdown exactly as written.
+ * How texts show their links and task boxes, on the canvas and in every picture of the drawing. Only what is painted
+ * changes: the scene, the file on disk and the text the editor shows while typing keep the Markdown exactly as written.
  */
 export interface TextDisplay { brackets: boolean; linkPrefix: string; urlPrefix: string; iconOpacity: number; parseTodo: boolean; todo: string; done: string }
 

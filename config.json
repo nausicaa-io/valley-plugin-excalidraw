@@ -73,7 +73,7 @@
       "label": "Links",
       "labelKey": "settings.section.links",
       "icon": "link",
-      "description": "Previews of the notes and files a drawing links to.",
+      "description": "Previews of the notes and files a drawing links to, and how texts show links and tasks.",
       "descriptionKey": "settings.section.links.description"
     }
   ],
@@ -526,7 +526,7 @@
         "type": "boolean",
         "section": "links",
         "default": true,
-        "description": "Show [[ ]] around links in texts on the canvas. Off shows only the name (or the text after |).",
+        "description": "Show [[ ]] around links in texts, on the canvas and in embeds, Canvas cards, previews and exports. Off shows only the name (or the text after |).",
         "descriptionKey": "settings.linkBrackets.description"
       },
       {
@@ -536,7 +536,7 @@
         "type": "text",
         "section": "links",
         "default": "",
-        "description": "Shown before every note or drawing link in texts on the canvas, for example 📍. Empty shows none.",
+        "description": "Shown before every note or drawing link in texts, on the canvas and in embeds, Canvas cards, previews and exports, for example 📍. Empty shows none.",
         "descriptionKey": "settings.linkPrefix.description"
       },
       {
@@ -546,7 +546,7 @@
         "type": "text",
         "section": "links",
         "default": "",
-        "description": "Shown before every web address in texts on the canvas, for example 🌐. Empty shows none.",
+        "description": "Shown before every web address in texts, on the canvas and in embeds, Canvas cards, previews and exports, for example 🌐. Empty shows none.",
         "descriptionKey": "settings.urlPrefix.description"
       },
       {
@@ -568,7 +568,7 @@
         "type": "boolean",
         "section": "links",
         "default": false,
-        "description": "Show lines starting with - [ ] or - [x] in texts with the icons below. The text keeps the Markdown.",
+        "description": "Show lines starting with - [ ] or - [x] in texts with the icons below, on the canvas and in embeds, Canvas cards, previews and exports. The text keeps the Markdown.",
         "descriptionKey": "settings.parseTodo.description"
       },
       {
