@@ -292,6 +292,38 @@
         ]
       },
       {
+        "key": "gridOnOpen",
+        "label": "Grid on open",
+        "labelKey": "settings.gridOnOpen",
+        "type": "boolean",
+        "section": "appearance",
+        "default": false,
+        "description": "Show the grid in drawings that have not chosen for themselves, such as new ones. Excalidraw: Show or hide the grid sets it per drawing.",
+        "descriptionKey": "settings.gridOnOpen.description"
+      },
+      {
+        "key": "gridStep",
+        "label": "Grid step",
+        "labelKey": "settings.gridStep",
+        "type": "number",
+        "section": "appearance",
+        "default": 5,
+        "description": "A bold grid line every this many cells, in drawings that have not chosen their own.",
+        "descriptionKey": "settings.gridStep.description",
+        "min": 1,
+        "max": 100
+      },
+      {
+        "key": "pens",
+        "label": "Pens",
+        "labelKey": "settings.pens",
+        "type": "textarea",
+        "section": "appearance",
+        "default": "Fine pen: #1e1e1e, 1, solid, 0, 100\nMarker: #1971c2, 4, solid, 1, 100\nHighlighter: #ffd43b, 16, solid, 0, 40",
+        "description": "One pen per line: Name: colour, width, style (solid, dashed or dotted), roughness (0 to 2), opacity (0 to 100). Excalidraw: Draw with a pen picks one.",
+        "descriptionKey": "settings.pens.description"
+      },
+      {
         "key": "latexPreamble",
         "label": "LaTeX preamble",
         "labelKey": "settings.latexPreamble",

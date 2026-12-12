@@ -40,6 +40,8 @@ export interface DrawingSession {
   insertPictures?(pictures: InsertedPicture[], layout: PictureLayout): Promise<string[]>
   /** Give picture element `id` a new picture (an edited formula or code block). */
   replacePicture?(id: string, picture: InsertedPicture): Promise<void>
+  /** Merge into this open drawing's app state (grid, the next strokes' style); `save` writes the drawing at once. */
+  setAppState?(patch: Record<string, unknown>, save: boolean): Promise<void>
   /** Change or add elements as one undo step (see EditorHandle.editElements); the ids written. */
   editElements?(edit: ElementEdit): Promise<string[]>
   /** Place shapes imported from an SVG file as one group; the new elements' ids. */

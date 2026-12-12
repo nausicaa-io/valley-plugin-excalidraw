@@ -187,6 +187,21 @@ Example:
 valley run command:plugin:excalidraw:insert-elements --input-json '{"path":"Boards/Plan.excalidraw.md","elements":[{"type":"rectangle","ref":"a","text":"Idea"},{"type":"diamond","ref":"b","text":"Worth it?"},{"type":"arrow","from":"a","to":"b"}]}'
 ```
 
+### Grid, pens and laser
+
+- **Grid**: Excalidraw: Show or hide the grid toggles the active drawing's grid, or sets it with `on` and `step` from the CLI (`step`: a bold line every this many cells, 1 to 100). The choice is saved with the drawing; drawings that have not made one open with the Grid on open and Grid step settings. The stock Ctrl/Cmd+' toggles it too.
+- **Pens**: Excalidraw: Draw with a pen picks a pen from the Pens setting (or takes `name` from the CLI) and switches to the draw tool; the next strokes take the pen's colour, width, style, roughness and opacity. Nothing already drawn changes. The default pens:
+
+  ```text
+  Fine pen: #1e1e1e, 1, solid, 0, 100
+  Marker: #1971c2, 4, solid, 1, 100
+  Highlighter: #ffd43b, 16, solid, 0, 40
+  ```
+
+  Colours are `#rgb`/`#rrggbb` (with optional alpha) or CSS colour names; width 0.5 to 40; style `solid`, `dashed` or `dotted`; roughness 0 to 2; opacity 0 to 100. A line that does not read as a pen is skipped.
+- **Laser**: the stock laser pointer (K, or the extra tools menu) draws a fading trail for presenting; it leaves nothing in the drawing.
+- Not available in the pinned Excalidraw: own colour palettes, grid colour, opacity or direction, laser colour or fade time, and pens with their own stroke shapes.
+
 ### Library
 
 The stock library sidebar (the book button) is one library for every drawing, kept as a realm file: `Excalidraw/Libraries/local-library.excalidrawlib` unless the Library file setting names another. The file is the standard `.excalidrawlib` format (version 2 is written; version 1 files are read), so a library downloaded or exported elsewhere works when it is put there, and the file syncs and backs up like any other.
@@ -227,6 +242,9 @@ Settings → Excalidraw → Appearance:
 | Setting | Default | Effect |
 | --- | --- | --- |
 | Drawing theme | Follow the app | Follow the app, Light or Dark: the theme of the drawing editor, drawings embedded in notes (`![[…]]`) and `excalidraw` code-block previews alike, switched live when the setting or the app's theme changes; an embed or preview in a theme other than the app's sits on a card of that theme so it stays legible. Saved drawings do not change; Shift+Alt+D still switches the open editor until the next change |
+| Grid on open | off | show the grid in drawings that have not chosen for themselves, such as new ones |
+| Grid step | 5 | a bold grid line every this many cells, in drawings that have not chosen their own |
+| Pens | Fine pen, Marker, Highlighter | one pen per line, `Name: colour, width, style, roughness, opacity` (see Grid, pens and laser) |
 
 Settings → Excalidraw → Inserts:
 

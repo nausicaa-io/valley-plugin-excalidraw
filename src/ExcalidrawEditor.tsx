@@ -27,6 +27,7 @@ import type { JumpAnchor } from '@valley/plugin-sdk/types'
 import { acceptsNativeDrawingRequest, executeNativeDrawingRequest, executeDrawingViewCallback } from './actions'
 import { uiText } from './localization'
 import { popoverAnchor } from './popoverAnchor'
+import { styleSettings, withGridDefaults } from './drawingStyle'
 import { libraryFile, type LibraryFile } from './libraryFile'
 import { drawingSettings } from './settings'
 import { adoptDrawingDraft, claimDrawingDraftOwner, drawingDraft, saveDrawingDraft, registerDrawingSession, pendingDrawingView, notifyDrawing, subscribeDrawing } from './session'
@@ -361,7 +362,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       if (disposed) return
       const ownLibrary = library
       const handle = await mountEditor(host, {
-        initialData: scene,
+        initialData: withGridDefaults(scene, styleSettings(sessionApi)),
         libraryItems,
         onLibraryChange: ownLibrary && !libraryProblem ? (items) => {
           void ownLibrary.save(items).then((saved) => { if (saved !== items) void handleRef.current?.updateLibrary?.([...saved], false) })
@@ -488,6 +489,11 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         popoverAnchor: (width) => hostRef.current ? popoverAnchor(hostRef.current, pointerAt.current, width) : null,
         insertPictures: async (pictures, layout) => { active(); if (!handle.insertPictures) throw new Error(uiText('excalidraw.insert.noDrawing')); return handle.insertPictures(pictures, layout) },
         replacePicture: async (id, picture) => { active(); if (!handle.replacePicture) throw new Error(uiText('excalidraw.insert.noDrawing')); handle.replacePicture(id, picture) },
+        setAppState: async (patch, save) => {
+          active()
+          handle.updateScene({ appState: patch } as RawScene, false)
+          if (save) { window.clearTimeout(saveTimer.current); await flush(handle.serialize()) }
+        },
         editElements: async (edit) => {
           active()
           if (!handle.editElements) throw new Error(uiText('excalidraw.insert.noDrawing'))

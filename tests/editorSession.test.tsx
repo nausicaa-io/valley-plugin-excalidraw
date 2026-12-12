@@ -442,6 +442,21 @@ describe('guarded drawing editor session', () => {
     expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
   })
 
+  it('opens with the grid setting where the drawing has not chosen, and saves a grid change at once but not a pen', async () => {
+    const mock = setup()
+    vi.spyOn(mock.api.settings, 'get').mockReturnValue({ gridOnOpen: true, gridStep: 8 } as never)
+    handle = { ...handle, updateScene: vi.fn((scene) => { live = { ...live, appState: { ...live.appState, ...scene.appState } }; options.onChange() }) }
+    render(<ExcalidrawEditor relPath="Board.excalidraw" />)
+    await waitFor(() => expect(drawingSession('Board.excalidraw')).toBeDefined())
+    expect(options.initialData.appState).toMatchObject({ gridModeEnabled: true, gridStep: 8 })
+    const session = drawingSession('Board.excalidraw')!
+    await session.setAppState!({ currentItemStrokeColor: '#e03131' }, false)
+    expect(mock.api.realm.writeFileGuarded).not.toHaveBeenCalled()
+    await session.setAppState!({ gridModeEnabled: false, gridStep: 3 }, true)
+    expect(mock.api.realm.writeFileGuarded).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(String(vi.mocked(mock.api.realm.writeFileGuarded).mock.calls[0][1])).appState).toMatchObject({ gridModeEnabled: false, gridStep: 3 })
+  })
+
   it('saves a command\'s element edit at once, without waiting for the autosave', async () => {
     const mock = setup()
     handle = { ...handle, editElements: vi.fn(() => { live = { ...live, appState: { viewBackgroundColor: '#010203' } }; options.onChange(); return ['changed'] }) }
