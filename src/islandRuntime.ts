@@ -245,11 +245,14 @@ export function clearArea(host: ParentNode, width: number, height: number): { x:
   if (!root) return { x: 0, y: 0, width, height }
   const base = root.getBoundingClientRect(), margin = 16
   const rects = (selector: string) => [...root.querySelectorAll(selector)].map((element) => element.getBoundingClientRect()).filter((rect) => rect.width > 0 && rect.height > 0)
+  // A bar counts for the edge it sits at: the narrow layout puts `.App-toolbar` in the footer and stretches the bottom bar's wrapper over the whole height.
+  const bar = (rect: DOMRect, upper: boolean) => rect.height < height / 2 && (rect.top + rect.height / 2 - base.top < height / 2) === upper
   let top = 0, left = 0, right = width, bottom = height
-  for (const rect of rects('.App-toolbar, .layer-ui__wrapper__top-right, .App-menu_top__left')) top = Math.max(top, rect.bottom - base.top)
+  for (const rect of rects('.App-toolbar, .App-toolbar-container, .layer-ui__wrapper__top-right, .App-menu_top__left')) if (bar(rect, true)) top = Math.max(top, rect.bottom - base.top)
   for (const rect of rects('.App-menu__left')) left = Math.max(left, rect.right - base.left)
-  for (const rect of rects('.sidebar, .default-sidebar')) if (rect.left - base.left > width / 2) right = Math.min(right, rect.left - base.left)
-  for (const rect of rects('.layer-ui__wrapper__footer-left, .layer-ui__wrapper__footer-right, .App-bottom-bar')) bottom = Math.min(bottom, rect.top - base.top)
+  // The narrow layout's tool rail (reading mode, lock, hand, then undo and redo) runs down the right edge.
+  for (const rect of rects('.sidebar, .default-sidebar, .mobile-misc-tools-container')) if (rect.left - base.left > width / 2) right = Math.min(right, rect.left - base.left)
+  for (const rect of rects('.layer-ui__wrapper__footer-left, .layer-ui__wrapper__footer-right, .App-bottom-bar, .App-toolbar')) if (bar(rect, false)) bottom = Math.min(bottom, rect.top - base.top)
   const area = { x: left + margin, y: top + margin, width: right - left - 2 * margin, height: bottom - top - 2 * margin }
   return area.width < width / 4 || area.height < height / 4 ? { x: 0, y: 0, width, height } : area
 }

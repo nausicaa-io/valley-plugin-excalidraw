@@ -150,6 +150,26 @@ describe('drawing island serialization lifecycle', () => {
     // Controls that would leave too little room fall back to the whole canvas.
     box('App-menu__left', 116, 90, 600, 512)
     expect(clearArea(host, 1000, 700)).toEqual({ x: 0, y: 0, width: 1000, height: 700 })
+  })
+
+  it('keeps a fitted drawing clear of the narrow layout\'s top tools, right rail and footer', () => {
+    const host = document.createElement('div')
+    const root = document.createElement('div')
+    root.className = 'excalidraw excalidraw--mobile'
+    host.append(root)
+    const box = (className: string, left: number, top: number, width: number, height: number) => {
+      const element = document.createElement('div')
+      element.className = className
+      element.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) })
+      root.append(element)
+    }
+    root.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 700, right: 600, bottom: 700, x: 0, y: 0, toJSON: () => ({}) })
+    box('App-toolbar-container', 16, 16, 500, 44)
+    box('mobile-misc-tools-container', 546, 80, 38, 110)
+    box('App-bottom-bar', 14, 0, 576, 700)
+    box('App-toolbar', 14, 680, 576, 16)
+    // Top tools end at 60, the rail starts at 546, the footer toolbar at 680; the bottom bar's full-height wrapper is ignored.
+    expect(clearArea(host, 600, 700)).toEqual({ x: 16, y: 76, width: 514, height: 588 })
     expect(clearArea(document.createElement('div'), 640, 480)).toEqual({ x: 0, y: 0, width: 640, height: 480 })
   })
 
