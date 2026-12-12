@@ -191,6 +191,9 @@ body .excalidraw-tooltip--visible { animation: excalidraw-tooltip-in 140ms ease-
 .excalidraw-fence-preview { width: 100%; height: 100%; align-items: center; justify-content: center; }
 .excalidraw-fence-preview:not([hidden]) { display: flex; }
 .excalidraw-fence-inner svg { display: block; max-width: 100%; height: 100%; }
+[data-drawing-theme] .excalidraw-fence-preview svg { border-radius: var(--radius-md, 6px); }
+[data-drawing-theme="light"] .excalidraw-fence-preview svg { background: #ffffff; }
+[data-drawing-theme="dark"] .excalidraw-fence-preview svg { background: #121212; }
 .excalidraw-fence-hint { color: var(--text-secondary, #888); font-size: var(--small-font-size, 12px); }
 
 .excalidraw-save-error { position:absolute;top:var(--space-3);left:var(--space-3);right:var(--space-3);z-index:1000;padding:var(--space-3);background:var(--container-color);color:var(--text-color);border:1px solid var(--border-color);border-radius:var(--radius); }

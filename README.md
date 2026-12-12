@@ -8,7 +8,7 @@ This is an external plugin and is not bundled with Valley. An installed copy liv
 
 ## File formats
 
-All four extensions open in the drawing editor and save back to their original format. SVG files must contain embedded Excalidraw scene data; each save updates both the visible SVG and the embedded drawing. Invalid drawings are reported without overwriting the file. Each drawing keeps the style you picked last in it (stroke and background colour, fill, stroke width and style, sloppiness, opacity, font, font size, text alignment, arrowheads, arrow type and corners) and reopens with it; an SVG drawing keeps what its embedded scene holds. Edits save on their own a moment after you stop; a save waits while you are typing into text or still drawing, dragging or resizing, so it never ends a text edit, and keys pressed during a save (a tool key, Escape) take effect as soon as it is done, with the keyboard focus where it was. Drawing commands, Properties, bookmarks, and `excalidraw` code-block previews support every format.
+All four extensions open in the drawing editor and save back to their original format. SVG files must contain embedded Excalidraw scene data; each save updates both the visible SVG and the embedded drawing. Invalid drawings are reported without overwriting the file. Each drawing keeps the style you picked last in it (stroke and background colour, fill, stroke width and style, sloppiness, opacity, font, font size, text alignment, arrowheads, arrow type and corners) and reopens with it; an SVG drawing keeps what its embedded scene holds. Edits save on their own a moment after you stop; a save waits while you are typing into text or still drawing, dragging or resizing, so it never ends a text edit, and keys pressed during a save (a tool key, Escape) take effect as soon as it is done, with the keyboard focus where it was. Drawing commands, Properties, bookmarks, and `excalidraw` code-block previews support every format. Every saved drawing names `https://github.com/nausicaa-io/valley-plugin-excalidraw` as its `source`, so a save changes only what you changed.
 
 ### Markdown drawings (`.excalidraw.md`)
 
@@ -134,6 +134,12 @@ Settings → Excalidraw → Export:
 | Embed the drawing | off | store the editable drawing inside PNG and SVG exports |
 | Auto-export | Off | Off, SVG, PNG or SVG and PNG next to the drawing, written on every save |
 | Light and dark copies | off | auto-export `Name.light.*` and `Name.dark.*` instead of one image |
+
+Settings → Excalidraw → Appearance:
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| Drawing theme | Follow the app | Follow the app, Light or Dark: the theme of the drawing editor, drawings embedded in notes (`![[…]]`) and `excalidraw` code-block previews alike, switched live when the setting or the app's theme changes; an embed or preview in a theme other than the app's sits on a card of that theme so it stays legible. Saved drawings do not change; Shift+Alt+D still switches the open editor until the next change |
 
 ## Mounted drawing commands
 

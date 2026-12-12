@@ -12,6 +12,15 @@ export const STYLE_APP_STATE_KEYS = ['currentItemStrokeColor', 'currentItemBackg
   'currentItemStartArrowhead', 'currentItemEndArrowhead', 'currentItemArrowType', 'currentItemRoundness'] as const
 const KEPT_APP_STATE_KEYS = [...LOCAL_APP_STATE_KEYS, ...STYLE_APP_STATE_KEYS]
 const APP_STATE_MARK = '\n  "appState": {'
+/** The `source` every saved drawing names: one stable address, so a save never differs from the last only by where the
+ *  editor happened to run (its frame's origin changes with every launch). */
+export const SCENE_SOURCE = 'https://github.com/nausicaa-io/valley-plugin-excalidraw'
+const SOURCE_LINE = /\n  "source": "(?:[^"\\]|\\.)*"/
+
+/** Names {@link SCENE_SOURCE} as the source of a scene encoded with two-space indentation (top-level keys only). */
+export function withSource(json: string): string {
+  return json.replace(SOURCE_LINE, `\n  "source": ${JSON.stringify(SCENE_SOURCE)}`)
+}
 
 /** Adds the drawing's current style to the appState of a scene encoded with two-space indentation. Top-level keys sit
  *  at two spaces after a line break, which no element value can contain, so the mark is the scene's own appState. */

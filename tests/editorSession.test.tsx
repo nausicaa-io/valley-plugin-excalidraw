@@ -28,7 +28,7 @@ beforeEach(() => {
   island.encode.mockReset().mockImplementation(async (scene: RawScene) => svgContent(scene))
   live = original
   view = { selectedIds: [], scrollX: 0, scrollY: 0, zoom: 1, readOnly: false }
-  handle = { serialize: () => JSON.stringify(live), getView: () => view, restoreView: vi.fn((next) => { view = { ...view, ...next } }), fitToContent: vi.fn(), revealElements: vi.fn(() => true), updateScene: vi.fn((scene) => { live = { ...live, ...scene }; options.onChange() }), setLanguage: vi.fn(), unmount: vi.fn() }
+  handle = { serialize: () => JSON.stringify(live), getView: () => view, restoreView: vi.fn((next) => { view = { ...view, ...next } }), fitToContent: vi.fn(), revealElements: vi.fn(() => true), updateScene: vi.fn((scene) => { live = { ...live, ...scene }; options.onChange() }), setLanguage: vi.fn(), setTheme: vi.fn(), unmount: vi.fn() }
   island.mount.mockImplementation(async (_host, next: MountOptions) => { options = next; live = next.initialData; return handle })
 })
 
@@ -689,7 +689,7 @@ describe('mounted drawing draft admission', () => {
     island.mount.mockImplementation(async (_host, next: MountOptions) => {
       const copy = { scene: next.initialData, options: next }
       copies.push(copy)
-      return { serialize: () => JSON.stringify(copy.scene), getView: () => view, restoreView: vi.fn(), updateScene: vi.fn(), setLanguage: vi.fn(), unmount: vi.fn() }
+      return { serialize: () => JSON.stringify(copy.scene), getView: () => view, restoreView: vi.fn(), updateScene: vi.fn(), setLanguage: vi.fn(), setTheme: vi.fn(), unmount: vi.fn() }
     })
     const other: MountedPluginView = { ...mountedView, mountId: 'drawing-split', paneId: 'right', tabId: 'drawing-split-tab' }
     const first = render(<ExcalidrawEditor relPath={mountedView.filePath} mountedView={mountedView} />)
@@ -716,7 +716,7 @@ describe('mounted drawing draft admission', () => {
     island.mount.mockImplementation(async (_host, next: MountOptions) => {
       const copy = { scene: next.initialData, options: next }
       copies.push(copy)
-      return { serialize: () => JSON.stringify(copy.scene), getView: () => view, restoreView: vi.fn(), updateScene: vi.fn(), setLanguage: vi.fn(), unmount: vi.fn() }
+      return { serialize: () => JSON.stringify(copy.scene), getView: () => view, restoreView: vi.fn(), updateScene: vi.fn(), setLanguage: vi.fn(), setTheme: vi.fn(), unmount: vi.fn() }
     })
     const copy = (mountId: string): MountedPluginView => ({ ...mountedView, mountId, paneId: mountId, tabId: `${mountId}-tab` })
     const path = mountedView.filePath, edited = { ...original, elements: [] }

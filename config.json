@@ -51,6 +51,14 @@
       "icon": "image",
       "description": "Image exports into the realm, next to the drawing.",
       "descriptionKey": "settings.section.export.description"
+    },
+    {
+      "id": "appearance",
+      "label": "Appearance",
+      "labelKey": "settings.section.appearance",
+      "icon": "palette",
+      "description": "How drawings look in the editor, embeds and previews.",
+      "descriptionKey": "settings.section.appearance.description"
     }
   ],
   "settingsSchema": {
@@ -237,6 +245,33 @@
         "default": false,
         "description": "Auto-export a light and a dark image (Name.light.svg, Name.dark.svg) instead of one.",
         "descriptionKey": "settings.autoExportBothThemes.description"
+      },
+      {
+        "key": "theme",
+        "label": "Drawing theme",
+        "labelKey": "settings.theme",
+        "type": "segmented",
+        "section": "appearance",
+        "default": "app",
+        "description": "Show drawings in the app's theme, or always light or dark. Saved drawings stay the same; Shift+Alt+D still switches the open editor.",
+        "descriptionKey": "settings.theme.description",
+        "options": [
+          {
+            "value": "app",
+            "label": "Follow the app",
+            "labelKey": "settings.theme.app"
+          },
+          {
+            "value": "light",
+            "label": "Light",
+            "labelKey": "settings.theme.light"
+          },
+          {
+            "value": "dark",
+            "label": "Dark",
+            "labelKey": "settings.theme.dark"
+          }
+        ]
       }
     ]
   },

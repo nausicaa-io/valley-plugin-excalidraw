@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { createSceneSerialization, LOCAL_APP_STATE_KEYS, STYLE_APP_STATE_KEYS, withStyle, type RawScene } from '../src/sceneSerialization'
+import { createSceneSerialization, LOCAL_APP_STATE_KEYS, SCENE_SOURCE, STYLE_APP_STATE_KEYS, withSource, withStyle, type RawScene } from '../src/sceneSerialization'
+import { EMPTY_SCENE } from '../src/emptyScene'
+import { EMPTY_MARKDOWN_DRAWING, parseMarkdownDrawing } from '../src/markdownDrawing'
 
 let serializeAsJSON: typeof import('@excalidraw/excalidraw')['serializeAsJSON']
 let defaultState: Record<string, unknown>
@@ -85,6 +87,18 @@ describe('canonical scene serialization reuse', () => {
     expect(JSON.parse(withStyle('{\n  "appState": {}\n}', { currentItemStrokeColor: '#000' }))).toEqual({ appState: { currentItemStrokeColor: '#000' } })
     expect(withStyle(plain, {})).toBe(plain)
     expect(withStyle('{"elements":[]}', style)).toBe('{"elements":[]}')
+  })
+
+  it('names one stable source in every saved drawing, whatever origin the editor ran at', () => {
+    const tricky = { ...rectangle('label'), type: 'text', text: '\n  "source": "x"', originalText: 'x' }
+    const fromFrame = JSON.stringify({ type: 'excalidraw', version: 2, source: 'valley-plugin-runtime://03f5c46d-0000/index.html', elements: [tricky], appState: {}, files: {} }, null, 2)
+    const saved = JSON.parse(withSource(fromFrame)) as { source: string; elements: { text: string }[] }
+    expect(saved.source).toBe(SCENE_SOURCE)
+    expect(saved.elements[0].text).toBe(tricky.text)
+    expect(withSource(withSource(fromFrame))).toBe(withSource(fromFrame))
+    expect(withSource('{"elements":[]}')).toBe('{"elements":[]}')
+    expect(EMPTY_SCENE.source).toBe(SCENE_SOURCE)
+    expect((parseMarkdownDrawing(EMPTY_MARKDOWN_DRAWING).scene as { source?: string }).source).toBe(SCENE_SOURCE)
   })
 
   it('invalidates ordered element revisions, deletion, referenced image data and forced replacements', () => {

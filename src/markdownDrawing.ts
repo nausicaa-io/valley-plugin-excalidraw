@@ -25,7 +25,7 @@
  * `id: link` lines is read too). Images listed under Embedded Files are stored as realm files, not inside the JSON.
  */
 import { compressToBase64, decompressFromBase64 } from 'lz-string'
-import type { RawScene } from './sceneSerialization'
+import { SCENE_SOURCE, type RawScene } from './sceneSerialization'
 
 export const MARKDOWN_DRAWING_EXTENSION = '.excalidraw.md'
 export const DRAWING_FRONTMATTER_KEY = 'excalidraw-plugin'
@@ -199,4 +199,4 @@ export function embeddedFileTarget(reference: string): string | null {
   return wikilink ? wikilink[1].trim() : null
 }
 
-export const EMPTY_MARKDOWN_DRAWING = serializeMarkdownDrawing({ type: 'excalidraw', version: 2, source: 'valley', elements: [], appState: { gridSize: null, viewBackgroundColor: '#ffffff' }, files: {} } as RawScene, null, { compress: true })
+export const EMPTY_MARKDOWN_DRAWING = serializeMarkdownDrawing({ type: 'excalidraw', version: 2, source: SCENE_SOURCE, elements: [], appState: { gridSize: null, viewBackgroundColor: '#ffffff' }, files: {} } as RawScene, null, { compress: true })

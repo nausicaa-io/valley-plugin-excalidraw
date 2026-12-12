@@ -3,6 +3,8 @@ import excalidrawCss from '@excalidraw/excalidraw/index.css'
 import type { ValleyPluginApi } from '@valley/plugin-sdk'
 import type { EditorHandle, MountOptions, PreviewOptions, RawScene } from './islandRuntime'
 import type { ExportOptions } from './exportImage'
+import { drawingSettings } from './settings'
+import { drawingIsDark, watchDrawingTheme } from './drawingTheme'
 export type { EditorHandle, MountOptions, PreviewOptions, RawScene } from './islandRuntime'
 
 type Island = Pick<typeof import('./islandRuntime'), 'configureAssets' | 'mountEditor' | 'renderPreviewSvg' | 'renderExportImage' | 'decodeDrawingSvg' | 'encodeDrawingSvg'>
@@ -48,11 +50,15 @@ export async function mountEditor(host: HTMLElement, options: MountOptions): Pro
   ensureExcalidrawStyles()
   const island = await loadIsland(host.ownerDocument)
   const writeClipboardText = (api.ui as { writeClipboardText?: (text: string) => Promise<void> }).writeClipboardText
-  const handle = await island.mountEditor(host, { ...(writeClipboardText ? { writeClipboardText: (text: string) => writeClipboardText.call(api.ui, text) } : {}), ...options, language: api.ui.language() })
+  const theme = drawingIsDark(drawingSettings(api).theme, host.ownerDocument) ? 'dark' : 'light'
+  const initialData = { ...options.initialData, appState: { ...options.initialData.appState, theme } }
+  const handle = await island.mountEditor(host, { ...(writeClipboardText ? { writeClipboardText: (text: string) => writeClipboardText.call(api.ui, text) } : {}), ...options, initialData, language: api.ui.language() })
   let disposed = false
   const updateLanguage = () => { if (!disposed) handle.setLanguage(api.ui.language()) }
-  const unsubscribe = api.ui.onLanguageChanged(updateLanguage)
+  const offLanguage = api.ui.onLanguageChanged(updateLanguage)
   updateLanguage()
+  const offTheme = watchDrawingTheme(api, host.ownerDocument, (dark) => { if (!disposed) handle.setTheme(dark) })
+  const unsubscribe = () => { offLanguage(); offTheme() }
   return {
     ...handle,
     unmount() {

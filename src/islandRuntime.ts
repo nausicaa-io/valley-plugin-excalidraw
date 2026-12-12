@@ -10,7 +10,7 @@ import type { NativeBridge, NativeRequest } from './nativeBridge'
 import { renderExport, type ExportLib, type ExportOptions } from './exportImage'
 import { installDrawingTools, installTextLinks, type DrawingTools, type ToolsApi, type ToolsLibrary, type ToolText } from './drawingTools'
 import excalidrawCss from '@excalidraw/excalidraw/index.css'
-import { createSceneSerialization, withStyle, type RawScene } from './sceneSerialization'
+import { createSceneSerialization, withSource, withStyle, type RawScene } from './sceneSerialization'
 export type { RawScene } from './sceneSerialization'
 
 // `typeof import(...)` is a pure type query (erased at runtime), so these types
@@ -42,6 +42,8 @@ export interface EditorHandle {
   /** Select the elements and bring them into view (zoomed to fit, never past 100 %); false when none of them exists. */
   revealElements(ids: string[]): boolean
   setLanguage(language: string): void
+  /** Show the drawing light or dark; the saved drawing does not change. */
+  setTheme(dark: boolean): void
   controls?(): DrawingControls
   nativeAction?(name: string, value: unknown, beforePerform: () => void, beforeApply: () => void, beforeEffect?: () => Promise<void>): Promise<void>
   tool?(type: string, beforeEffect?: () => Promise<void>): void | Promise<void>
@@ -265,7 +267,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   let stats: DrawingStats | null = null, statsVersion = -1
   const serialization = createSceneSerialization(
     () => ({ elements: imp!.getSceneElements(), appState: imp!.getAppState() as unknown as Record<string, unknown>, files: imp!.getFiles() }),
-    ({ elements, appState, files }) => withStyle(serializeAsJSON(elements as Parameters<typeof serializeAsJSON>[0], appState, files as Parameters<typeof serializeAsJSON>[2], 'local'), appState)
+    ({ elements, appState, files }) => withStyle(withSource(serializeAsJSON(elements as Parameters<typeof serializeAsJSON>[0], appState, files as Parameters<typeof serializeAsJSON>[2], 'local')), appState)
   )
   const languageCodes: Record<string, string> = { en: 'en', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', 'zh-CN': 'zh-CN' }
   let langCode = languageCodes[opts.language ?? 'en'] ?? 'en'
@@ -472,6 +474,11 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       if (disposed || next === langCode) return
       langCode = next
       render()
+    },
+    setTheme(dark): void {
+      const theme = dark ? 'dark' : 'light'
+      if (disposed || !imp || (imp.getAppState() as { theme?: string }).theme === theme) return
+      flushSync(() => imp?.updateScene({ appState: { theme } as never, captureUpdate: CaptureUpdateAction.NEVER }))
     },
     openExportDialog(): void { if (!disposed && imp) flushSync(() => imp?.updateScene({ appState: { openDialog: { name: 'imageExport' } } as never, captureUpdate: CaptureUpdateAction.NEVER })) },
     toast,

@@ -18,6 +18,7 @@ import { renderPreviewSvg } from './island'
 import { createDrawingPreviews, type DrawingPreviews } from './previews'
 import { uiText } from './localization'
 import { isDrawingPath } from './formats'
+import { watchDrawingTheme } from './drawingTheme'
 
 /** Resolve the `file:` ref (wikilink or path, optionally `#^frame=…` and a `|alias`) to a realm drawing path and view. */
 export function resolveTarget(ref: string, sessionApi: ValleyPluginApi): { target: string | null; view: string } {
@@ -52,6 +53,7 @@ export const DrawingPreview: FC<DrawingPreviewProps> = ({ target, reference, vie
   const previewRef = React.useRef<HTMLDivElement>(null)
   const [visible, setVisible] = React.useState(false)
   const [darkMode, setDarkMode] = React.useState(false)
+  const [appDark, setAppDark] = React.useState(false)
   const [state, setState] = React.useState<'loading' | 'ready' | 'empty' | 'missing' | 'error'>('loading')
   const [revision, invalidate] = React.useReducer((value: number) => value + 1, 0)
 
@@ -73,14 +75,9 @@ export const DrawingPreview: FC<DrawingPreviewProps> = ({ target, reference, vie
 
   React.useEffect(() => {
     const owner = hostRef.current?.ownerDocument
-    const view = owner?.defaultView
-    if (!owner || !view) return
-    const update = () => setDarkMode(view.getComputedStyle(owner.documentElement).colorScheme === 'dark')
-    update()
-    const observer = new view.MutationObserver(update)
-    observer.observe(owner.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-theme'] })
-    return () => observer.disconnect()
-  }, [])
+    if (!owner) return
+    return watchDrawingTheme(sessionApi, owner, (dark, app) => { setDarkMode(dark); setAppDark(app) })
+  }, [sessionApi])
 
   // Render the scene to a static SVG once visible.
   React.useEffect(() => {
@@ -134,6 +131,7 @@ export const DrawingPreview: FC<DrawingPreviewProps> = ({ target, reference, vie
       ref={hostRef}
       className={className}
       data-align={align}
+      data-drawing-theme={darkMode !== appDark ? (darkMode ? 'dark' : 'light') : undefined}
       role="button"
       tabIndex={0}
       title={target ? uiText('auto.19295522fe5c', { p0: target }) : undefined}

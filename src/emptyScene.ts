@@ -1,3 +1,5 @@
+import { SCENE_SOURCE } from './sceneSerialization'
+
 /**
  * A blank Excalidraw scene in the standard `.excalidraw` on-disk format
  * (`type: 'excalidraw'`, `version: 2`) — the same JSON excalidraw.com reads and
@@ -6,7 +8,7 @@
 export const EMPTY_SCENE = {
   type: 'excalidraw',
   version: 2,
-  source: 'https://excalidraw.com',
+  source: SCENE_SOURCE,
   elements: [] as unknown[],
   appState: { gridSize: null, viewBackgroundColor: '#ffffff' },
   files: {} as Record<string, unknown>

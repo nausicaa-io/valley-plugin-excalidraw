@@ -1,6 +1,7 @@
 import { guardedCreatedFileRevert, type PluginCommand, type ValleyPluginApi } from '@valley/plugin-sdk'
 import type { FileBaseline } from '@valley/plugin-sdk/types'
 import { EMPTY_SCENE_JSON } from './emptyScene'
+import { SCENE_SOURCE } from './sceneSerialization'
 import { normalizeRelPathOpt } from '@valley/plugin-sdk/paths'
 import { drawingDraft, drawingSession, orphanedDrawingDraftOwners } from './session'
 import type { RawScene } from './island'
@@ -81,7 +82,7 @@ async function newDrawingContent(api: ValleyPluginApi, relPath: string, template
   // A Markdown template keeps its notes and properties when the new drawing is Markdown too.
   if (isMarkdownDrawingPath(template) && isMarkdownDrawingPath(relPath)) { await readScene(template, file.content, document, api); return file.content }
   const scene = await readScene(template, file.content, document, api)
-  return writeScene(relPath, JSON.stringify({ ...scene, source: 'valley' }, null, 2), document, api, null)
+  return writeScene(relPath, JSON.stringify({ ...scene, source: SCENE_SOURCE }, null, 2), document, api, null)
 }
 
 /** Atomically create the first free `<name>[ n]<extension>` in `folder` (created when missing); the name comes from the naming settings. */

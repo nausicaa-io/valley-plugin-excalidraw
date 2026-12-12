@@ -1,6 +1,8 @@
 import type { ValleyPluginApi } from '@valley/plugin-sdk'
 
 export type DrawingFormat = '.excalidraw' | '.excalidraw.md'
+/** How drawings are shown: in the app's theme, or always light or dark. Saved drawings are the same either way. */
+export type DrawingTheme = 'app' | 'light' | 'dark'
 
 export interface DrawingSettings {
   /** Format of new drawings. */
@@ -15,6 +17,8 @@ export interface DrawingSettings {
   namePrefix: string
   /** Date and time after the prefix (`YYYY-MM-DD HH.mm.ss` tokens); empty = none. */
   nameDate: string
+  /** Theme of the editor, embeds and previews. */
+  theme: DrawingTheme
 }
 
 export const DEFAULT_DRAWING_SETTINGS: DrawingSettings = {
@@ -23,7 +27,8 @@ export const DEFAULT_DRAWING_SETTINGS: DrawingSettings = {
   drawingTemplate: '',
   compressMarkdown: true,
   namePrefix: 'Drawing ',
-  nameDate: 'YYYY-MM-DD HH.mm.ss'
+  nameDate: 'YYYY-MM-DD HH.mm.ss',
+  theme: 'app'
 }
 
 const trimmedPath = (value: unknown): string => typeof value === 'string' ? value.trim().replace(/^\/+|\/+$/g, '') : ''
@@ -38,7 +43,8 @@ export function drawingSettings(api: Pick<ValleyPluginApi, 'settings'> | undefin
     drawingTemplate: trimmedPath(raw.drawingTemplate),
     compressMarkdown: typeof raw.compressMarkdown === 'boolean' ? raw.compressMarkdown : DEFAULT_DRAWING_SETTINGS.compressMarkdown,
     namePrefix: typeof raw.namePrefix === 'string' ? raw.namePrefix : DEFAULT_DRAWING_SETTINGS.namePrefix,
-    nameDate: typeof raw.nameDate === 'string' ? raw.nameDate.trim() : DEFAULT_DRAWING_SETTINGS.nameDate
+    nameDate: typeof raw.nameDate === 'string' ? raw.nameDate.trim() : DEFAULT_DRAWING_SETTINGS.nameDate,
+    theme: raw.theme === 'app' || raw.theme === 'light' || raw.theme === 'dark' ? raw.theme : DEFAULT_DRAWING_SETTINGS.theme
   }
 }
 

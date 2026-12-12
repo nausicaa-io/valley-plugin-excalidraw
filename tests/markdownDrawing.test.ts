@@ -153,9 +153,9 @@ describe('Markdown drawings through the plugin formats', () => {
 
 describe('drawing settings', () => {
   it('fills defaults and ignores invalid values', () => {
-    expect(drawingSettings(undefined)).toEqual({ newDrawingFormat: '.excalidraw.md', drawingFolder: '', drawingTemplate: '', compressMarkdown: true, namePrefix: 'Drawing ', nameDate: 'YYYY-MM-DD HH.mm.ss' })
+    expect(drawingSettings(undefined)).toEqual({ newDrawingFormat: '.excalidraw.md', drawingFolder: '', drawingTemplate: '', compressMarkdown: true, namePrefix: 'Drawing ', nameDate: 'YYYY-MM-DD HH.mm.ss', theme: 'app' })
     expect(drawingSettings({ settings: { get: () => ({ newDrawingFormat: '.excalidraw.md', drawingFolder: '/Sketches/', drawingTemplate: ' Templates/Base.excalidraw.md ', compressMarkdown: false, namePrefix: 'Sketch ', nameDate: ' YYYY ' }) } } as unknown as ValleyPluginApi))
-      .toEqual({ newDrawingFormat: '.excalidraw.md', drawingFolder: 'Sketches', drawingTemplate: 'Templates/Base.excalidraw.md', compressMarkdown: false, namePrefix: 'Sketch ', nameDate: 'YYYY' })
+      .toEqual({ newDrawingFormat: '.excalidraw.md', drawingFolder: 'Sketches', drawingTemplate: 'Templates/Base.excalidraw.md', compressMarkdown: false, namePrefix: 'Sketch ', nameDate: 'YYYY', theme: 'app' })
     expect(drawingSettings({ settings: { get: () => ({ newDrawingFormat: '.svg', compressMarkdown: 'yes', namePrefix: 3, nameDate: null }) } } as unknown as ValleyPluginApi)).toMatchObject({ newDrawingFormat: '.excalidraw.md', compressMarkdown: true, namePrefix: 'Drawing ', nameDate: 'YYYY-MM-DD HH.mm.ss' })
   })
 })
