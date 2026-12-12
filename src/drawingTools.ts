@@ -1,6 +1,8 @@
 // The three drawing tools Valley adds on top of the stock editor: sticky notes (N), bucket fill (B) and turning a
 // freehand stroke into the shape it resembles (Shift+X). Pure geometry, so the island only wires keys and clicks to it.
 
+import { displayLine, type TextDisplay } from './textDisplay'
+
 export type ToolElement = {
   id: string
   type: string
@@ -322,7 +324,7 @@ export function textLinks(text: string): TextLink[] {
 type TextElement = ToolElement & { text?: string; originalText?: string; textAlign?: string; fontSize?: number; lineHeight?: number }
 
 /** The link under a scene point on a text element: the only link, or the one at the clicked character, else the nearest on the clicked line. */
-export function textLinkAt(element: TextElement, x: number, y: number, measure?: (text: string) => number): string | null {
+export function textLinkAt(element: TextElement, x: number, y: number, measure?: (text: string) => number, display?: TextDisplay): string | null {
   const text = element.text ?? element.originalText ?? ''
   const links = textLinks(text)
   if (!links.length) return null
@@ -335,15 +337,17 @@ export function textLinkAt(element: TextElement, x: number, y: number, measure?:
   const row = Math.max(0, Math.min(lines.length - 1, Math.floor((py - element.y) / lineHeight)))
   const width = measure ?? ((value: string) => value.length)
   const widest = Math.max(1, ...lines.map((line) => width(line)))
-  const scale = element.width / widest, line = lines[row], lineWidth = width(line) * scale
+  // The canvas may show the line differently (no brackets, prefixes, task icons): measure what is shown, then map back.
+  const shown = display ? displayLine(lines[row], display) : null
+  const scale = element.width / widest, line = shown?.text ?? lines[row], lineWidth = width(line) * scale
   const left = element.textAlign === 'center' ? (element.width - lineWidth) / 2 : element.textAlign === 'right' ? element.width - lineWidth : 0
   const offset = px - element.x - left
   let column = 0
   while (column < line.length && width(line.slice(0, column + 1)) * scale <= offset) column++
-  const lineStart = lines.slice(0, row).reduce((sum, value) => sum + value.length + 1, 0), index = lineStart + column
+  const lineStart = lines.slice(0, row).reduce((sum, value) => sum + value.length + 1, 0), index = lineStart + (shown ? shown.source[column] : column)
   const under = usable.find((link) => index >= link.start && index < link.end)
   if (under) return under.href
-  const onLine = usable.filter((link) => link.end > lineStart && link.start <= lineStart + line.length)
+  const onLine = usable.filter((link) => link.end > lineStart && link.start <= lineStart + lines[row].length)
   if (!onLine.length) return null
   return onLine.reduce((best, link) => Math.min(Math.abs(index - link.start), Math.abs(index - link.end)) < Math.min(Math.abs(index - best.start), Math.abs(index - best.end)) ? link : best).href
 }
@@ -354,7 +358,7 @@ export function textLinkAt(element: TextElement, x: number, y: number, measure?:
  */
 /** Where a link preview follows the pointer: the link under it (in a text or on an element) and the pointer position, or null. */
 export interface LinkPreviewHook { withoutKey(): boolean; show(link: { href: string; elementId: string; clientX: number; clientY: number } | null): void }
-export function installTextLinks(host: HTMLElement, api: () => ToolsApi | null, open: (href: string, elementId: string, newTab: boolean) => void, preview?: LinkPreviewHook): () => void {
+export function installTextLinks(host: HTMLElement, api: () => ToolsApi | null, open: (href: string, elementId: string, newTab: boolean) => void, preview?: LinkPreviewHook, display?: () => TextDisplay): () => void {
   const doc = host.ownerDocument, view = doc.defaultView!
   const context = doc.createElement('canvas').getContext?.('2d') ?? null
   const fontFamilies: Record<number, string> = { 1: 'Virgil', 2: 'Helvetica', 3: 'Cascadia', 5: 'Excalifont', 6: 'Nunito', 7: 'Lilita One', 8: 'Comic Shanns', 9: 'Liberation Sans' }
@@ -366,7 +370,7 @@ export function installTextLinks(host: HTMLElement, api: () => ToolsApi | null, 
     const element = elementAtPoint(imp.getSceneElements(), x, y, 2 / zoom) as (TextElement & { fontFamily?: number }) | null
     if (!element || element.type !== 'text') return null
     const measure = context ? (value: string) => { context.font = `${element.fontSize ?? 20}px ${fontFamilies[element.fontFamily ?? 5] ?? 'sans-serif'}`; return context.measureText(value).width } : undefined
-    const href = textLinkAt(element, x, y, measure)
+    const href = textLinkAt(element, x, y, measure, display?.())
     return href ? { href, id: element.id } : null
   }
   let hovered = false

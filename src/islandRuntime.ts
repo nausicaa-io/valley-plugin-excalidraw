@@ -15,6 +15,7 @@ import excalidrawCss from '@excalidraw/excalidraw/index.css'
 import { createSceneSerialization, withSource, withStyle, type RawScene } from './sceneSerialization'
 import type { ImportedElement } from './inserts/svgImport'
 import type { NoteStyle } from './inserts/noteImage'
+import { installTextDisplay, type TextDisplay } from './textDisplay'
 export type { RawScene } from './sceneSerialization'
 
 // `typeof import(...)` is a pure type query (erased at runtime), so these types
@@ -48,6 +49,8 @@ export interface EditorHandle {
   setLanguage(language: string): void
   /** Show the drawing light or dark; the saved drawing does not change. */
   setTheme(dark: boolean): void
+  /** Paint texts again after the link or task display settings changed; the scene does not change. */
+  refreshTextDisplay?(): void
   controls?(): DrawingControls
   nativeAction?(name: string, value: unknown, beforePerform: () => void, beforeApply: () => void, beforeEffect?: () => Promise<void>): Promise<void>
   tool?(type: string, beforeEffect?: () => Promise<void>): void | Promise<void>
@@ -235,6 +238,8 @@ export interface MountOptions {
   onLinkHover?(link: { href: string; elementId: string; clientX: number; clientY: number } | null): void
   /** Preview links on plain hover, without Cmd/Ctrl. */
   previewWithoutKey?(): boolean
+  /** How texts show links and task boxes on the canvas; read on every paint, so keep it cheap. */
+  textDisplay?(): TextDisplay
   /** A hyperlink on an element was activated; `href` is its raw link string. */
   onLinkOpen(href: string, preventDefault: () => void, elementId?: string, nativeEvent?: { metaKey?: boolean; ctrlKey?: boolean }): void
 }
@@ -446,7 +451,8 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
   }
   const toast = (message: string) => { if (!disposed) imp?.setToast({ message, closable: true, duration: 5000 }) }
   const offRealmSave = opts.realmSave ? registerRealmSaver(host, opts.realmSave, toast) : () => {}
-  const offTextLinks = installTextLinks(host, () => disposed ? null : imp as unknown as ToolsApi | null, (href, elementId, newTab) => { if (!disposed) opts.onLinkOpen(href, () => {}, elementId, { metaKey: newTab, ctrlKey: newTab }) }, opts.onLinkHover ? { withoutKey: () => !!opts.previewWithoutKey?.(), show: (link) => { if (!disposed) opts.onLinkHover?.(link) } } : undefined)
+  const offTextLinks = installTextLinks(host, () => disposed ? null : imp as unknown as ToolsApi | null, (href, elementId, newTab) => { if (!disposed) opts.onLinkOpen(href, () => {}, elementId, { metaKey: newTab, ctrlKey: newTab }) }, opts.onLinkHover ? { withoutKey: () => !!opts.previewWithoutKey?.(), show: (link) => { if (!disposed) opts.onLinkHover?.(link) } } : undefined, opts.textDisplay)
+  const offTextDisplay = opts.textDisplay && host.ownerDocument.defaultView ? installTextDisplay(host.ownerDocument.defaultView, opts.textDisplay) : () => {}
   render()
 
   return {
@@ -530,6 +536,12 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       const theme = dark ? 'dark' : 'light'
       if (disposed || !imp || (imp.getAppState() as { theme?: string }).theme === theme) return
       flushSync(() => imp?.updateScene({ appState: { theme } as never, captureUpdate: CaptureUpdateAction.NEVER }))
+    },
+    refreshTextDisplay(): void {
+      // Fresh element objects drop the painted-text cache; the same versions leave the saved drawing alone.
+      if (disposed || !imp) return
+      const elements = imp.getSceneElementsIncludingDeleted().map((element) => element.type === 'text' || element.link ? { ...element } : element)
+      flushSync(() => imp?.updateScene({ elements, captureUpdate: CaptureUpdateAction.NEVER } as Parameters<ImperativeApi['updateScene']>[0]))
     },
     openExportDialog(): void { if (!disposed && imp) flushSync(() => imp?.updateScene({ appState: { openDialog: { name: 'imageExport' } } as never, captureUpdate: CaptureUpdateAction.NEVER })) },
     toast,
@@ -639,6 +651,7 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
       presentation.dispose()
       tools?.dispose()
       offTextLinks()
+      offTextDisplay()
       offRealmSave()
       historyObserver.disconnect()
       serialization.dispose()

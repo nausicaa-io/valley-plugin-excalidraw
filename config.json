@@ -518,6 +518,78 @@
         "default": true,
         "description": "List the notes and drawings that link to a previewed file.",
         "descriptionKey": "settings.secondOrderLinks.description"
+      },
+      {
+        "key": "linkBrackets",
+        "label": "Show link brackets",
+        "labelKey": "settings.linkBrackets",
+        "type": "boolean",
+        "section": "links",
+        "default": true,
+        "description": "Show [[ ]] around links in texts on the canvas. Off shows only the name (or the text after |).",
+        "descriptionKey": "settings.linkBrackets.description"
+      },
+      {
+        "key": "linkPrefix",
+        "label": "Link prefix",
+        "labelKey": "settings.linkPrefix",
+        "type": "text",
+        "section": "links",
+        "default": "",
+        "description": "Shown before every note or drawing link in texts on the canvas, for example 📍. Empty shows none.",
+        "descriptionKey": "settings.linkPrefix.description"
+      },
+      {
+        "key": "urlPrefix",
+        "label": "Web link prefix",
+        "labelKey": "settings.urlPrefix",
+        "type": "text",
+        "section": "links",
+        "default": "",
+        "description": "Shown before every web address in texts on the canvas, for example 🌐. Empty shows none.",
+        "descriptionKey": "settings.urlPrefix.description"
+      },
+      {
+        "key": "linkIconOpacity",
+        "label": "Link icon opacity",
+        "labelKey": "settings.linkIconOpacity",
+        "type": "number",
+        "section": "links",
+        "default": 100,
+        "description": "How visible the link icon on linked elements is, from 0 (hidden) to 100 %.",
+        "descriptionKey": "settings.linkIconOpacity.description",
+        "min": 0,
+        "max": 100
+      },
+      {
+        "key": "parseTodo",
+        "label": "Show tasks as boxes",
+        "labelKey": "settings.parseTodo",
+        "type": "boolean",
+        "section": "links",
+        "default": false,
+        "description": "Show lines starting with - [ ] or - [x] in texts with the icons below. The text keeps the Markdown.",
+        "descriptionKey": "settings.parseTodo.description"
+      },
+      {
+        "key": "todoIcon",
+        "label": "Open task icon",
+        "labelKey": "settings.todoIcon",
+        "type": "text",
+        "section": "links",
+        "default": "☐",
+        "description": "Shown for - [ ] when tasks show as boxes.",
+        "descriptionKey": "settings.todoIcon.description"
+      },
+      {
+        "key": "doneIcon",
+        "label": "Done task icon",
+        "labelKey": "settings.doneIcon",
+        "type": "text",
+        "section": "links",
+        "default": "☑",
+        "description": "Shown for - [x] when tasks show as boxes.",
+        "descriptionKey": "settings.doneIcon.description"
       }
     ]
   },

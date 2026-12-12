@@ -97,6 +97,13 @@ Drawings are part of the realm's link graph. Element links and the `[[links]]` i
 - A link to a note that does not exist yet says so, and a web address shows the address.
 
 The card stays while the pointer is on it. It closes when the pointer leaves it, on a click anywhere else, when the drawing loses focus, or with Escape. Two settings, in **Settings → Excalidraw → Links**, change this:
+
+**How texts show links and tasks.** In **Settings → Excalidraw → Links** you choose how texts on the canvas show what they hold. The text itself never changes: the file keeps the Markdown, and editing a text shows it exactly as written.
+- **Show link brackets** (on): off shows `[[Folder/Note|Alias]]` as `Alias` and `[[Note]]` as `Note`, and a Markdown link `[label](target)` as `label`.
+- **Link prefix** and **Web link prefix** (empty): shown before every note or drawing link and before every web address, for example `📍` and `🌐`.
+- **Show tasks as boxes** (off): a line starting with `- [ ]` or `- [x]` (also `*` or `+`) shows the **Open task icon** (☐) or the **Done task icon** (☑) in place of the box.
+- **Link icon opacity** (100 %): how visible the link icon on linked elements is; 0 hides it, and the element still opens its link.
+Cmd/Ctrl+click and the hover preview find the link under the pointer in the text as shown. The canvas and PNG exports show texts this way; SVG exports and the previews of embedded drawings keep the text as written, and a link the editor wraps across two lines keeps its brackets.
 - **Preview links on hover** shows the card without holding Cmd/Ctrl.
 - **Second-order links** (on by default) hides the backlinks list when switched off.
 
