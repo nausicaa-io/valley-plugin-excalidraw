@@ -115,6 +115,16 @@
         "descriptionKey": "settings.drawingTemplate.description"
       },
       {
+        "key": "libraryPath",
+        "label": "Library file",
+        "labelKey": "settings.libraryPath",
+        "type": "text",
+        "section": "files",
+        "default": "Excalidraw/Libraries/local-library.excalidrawlib",
+        "description": "The realm file the drawing library is kept in, shared by every drawing (.excalidrawlib). Empty: the library is not saved.",
+        "descriptionKey": "settings.libraryPath.description"
+      },
+      {
         "key": "namePrefix",
         "label": "Name",
         "labelKey": "settings.namePrefix",

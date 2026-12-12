@@ -1,4 +1,5 @@
 import type { ValleyPluginApi } from '@valley/plugin-sdk'
+import { DEFAULT_LIBRARY_PATH } from './libraryFile'
 
 export type DrawingFormat = '.excalidraw' | '.excalidraw.md'
 /** How drawings are shown: in the app's theme, or always light or dark. Saved drawings are the same either way. */
@@ -19,6 +20,8 @@ export interface DrawingSettings {
   nameDate: string
   /** Theme of the editor, embeds and previews. */
   theme: DrawingTheme
+  /** Realm file every drawing's library is kept in; empty = the library is not saved. */
+  libraryPath: string
 }
 
 export const DEFAULT_DRAWING_SETTINGS: DrawingSettings = {
@@ -28,7 +31,8 @@ export const DEFAULT_DRAWING_SETTINGS: DrawingSettings = {
   compressMarkdown: true,
   namePrefix: 'Drawing ',
   nameDate: 'YYYY-MM-DD HH.mm.ss',
-  theme: 'app'
+  theme: 'app',
+  libraryPath: DEFAULT_LIBRARY_PATH
 }
 
 const trimmedPath = (value: unknown): string => typeof value === 'string' ? value.trim().replace(/^\/+|\/+$/g, '') : ''
@@ -44,7 +48,8 @@ export function drawingSettings(api: Pick<ValleyPluginApi, 'settings'> | undefin
     compressMarkdown: typeof raw.compressMarkdown === 'boolean' ? raw.compressMarkdown : DEFAULT_DRAWING_SETTINGS.compressMarkdown,
     namePrefix: typeof raw.namePrefix === 'string' ? raw.namePrefix : DEFAULT_DRAWING_SETTINGS.namePrefix,
     nameDate: typeof raw.nameDate === 'string' ? raw.nameDate.trim() : DEFAULT_DRAWING_SETTINGS.nameDate,
-    theme: raw.theme === 'app' || raw.theme === 'light' || raw.theme === 'dark' ? raw.theme : DEFAULT_DRAWING_SETTINGS.theme
+    theme: raw.theme === 'app' || raw.theme === 'light' || raw.theme === 'dark' ? raw.theme : DEFAULT_DRAWING_SETTINGS.theme,
+    libraryPath: typeof raw.libraryPath === 'string' ? trimmedPath(raw.libraryPath) : DEFAULT_DRAWING_SETTINGS.libraryPath
   }
 }
 

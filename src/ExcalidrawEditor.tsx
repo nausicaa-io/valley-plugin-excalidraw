@@ -27,6 +27,8 @@ import type { JumpAnchor } from '@valley/plugin-sdk/types'
 import { acceptsNativeDrawingRequest, executeNativeDrawingRequest, executeDrawingViewCallback } from './actions'
 import { uiText } from './localization'
 import { popoverAnchor } from './popoverAnchor'
+import { libraryFile, type LibraryFile } from './libraryFile'
+import { drawingSettings } from './settings'
 import { adoptDrawingDraft, claimDrawingDraftOwner, drawingDraft, saveDrawingDraft, registerDrawingSession, pendingDrawingView, notifyDrawing, subscribeDrawing } from './session'
 
 const AUTOSAVE_MS = 600
@@ -314,7 +316,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
     const host = hostRef.current
     if (!host) return
     const releaseDraftOwner = claimDrawingDraftOwner(relPath, draftOwner)
-    let offSession: (() => void) | undefined, offJump: (() => void) | undefined
+    let offSession: (() => void) | undefined, offJump: (() => void) | undefined, library: LibraryFile | null = null
     setLoadFailure(null); setShowText(false); setNotice(''); loadedText.current = ''
     let initialRevision = fileRevisionRef.current
     const readLatest = async () => {
@@ -349,8 +351,22 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       errorRef.current = retained?.error ?? ''; setError(errorRef.current)
       const remembered = rememberedView(sessionApi, relPath).catch(() => null)
       let viewReady = false
+      // The library is one realm file every drawing shares; a file that is not a library is left alone.
+      const libraryPath = drawingSettings(sessionApi).libraryPath
+      library = libraryPath ? libraryFile(sessionApi, libraryPath) : null
+      let libraryItems: readonly unknown[] | undefined, libraryProblem = ''
+      if (library) {
+        try { libraryItems = await library.load() } catch (reason) { libraryProblem = uiText('excalidraw.library.unreadable', { path: libraryPath, error: reason instanceof Error ? reason.message : String(reason) }) }
+      }
+      if (disposed) return
+      const ownLibrary = library
       const handle = await mountEditor(host, {
         initialData: scene,
+        libraryItems,
+        onLibraryChange: ownLibrary && !libraryProblem ? (items) => {
+          void ownLibrary.save(items).then((saved) => { if (saved !== items) void handleRef.current?.updateLibrary?.([...saved], false) })
+            .catch((reason) => handleRef.current?.toast?.(uiText('excalidraw.library.saveFailed', { path: ownLibrary.path, error: reason instanceof Error ? reason.message : String(reason) })))
+        } : undefined,
         toolText: (key) => uiText(`excalidraw.tool.${key}`),
         presentationText: (key) => uiText(`excalidraw.present.${key}`),
         name: drawingName(relPath),
@@ -397,6 +413,8 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
         return
       }
       handleRef.current = handle
+      if (libraryProblem) handle.toast?.(libraryProblem)
+      ownLibrary?.onExternal((items) => { void handleRef.current?.updateLibrary?.(items, false) })
       observe()
       if (!retained && initialRevision !== fileRevisionRef.current) await refreshExternalRef.current()
       if (disposed) return
@@ -566,6 +584,7 @@ const DrawingEditor: FC<{ relPath: string; mountedView?: MountedPluginView }> = 
       offJump?.()
       void flushViews(sessionApi)
       offSession?.()
+      library?.dispose()
       h?.unmount()
       handleRef.current = null
     }

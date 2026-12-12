@@ -176,6 +176,15 @@ Example:
 valley run command:plugin:excalidraw:insert-elements --input-json '{"path":"Boards/Plan.excalidraw.md","elements":[{"type":"rectangle","ref":"a","text":"Idea"},{"type":"diamond","ref":"b","text":"Worth it?"},{"type":"arrow","from":"a","to":"b"}]}'
 ```
 
+### Library
+
+The stock library sidebar (the book button) is one library for every drawing, kept as a realm file: `Excalidraw/Libraries/local-library.excalidrawlib` unless the Library file setting names another. The file is the standard `.excalidrawlib` format (version 2 is written; version 1 files are read), so a library downloaded or exported elsewhere works when it is put there, and the file syncs and backs up like any other.
+
+- Adding, removing, renaming or importing items saves the file; the file is created with the first item.
+- Every open drawing shows a change at once, whether it came from another drawing, a sync or an edit of the file. When the file changed on both sides, items added on either side are kept.
+- A file at that path that is not a library is never overwritten: the drawing says so, and library changes stay unsaved until it is fixed or the setting names another file.
+- The sidebar's export writes a copy to a file of your choice; Excalidraw: Inspect native library items reads the items (see Mounted drawing commands).
+
 ### Settings
 
 Settings → Excalidraw → Files:
@@ -185,6 +194,7 @@ Settings → Excalidraw → Files:
 | New drawing format | Markdown drawing | `.excalidraw.md` (Markdown drawing) or `.excalidraw` (scene JSON) for new drawings |
 | Drawing folder | empty | realm folder for new drawings; empty: next to the open file |
 | Template | empty | drawing (or folder of drawings) that starts every new drawing |
+| Library file | `Excalidraw/Libraries/local-library.excalidrawlib` | realm file the drawing library is kept in (see Library); empty: the library is not saved |
 | Name | `Drawing ` | how a new drawing's name starts; a taken name gets ` 2`, ` 3`, … |
 | Date in the name | `YYYY-MM-DD HH.mm.ss` | date and time after the name (`YYYY` `YY` `MM` `M` `DD` `D` `HH` `H` `hh` `h` `mm` `ss` `A` `a`; `[text]` stays as written); empty: no date. Characters a file name cannot hold become `-` |
 | Compress drawing data | on | compressed (smaller) or readable JSON in Markdown drawings |

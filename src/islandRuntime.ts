@@ -219,6 +219,9 @@ export interface MountOptions {
    * such elements stay empty frames.
    */
   renderRealmEmbed?(container: HTMLElement, link: string, element: { id: string; customData?: Record<string, unknown> }): () => void
+  /** The drawing library to start with, and a call whenever it changes (added, removed, renamed or imported items). */
+  libraryItems?: readonly unknown[]
+  onLibraryChange?(items: readonly unknown[]): void
   /** The user panned or zoomed. */
   onViewport?(view: { scrollX: number; scrollY: number; zoom: number }): void
   /** A hyperlink on an element was activated; `href` is its raw link string. */
@@ -372,7 +375,8 @@ export async function mountEditor(host: HTMLElement, opts: MountOptions): Promis
     toolButton('present', ['M4 5h16v11H4z', 'M12 16v4', 'M8 20h8', 'M10 8.5v4l3.5-2z'], () => { if (!presentation?.show()) toast(presentationText('noFrames')) }),
     toolButton('fullscreen', ['M4 9V4h5', 'M20 9V4h-5', 'M4 15v5h5', 'M20 15v5h-5'], () => { void presentation?.toggleFullscreen() }))
   const props: ExcalidrawProps = {
-    initialData: opts.initialData as ExcalidrawProps['initialData'],
+    initialData: (opts.libraryItems ? { ...opts.initialData, libraryItems: opts.libraryItems } : opts.initialData) as ExcalidrawProps['initialData'],
+    ...(opts.onLibraryChange ? { onLibraryChange: (items: readonly unknown[]) => { if (!disposed) opts.onLibraryChange!(items) } } : {}),
     handleKeyboardGlobally: true,
     excalidrawAPI: (a: ImperativeApi) => {
       if (disposed) return
