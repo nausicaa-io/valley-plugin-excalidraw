@@ -1,10 +1,136 @@
-# Excalidraw
+<p align="center">
+  <img src="gallery/icon.svg" width="80" height="80" alt="">
+</p>
+
+<h1 align="center">Excalidraw</h1>
+
+<p align="center">
+  Sketch flows and diagrams by hand in your realm, as Markdown drawings that link to your notes, sit inside them and play as slides.
+</p>
+
+<p align="center">
+  <a href="https://github.com/nausicaa-io"><img src="https://img.shields.io/badge/Valley-plugin-4163e4" alt="Valley plugin"></a>
+  <a href="manifest.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fnausicaa-io%2Fvalley-plugin-excalidraw%2Fmain%2Fmanifest.json&query=%24.version&label=version&color=4163e4" alt="Version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/nausicaa-io/valley-plugin-excalidraw?color=4163e4" alt="License"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/nausicaa-io"><img src="https://github.com/nausicaa-io.png?size=56" width="28" height="28" alt="" align="center"></a>&nbsp;
+  A plugin for <a href="https://github.com/valley-app">Valley</a> by <a href="https://github.com/nausicaa-io">nausicaa</a>
+</p>
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="gallery/dark/flow.png">
+  <img src="gallery/light/flow.png" alt="A hand-drawn booking flow with shapes, labelled arrows, sticky notes, a red ring and a phone wireframe, with the Excalidraw tab of the right panel listing its outline and links">
+</picture>
+
+## Draw on an open canvas
+
+Shapes, arrows, freehand strokes, text and pictures go on an infinite canvas in the hand-drawn Excalidraw style. Three tools sit at the top right of the canvas: **Sticky note** (N), **Bucket fill** (B) and **Turn stroke into shape** (Shift+X), which turns a rough freehand stroke into a clean rectangle, ellipse, diamond or line.
+
+Give a shape a `[[wikilink]]` and it opens that note. The **Excalidraw** tab of the right panel lists the drawing's **Outline**, its **Links** and the notes that link to it; clicking an outline row selects the element and zooms to it.
+
+## Drawings inside your notes
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="gallery/dark/note.png">
+  <img src="gallery/light/note.png" alt="A workshop note in the editor with the booking flow drawing embedded between its paragraphs">
+</picture>
+
+Write `![[Booking flow.excalidraw.md]]` in a note and the drawing shows there as a picture that follows every change; a click opens it. Add `#^frame=2 The idea` to show one frame only, or `|520` to cap its width. **Excalidraw: New drawing embedded in the current note** starts a drawing and embeds it at the cursor in one step.
+
+## Frames become slides
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="gallery/dark/present.png">
+  <img src="gallery/light/present.png" alt="The second frame of a three-frame pitch shown as a slide, with the slide controls at the bottom">
+</picture>
+
+**Present frames** (Shift+Alt+P) shows the drawing's frames one after another, each filling the view with everything else hidden. Arrow keys, Space and Page Up or Down move between slides, the bar at the bottom adds **Full screen**, and Escape puts the drawing back as it was.
+
+## Formulas, code, PDF pages and notes
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="gallery/dark/inserts.png">
+  <img src="gallery/light/inserts.png" alt="A drawing with a LaTeX formula, a code block, a PDF page, a note rendered as a picture and a screen image placed on the canvas">
+</picture>
+
+Commands place a LaTeX formula, a highlighted code block, pages of a PDF, a rendered note or any picture from your realm on the canvas. Each one stays linked to its source: an edited note or PDF shows its new version the next time the drawing opens, and a formula or code block can be edited in place.
+
+## How it fits
+
+- **Plain files.** New drawings are Markdown drawings (`.excalidraw.md`) next to the open file, or in the **Drawing folder** you set. `.excalidraw`, `.excalidraw.json` and editable `.excalidraw.svg` files open in the same editor and save back in their own format.
+- **Part of the link graph.** Text and links in a drawing are Markdown, so links from a drawing count as backlinks, show in the graph and are found by search, down to the frame they sit in.
+- **The Assistant.** With the Assistant plugin, the Assistant can list, read, create and edit drawings, for example to turn an outline into a flowchart. Its changes undo like your own.
+- **Offline.** Formulas, code, PDF pages and notes are drawn inside the plugin, which reads and writes only your realm and needs no network access or account.
+
+## Settings
+
+Settings → **Excalidraw**, in the sections **Files**, **Export**, **Appearance**, **Inserts** and **Links**.
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **New drawing format** | Format of new drawings: **Markdown drawing** (`.excalidraw.md`) or **Excalidraw file** (`.excalidraw`). | Markdown drawing |
+| **Drawing folder** | Realm folder for new drawings; empty puts them next to the open file. | Empty |
+| **Template** | A drawing, or a folder of drawings, that starts every new drawing. | Empty |
+| **Compress drawing data** | Stores the scene of Markdown drawings compressed; off writes readable JSON. | On |
+| **Auto-export** | Keeps an SVG, a PNG or both next to the drawing, written on every save. | Off |
+| **Drawing theme** | Shows drawings in the app's theme, or always light or dark. | Follow the app |
+| **Pens** | Named pens for **Excalidraw: Draw with a pen**, one per line. | Fine pen, Marker, Highlighter |
+| **Frame each PDF page** | Puts each inserted PDF page in a frame named after the page, ready to present. | On |
+| **Preview links on hover** | Shows the link preview card without holding Cmd/Ctrl. | Off |
+| **Show tasks as boxes** | Shows `- [ ]` and `- [x]` lines in texts as open and done boxes. | Off |
+
+## Commands and shortcuts
+
+| Command | Shortcut | What it does |
+| --- | --- | --- |
+| **Excalidraw: New drawing in a new tab** | — | Creates a drawing with the **Files** settings and opens it. |
+| **Excalidraw: Embed a drawing in the current note** | — | Picks a drawing and embeds it at the cursor. |
+| **Excalidraw: Present frames** | Shift+Alt+P | Shows the frames as slides. |
+| **Excalidraw: Toggle full screen** | Shift+Alt+F | Lets the drawing fill the screen. |
+| **Excalidraw: Search in drawing…** | — | Finds a text, frame name or link in the open drawing. |
+| **Excalidraw: Go to frame…** | — | Shows a frame whole. |
+| **Excalidraw: Insert LaTeX formula** | — | Places a formula with a live preview. |
+| **Excalidraw: Insert PDF pages as images** | — | Places the chosen pages of a PDF, linked to each page. |
+| **Excalidraw: Annotate image in a new drawing** | — | Opens the selected picture in a new drawing to draw over it. |
+| **Excalidraw: Export image…** | Cmd/Ctrl+Shift+E | Opens the export dialog; PNG and SVG files go next to the drawing. |
+| **Excalidraw: Convert drawing format** | — | Converts between `.excalidraw` and `.excalidraw.md` and updates the links. |
+
+## Excalidraw code block
+
+````markdown
+```excalidraw
+file: [[Booking flow.excalidraw.md]]
+height: 400
+```
+````
+
+The block shows the drawing as a picture at the given height in pixels (360 when left out); `file:` takes the same `#^frame=` anchors as an embed.
+
+## Troubleshooting
+
+- **"This Markdown file holds no readable drawing data."** A `.excalidraw.md` file opens as a drawing only when it is empty or holds a `# Excalidraw Data` section; any other note is left unchanged. Rename it without `.excalidraw` to keep it as a note.
+- **"This SVG has no valid embedded Excalidraw scene."** The SVG was exported without the drawing inside. Export it again with **Embed the drawing** on.
+- **"Could not load this drawing."** An embedded drawing did not load after three tries. Open the drawing itself to see what is wrong with it, or check the path in the embed.
+- **"The drawing changed on disk. Your draft is preserved."** Another program or a sync changed the file while you drew. Save a copy or resolve the external change, then continue.
+- **"Full screen needs a click or key in the drawing"** Full screen started from the command palette is refused by the system. Press Shift+Alt+F in the drawing or use the full-screen button.
+
+---
+
+## About this repository
 
 Excalidraw whiteboard for Markdown drawings (.excalidraw.md), .excalidraw, .excalidraw.json and editable .excalidraw.svg files: freehand drawing, shapes, arrows and text on an infinite canvas. Embed drawings, or one frame, group or area of a drawing, in notes as images (`![[Sketch.excalidraw#^frame=Intro|400]]` or an excalidraw code block), and link elements to notes with [[wikilinks]].
 
 This repository owns the plugin’s interface, behavior, dependencies, schemas, tests, translations, and compiled releases. It uses Valley manifest API 5 and the injected SDK 8 (vendored 8.18.0).
 
 This is an external plugin and is not bundled with Valley. An installed copy lives in the realm's `.valley/plugins/packages/github/excalidraw/` (installed from GitHub) or `.valley/plugins/packages/local/excalidraw/` (installed from a local package). Core and external installations run with the same sandbox, permissions, and SDK/IPC contract. Ordinary realm documents and saved plugin data (`.valley/plugins/data/excalidraw/`) keep their existing locations.
+
+## Installation
+
+Excalidraw is installed from its GitHub repository. In Valley, open Settings → **Plugins** → **GitHub**, choose **Add plugin**, paste `https://github.com/nausicaa-io/valley-plugin-excalidraw` into **Repository** and choose **Check repository**. Pick a branch under **Branch** (normally `main`) and choose **Install**. The repository includes the compiled plugin, so installation needs neither Git nor npm. Updates and branch changes are applied only when you choose them on the plugin's detail page; **Remove installation** keeps your drawings, which are ordinary realm files.
 
 ## File formats
 
@@ -97,15 +223,15 @@ Drawings are part of the realm's link graph. Element links and the `[[links]]` i
 - A link to a note that does not exist yet says so, and a web address shows the address.
 
 The card stays while the pointer is on it. It closes when the pointer leaves it, on a click anywhere else, when the drawing loses focus, or with Escape. Two settings, in **Settings → Excalidraw → Links**, change this:
+- **Preview links on hover** shows the card without holding Cmd/Ctrl.
+- **Second-order links** (on by default) hides the backlinks list when switched off.
 
 **How texts show links and tasks.** In **Settings → Excalidraw → Links** you choose how texts show what they hold, on the canvas and in every picture of the drawing. The text itself never changes: the file keeps the Markdown, and editing a text shows it exactly as written.
 - **Show link brackets** (on): off shows `[[Folder/Note|Alias]]` as `Alias` and `[[Note]]` as `Note`, and a Markdown link `[label](target)` as `label`.
-- **Link prefix** and **Web link prefix** (empty): shown before every note or drawing link and before every web address, for example `📍` and `🌐`.
+- **Link prefix** and **Web link prefix** (empty): shown before every note or drawing link and before every web address, for example `→`.
 - **Show tasks as boxes** (off): a line starting with `- [ ]` or `- [x]` (also `*` or `+`) shows the **Open task icon** (☐) or the **Done task icon** (☑) in place of the box.
 - **Link icon opacity** (100 %): how visible the link icon on linked elements is; 0 hides it, and the element still opens its link.
 Cmd/Ctrl+click and the hover preview find the link under the pointer in the text as shown. Every picture of the drawing shows texts the same way: the open canvas, drawings embedded in notes, Canvas cards, hover previews, drawings placed inside other drawings, and PNG and SVG exports; a changed setting repaints the open previews. Only the picture an `.excalidraw.svg` file stores of itself keeps the text as written, because it is part of the file. A link the editor wraps across two lines keeps its brackets.
-- **Preview links on hover** shows the card without holding Cmd/Ctrl.
-- **Second-order links** (on by default) hides the backlinks list when switched off.
 
 ### Details, the Excalidraw tab and search
 
@@ -289,10 +415,11 @@ The owning build applies a hash-checked additive bridge to Excalidraw 0.18.1 and
 - `config.json`: runtime entry points, permissions, contributions, and storage declarations.
 - `src/`: plugin interface.
 - `locales/`: English, German, Spanish, French, and Simplified Chinese catalogs.
-- `tests/`: package-owned checks using the portable SDK testkit.
+- `tests/`: package-owned checks using the portable SDK testkit; `tests/showcase/shots.json` describes the gallery pictures.
 - `runtime/`: compiled installation artifact, including the package’s locale catalogs. The drawing editor ships as `runtime/assets/island.js` plus code-split `runtime/assets/chunks/`: a drawing loads only the editor code it uses, and diagram, math and font chunks load when a drawing first needs them.
+- `SHOWCASE.md` and `gallery/`: the showcase shown on the website and in Valley's plugin details, with every picture in a dark and a light version.
 - `vendor/`: pinned SDK, testkit, and build-tool archives for independent development, and PDF.js 6.2.108 (`vendor/pdfjs/`, Apache-2.0, with its licence) with its CMaps (`cmaps/`, Adobe BSD-3-Clause), Foxit standard fonts (`standard_fonts/`, BSD-3-Clause) and OpenJPEG and JBIG2 decoders (`wasm/`, BSD-2-Clause, BSD-3-Clause and Apache-2.0), each with its licence, which the build copies to `runtime/assets/pdfjs/` (the binary data as base64 modules, `*.bcmap.js`, `*.pfb.js`, `*.wasm.js`).
-- Third-party code shipped in `runtime/`: Excalidraw (MIT), KaTeX 0.16.47 (MIT; its fonts as `runtime/assets/katex/*.woff2.js`, licence beside them), marked 16.4.2 (MIT, licence in `runtime/assets/marked/`), PDF.js 6.2.108 (Apache-2.0, licence in `runtime/assets/pdfjs/`; its CMaps, standard fonts and image decoders under BSD and Apache licences, beside them), lz-string (MIT).
+- Third-party code shipped in `runtime/`: Excalidraw 0.18.1 (MIT), KaTeX 0.16.47 (MIT; its fonts as `runtime/assets/katex/*.woff2.js`, licence beside them), marked 16.4.2 (MIT, licence in `runtime/assets/marked/`), PDF.js 6.2.108 (Apache-2.0, licence in `runtime/assets/pdfjs/`; its CMaps, standard fonts and image decoders under BSD and Apache licences, beside them), lz-string (MIT).
 
 The package’s `manifest.name` and `manifest.description` catalog entries translate its identity, including while disabled. Missing translations fall back to this package’s English catalog. A plugin never falls back to Valley’s catalog or another plugin’s catalog.
 
@@ -312,3 +439,7 @@ Valley release maintainers explicitly import the compiled artifact into the appl
 ## Workflow integration
 
 Explicit Workflow blocks reuse this package’s published owner commands through the authenticated SDK command bridge. Configure the application window and required targets before running. Schemas and owner identities are pinned; contract changes require reloading the integration. Writes retain existing grants, revision checks, undo behavior and authoritative receipts. Preview and block insertion perform no commands.
+
+## License
+
+MIT — see [LICENSE](LICENSE). The drawing editor is the open-source [Excalidraw](https://github.com/excalidraw/excalidraw) library (MIT); this plugin is maintained separately from the Excalidraw project.

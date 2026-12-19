@@ -1,0 +1,67 @@
+{
+  "realm": "preview",
+  "viewport": {
+    "width": 1600,
+    "height": 1000,
+    "deviceScaleFactor": 1
+  },
+  "themes": [
+    "dark",
+    "light"
+  ],
+  "shots": [
+    {
+      "name": "flow",
+      "alt": "A hand-drawn booking flow with shapes, labelled arrows, sticky notes, a red ring and a phone wireframe, with the Excalidraw tab of the right panel listing its outline and links",
+      "steps": [
+        "trycmd:excalidraw:present-stop",
+        "key:Escape",
+        "cmd:file:open|{\"path\":\"Meetings/Booking flow workshop.md\"}",
+        "wait:1500",
+        "close:right",
+        "eval:(()=>{if(!document.querySelector('.tab-icon-tab[aria-label=Properties]'))document.querySelector('button[aria-label=\"Toggle right sidebar\"]')?.click();return true})()",
+        "wait:1200",
+        "hclick:.tab-icon-tab[aria-label=Properties]",
+        "cmd:file:open|{\"path\":\"Boards/Booking flow.excalidraw.md\"}",
+        "wait:8000",
+        "hclick:.props-seg-btn[aria-label=Excalidraw]",
+        "wait:3000"
+      ]
+    },
+    {
+      "name": "note",
+      "alt": "A workshop note in the editor with the booking flow drawing embedded between its paragraphs",
+      "steps": [
+        "trycmd:excalidraw:present-stop",
+        "key:Escape",
+        "close:",
+        "cmd:file:open|{\"path\":\"Meetings/Booking flow workshop.md\"}",
+        "wait:15000"
+      ]
+    },
+    {
+      "name": "present",
+      "alt": "The second frame of a three-frame pitch shown as a slide, with the slide controls at the bottom",
+      "steps": [
+        "trycmd:excalidraw:present-stop",
+        "key:Escape",
+        "close:",
+        "cmd:file:open|{\"path\":\"Boards/Kiosk pitch.excalidraw.md\"}",
+        "wait:7000",
+        "cmd:excalidraw:present|{\"slide\":2}",
+        "wait:3000"
+      ]
+    },
+    {
+      "name": "inserts",
+      "alt": "A drawing with a LaTeX formula, a code block, a PDF page, a note rendered as a picture and a screen image placed on the canvas",
+      "steps": [
+        "trycmd:excalidraw:present-stop",
+        "key:Escape",
+        "close:",
+        "cmd:file:open|{\"path\":\"Boards/Kiosk queue.excalidraw.md\"}",
+        "wait:15000"
+      ]
+    }
+  ]
+}
