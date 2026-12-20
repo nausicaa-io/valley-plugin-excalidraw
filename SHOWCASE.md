@@ -1,5 +1,7 @@
 # Excalidraw
 
+## Hand-drawn sketches that link to your notes
+
 Sketch flows and diagrams by hand in your realm, as Markdown drawings that link to your notes, sit inside them and play as slides.
 
 ![A hand-drawn booking flow with shapes, labelled arrows, sticky notes, a red ring and a phone wireframe, with the Excalidraw tab of the right panel listing its outline and links](gallery/dark/flow.png)
